@@ -2,15 +2,15 @@
   "Author": "Cilian",
   "Name": "Motif",
   "InternalName": "Motif",
-  "AssemblyVersion": "0.8.3.0",
+  "AssemblyVersion": "0.8.3.1",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "Punchline": "Every movement deserves a soundtrack.",
   "Description": "Choreograph dances, build timed sets and share music with an audience in Motif Live. Open /motif to get started. Windows only.",
-  "Changelog": "0.8.3 Alpha adds Penumbra checks and optional temporary dance priority, expression countdowns in the mini player, minimum animation length for Quick Sets, clearer dance names and /motif window toggling. Back up your profile including Music. Test temporary overrides in a dedicated collection before performing.",
+  "Changelog": "0.8.3.1 Alpha fixes Quick Sets rejecting qualifying dances before their lengths were read. Timeline and inspector labels now favor custom names or mod titles. Variant details appear beside the emote. Back up your profile including Music before updating.",
   "Tags": [
     "music",
     "dance"
   ],
-  "IconUrl": "https://github.com/WalkerWatch/Motif/releases/download/v0.8.3/icon.png"
+  "IconUrl": "https://github.com/WalkerWatch/Motif/releases/download/v0.8.3.1/icon.png"
 }
