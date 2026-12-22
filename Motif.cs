@@ -23,11 +23,14 @@ using Dalamud.Plugin.Services;
 using Dalamud.Game.Command;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-[assembly:System.Reflection.AssemblyVersion("0.8.4.0")]
+[assembly:System.Reflection.AssemblyVersion("0.8.5.0")]
 namespace Motif;
 // Scan results describe a file and its targets. Multiple race variants may refer to one physical file.
 // Keep per-user edits in MovementLink so a rescan cannot erase a nickname or explicit ID.
-public record Dance(string Name,string File,float Seconds,string Group,string Option,string Motion,string Races,bool Likely){public string[] Paths {get;init;}=[];}
+public record MusicSwitch(string Group,string On,string Off,string[] Paths);
+public record Dance(string Name,string File,float Seconds,string Group,string Option,string Motion,string Races,bool Likely){public string[] Paths {get;init;}=[];
+ public MusicSwitch[] Music {get;init;}=[];
+ public bool OtherAudio {get;init;}}
 // Mix is also a persisted format. Duration and Start are seconds, while Length and End are milliseconds.
 // Preserve existing field names and defaults when extending assignments.json.
 public record Mix(int Id,string Name,string Audio,float Duration,float Start,int Length,bool Disabled=false,int End=0){
@@ -86,6 +89,7 @@ public static class Catalog {
  if((File.GetAttributes(dir)&FileAttributes.ReparsePoint)!=0)continue;
  string meta=Path.Combine(dir,"meta.json");if(!File.Exists(meta))continue;
  var rows=new List<Dance>();string title=key;
+ var music=new List<MusicSwitch>();bool otherAudio=false;
  void Files(JsonElement opt,string group,string label){
  if(opt.ValueKind!=JsonValueKind.Object||!opt.TryGetProperty("Files",out var files)||files.ValueKind!=JsonValueKind.Object)return;
  var batch=new Dictionary<string,HashSet<string>>(StringComparer.OrdinalIgnoreCase);
@@ -112,22 +116,38 @@ public static class Catalog {
  }
  foreach(var file in new[]{meta}.Concat(Directory.EnumerateFiles(dir,"*.json").Where(x=>Path.GetFileName(x).Equals("default_mod.json",StringComparison.OrdinalIgnoreCase)||Path.GetFileName(x).StartsWith("group_",StringComparison.OrdinalIgnoreCase)))){
  var raw=File.ReadAllText(file);
- if(file!=meta&&!raw.Contains(".pap",StringComparison.OrdinalIgnoreCase))continue;
+ if(file!=meta&&!raw.Contains(".pap",StringComparison.OrdinalIgnoreCase)&&!raw.Contains(".scd",StringComparison.OrdinalIgnoreCase))continue;
  raw=System.Text.RegularExpressions.Regex.Replace(raw,@"[\x00-\x08\x0B\x0C\x0E-\x1F]","");
  using var doc=JsonDocument.Parse(raw,new JsonDocumentOptions{AllowTrailingCommas=true,CommentHandling=JsonCommentHandling.Skip});
  var top=doc.RootElement;
  if(file==meta)title=Clean(Field(top,"Name",key));
  Files(top,"Default","Base");
  if(top.TryGetProperty("DefaultData",out var def))Files(def,"Default","Base");
+ if(Field(top,"Files").Contains(".scd",StringComparison.OrdinalIgnoreCase)||Field(top,"DefaultData").Contains(".scd",StringComparison.OrdinalIgnoreCase))otherAudio=true;
  void Group(JsonElement g){
  string group=Field(g,"Name","Variants");
  if(top.TryGetProperty("PageNames",out var pages)){string page=Field(pages,Field(g,"Page","0"));if(page!="")group=page+" / "+group;}
  if(g.TryGetProperty("Options",out var opts)&&opts.ValueKind==JsonValueKind.Array)
- foreach(var opt in opts.EnumerateArray())Files(opt,group,Field(opt,"Name","Variant"));
+ {
+ var choices=opts.EnumerateArray().ToArray();
+ foreach(var opt in choices)Files(opt,group,Field(opt,"Name","Variant"));
+ // Only automate a dedicated, unambiguous music group. Sound effects can share a pack.
+ var audio=choices.Where(o=>o.ValueKind==JsonValueKind.Object&&o.TryGetProperty("Files",out var f)&&f.ValueKind==JsonValueKind.Object&&f.ToString().Contains(".scd",StringComparison.OrdinalIgnoreCase)).ToArray();
+ if(audio.Length==0)return;
+ var type=Field(g,"Type");
+ if(audio.Length==1&&System.Text.RegularExpressions.Regex.IsMatch(group,@"^(music|bgm|music\s*\[\s*bgm\s*\])$",System.Text.RegularExpressions.RegexOptions.IgnoreCase)){
+ var on=Field(audio[0],"Name");var off=choices.FirstOrDefault(o=>Field(o,"Name").Equals("Off",StringComparison.OrdinalIgnoreCase));
+ if((type=="Single"&&choices.Length==2&&on.Equals("On",StringComparison.OrdinalIgnoreCase)&&off.ValueKind==JsonValueKind.Object||type=="Multi"&&choices.Length==1&&System.Text.RegularExpressions.Regex.IsMatch(on,@"(?i)^(?!.*\b(no|mute|off|disable|without)\b)(on|song|bgm|music|.+ music)$"))
+ &&!Field(g,"Options").Contains(".pap",StringComparison.OrdinalIgnoreCase)){
+ var keys=audio[0].GetProperty("Files").EnumerateObject().Select(f=>f.Name).Where(k=>k.EndsWith(".scd",StringComparison.OrdinalIgnoreCase)).ToArray();
+ if(keys.Length>0){music.Add(new(group,on,Field(off,"Name"),keys));return;}
+ }}
+ otherAudio=true;
+ }
  }
  if(top.TryGetProperty("Groups",out var groups)&&groups.ValueKind==JsonValueKind.Array){foreach(var g in groups.EnumerateArray())Group(g);}else Group(top);
  }
- if(rows.Count>0)packs.Add(new(key,title,rows));
+ if(rows.Count>0)packs.Add(new(key,title,rows.Select(d=>d with{Music=music.ToArray(),OtherAudio=otherAudio}).ToList()));
  }catch(Exception ex){packs.Add(new(key,key,new(),false,ex.Message));}
  }
  return packs.OrderBy(p=>p.Title,StringComparer.OrdinalIgnoreCase).ToList();
@@ -925,6 +945,8 @@ public sealed partial class Plugin:IDalamudPlugin {
  if(Btn("Close room and change mode")){EndCast();compatChoice=compatConsent=false;return;}
  }
  ImGui.TextWrapped(ModeHelp[RunMode]);
+ if(Btn("Check PlayerSync target"))playerSyncResult=CheckPlayerSync();
+ if(playerSyncResult!=null)ImGui.TextWrapped(playerSyncResult);
  if(compatChoice){
  ImGui.TextWrapped("Requires Simple Heels with LivePose at normal speed. Your full pose and speed can reach ALL connected pairs, even outside the room. Ramps publish up to twice per second.");
  ImGui.Checkbox("Allow automatic pose sharing for this set run",ref compatConsent);
@@ -3296,9 +3318,21 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  TagReading ownTag=new(),otherTag=new();
  void ClearSync(){
  publishOnce=false;publishMessage="";
- ownTag=new();otherTag=new();syncTools=syncTags=syncLocal=syncOther=syncTime="";
+ ownTag=new();otherTag=new();playerSyncResult=null;syncTools=syncTags=syncLocal=syncOther=syncTime="";
+ }
+ string playerSyncResult;
+ // GetHandledAddresses is a local snapshot. A handled character does not imply audio consent.
+ string CheckPlayerSync(){
+ try{
+ var get=pi.GetIpcSubscriber<List<nint>>("PlayerSync.GetHandledAddresses");
+ if(!get.HasFunction)return "PlayerSync check unavailable.";
+ var me=objects.LocalPlayer;
+ if(me?.TargetObject is not Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter target||target.Address==me.Address)return "Target another player first.";
+ return get.InvokeFunc().Contains(target.Address)?"PlayerSync handles this target. Both players must check sound sync separately.":"PlayerSync does not currently report this target.";
+ }catch{return "PlayerSync check unavailable.";}
  }
  void SampleSync(){
+ playerSyncResult=CheckPlayerSync();
  syncOther=syncLocal="Unavailable";syncTags="Tag reader unavailable";syncTime=DateTime.Now.ToString("HH:mm:ss");
  try{
  string Status(string id){var plug=pi.InstalledPlugins.FirstOrDefault(x=>x.InternalName==id&&x.IsLoaded);return plug==null?"off":plug.Version.ToString();}
@@ -3350,7 +3384,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  ImGui.TextWrapped("Motif speed is local. This checks whether LivePose data changes on this client. It cannot identify which sync service delivered a change.");
  Gap();if(MainButton("Sample now"))SampleSync();Same();if(Btn("Clear"))ClearSync();
  if(!string.IsNullOrEmpty(syncTime)){
- Same();Tint("Snapshot "+syncTime);ImGui.TextWrapped(syncTools);Tint(syncTags);
+ Same();Tint("Snapshot "+syncTime);ImGui.TextWrapped(syncTools);Tint(syncTags);if(playerSyncResult!=null)ImGui.TextWrapped(playerSyncResult);
  Tint("You   /   "+syncLocal,Mint);Tint("Target at sample   /   "+syncOther,Mint);
  }
  ImGui.Separator();
@@ -5962,7 +5996,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  ImGui.Separator();
  Gap(2);if(StudioAction(sequence!=null?"Stop set":hearing?"Stop preview":work.NoSong?"Preview timing":"Play preview",156)){speedEdit=false;if(hearing)EndSetAudio();else PreviewSet(head>=work.Length?0:head);}
  Explain(sequence==null?(work.NoSong?"Run the timeline without dancing.":"Preview audio only at the playhead."):"Stop music and future cues. Cancel the current dance in XIV.");JoinRow(156);if(StudioAction("Return to start",156)){speedEdit=false;EndSetAudio();head=0;windowStart=0;}Explain("Stop preview and move the playhead to 00:00.");
- string clock=Stamp(head)+" / "+Stamp(work.Length);JoinRow(ImGui.CalcTextSize(clock).X/s);ImGui.PushStyleVar(ImGuiStyleVar.FramePadding,new V(0,Math.Max(0,(44*s-ImGui.GetFontSize())/2)));ImGui.AlignTextToFramePadding();ImGui.PopStyleVar();Tint(clock,Mint);if(!hearing&&(!Guided||review)){JoinRow(132);if(StudioAction("Run set",132,true)){EndCast();broadcastLevel=1;tryGroup=false;CheckDances();ImGui.OpenPopup("runSet");}}
+ string clock=Stamp(head)+" / "+Stamp(work.Length);JoinRow(ImGui.CalcTextSize(clock).X/s);ImGui.PushStyleVar(ImGuiStyleVar.FramePadding,new V(0,Math.Max(0,(44*s-ImGui.GetFontSize())/2)));ImGui.AlignTextToFramePadding();ImGui.PopStyleVar();Tint(clock,Mint);if(!hearing&&(!Guided||review)){JoinRow(132);if(StudioAction("Run set",132,true)){EndCast();broadcastLevel=1;tryGroup=false;playerSyncResult=null;musicMode=1;CheckDances();ImGui.OpenPopup("runSet");}}
  if(ImGui.IsPopupOpen("runSet")){
  var screen=ImGui.GetIO().DisplaySize;
  var size=new V(Math.Min(670*s,screen.X*.93f),Math.Min((broadcast?820:650)*s,screen.Y*.90f));
@@ -6537,11 +6571,13 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }
  bool danceDetails;
  int routedCount;
+ int musicMode=1; // 0 keeps saved choices, 1 silences music, 2 requests bundled music.
+ readonly HashSet<string> musicPacks=new(),manualAudio=new();
  readonly HashSet<int> priorityIds=new();
  readonly List<string> danceIssues=new();
  int linkedDances;
  void CheckDances(){
- packNotice="";priorityIds.Clear();danceIssues.Clear();linkedDances=routedCount=0;
+ musicPacks.Clear();manualAudio.Clear();packNotice="";priorityIds.Clear();danceIssues.Clear();linkedDances=routedCount=0;
  try{
  foreach(var m in work.Moves.DistinctBy(m=>(m.Id,m.SourceKey))){
  if(string.IsNullOrWhiteSpace(m.SourceKey))continue;
@@ -6551,6 +6587,8 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  var h=Native(m.Id);
  bool Matches(string key)=>RedirectSession.Same(penApi.Resolve(key),item.Source.File);
  if(EffectiveId(item)!=m.Id){danceIssues.Add(m.Name+" - emote link changed. Relink this block.");continue;}
+ if(item.Source.Music.Length==1)musicPacks.Add(item.PackKey);
+ if(item.Source.OtherAudio||item.Source.Music.Length>1)manualAudio.Add(item.PackKey);
  string[] paths=h==null?[]:Bases(item,h);
  if(paths.Length==0){
  if(item.Source.Paths.Length==0||!item.Source.Paths.All(Matches))danceIssues.Add(m.Name+" - "+DanceReason(item)+" Check this animation manually in Penumbra.");
@@ -6561,7 +6599,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }catch{priorityIds.Clear();routedCount=0;danceIssues.Add("Penumbra check incomplete. Check your collection and retry.");}
  }
  // Plan the whole set before writing. One Penumbra option can affect several later cues.
- static PackChange PlanPack(IPackApi api,Guid id,string pack,IEnumerable<Dance> dances){
+ static PackChange PlanPack(IPackApi api,Guid id,string pack,IEnumerable<Dance> dances,int musicMode=0){
  var saved=api.Saved(id,pack)??throw new IOException("Rescan the missing pack "+pack);
  var options=saved.Options.ToDictionary(x=>x.Key,x=>(IReadOnlyList<string>)x.Value.ToArray());
  var available=api.Groups(pack);
@@ -6573,6 +6611,13 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(meta.Type==0&&wanted.Length==1)options[group.Key]=wanted;
  else if(meta.Type==1)options[group.Key]=(options.GetValueOrDefault(group.Key)??[]).Union(wanted).ToArray();
  else throw new IOException("Incompatible options in "+pack+" / "+group.Key+". Try Emote Replacements.");
+ }
+ var switches=dances.First().Music;
+ if(musicMode!=0&&switches.Length==1){
+ var sw=switches[0];
+ if(!available.TryGetValue(sw.Group,out var group)||group.Type!=(sw.Off==""?1:0)||!group.Names.ToHashSet().SetEquals(sw.Off==""?[sw.On]:new[]{sw.On,sw.Off}))
+ throw new IOException("Music options changed. Rescan "+pack);
+ options[sw.Group]=musicMode==2?[sw.On]:sw.Off==""?[]:[sw.Off];
  }
  return new(pack,options);
  }
@@ -6600,8 +6645,8 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  items.Add(item);
  }
  var api=(IPackApi)penApi;
- var changes=items.GroupBy(i=>i.PackKey).Where(g=>g.Any(i=>i.Source.Paths.Any(k=>!RedirectSession.Same(penApi.Resolve(k),i.Source.File))))
- .Select(g=>PlanPack(api,ctx.Id,g.Key,g.Select(i=>i.Source))).ToArray();
+ var changes=items.GroupBy(i=>i.PackKey).Where(g=>musicMode!=0&&g.First().Source.Music.Length==1||g.Any(i=>i.Source.Paths.Any(k=>!RedirectSession.Same(penApi.Resolve(k),i.Source.File))))
+ .Select(g=>PlanPack(api,ctx.Id,g.Key,g.Select(i=>i.Source),musicMode)).ToArray();
  if(changes.Length==0)throw new IOException("No pack changes needed. Recheck dances.");
  foreach(var change in changes)if(!api.Free(ctx.Id,change.Pack))throw new IOException("Existing temporary settings on "+change.Pack+". Restore them first.");
  testCollection=ctx.Id;testRoot=ctx.Folder;CheckContext();
@@ -6691,7 +6736,16 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(Btn("Recheck dances"))CheckDances();
  if(danceIssues.Count>0){Same();if(Btn(danceDetails?"Hide details":"Show details"))danceDetails=!danceDetails;}
  if(danceDetails)foreach(var issue in danceIssues)ImGui.TextWrapped(issue.Replace("%","%%"));
- if(danceIssues.Count>0){
+ foreach(var pack in manualAudio)ImGui.TextWrapped(("Check bundled audio manually in "+pack).Replace("%","%%"));
+ if(musicPacks.Count>0){
+ Text("Bundled music during temporary preparation");
+ if(Btn("Silence music"))musicMode=1;Same();if(Btn("Keep settings"))musicMode=0;
+ if(work.NoSong){Same();if(Btn("Use dance music"))musicMode=2;}
+ Tint(musicMode==1?"Prepare with music off":musicMode==0?"Keep current music options":"Prepare with music on   /   Check sound sync with your partner",Mint);
+ foreach(var pack in musicPacks)ImGui.TextUnformatted(pack);
+ ImGui.TextWrapped("Only recognized music switches change. PlayerSync may share mod sounds with eligible pairs. Motif songs still require Motif Live.");
+ }
+ if(danceIssues.Count>0||musicPacks.Count>0&&musicMode!=0){
  ImGui.TextWrapped("Use a dedicated collection. Motif temporarily enables linked packs, selects options, raises priority and redraws you. Stop restores your settings.");
  if(MainButton("Prepare temporary pack settings")){
  PreparePacks(plan,at,Environment.TickCount64);

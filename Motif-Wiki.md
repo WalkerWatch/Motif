@@ -1,6 +1,6 @@
 # Motif user guide
 
-**0.8.4 · Alpha · By Cilian**
+**0.8.5 · Alpha · By Cilian**
 
 Type `/motif` to open Studio and type it again to close. During set playback, closing Studio switches to the mini player. Type `/motif` again to restore Studio. Start with the thing you want to do tonight. If you’re trying the plugin for the first time, you can rehearse a short set using only the included music and two standard emotes.
 
@@ -22,7 +22,7 @@ Type `/motif` to open Studio and type it again to close. During set playback, cl
 
 1. Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.
 2. For a manual development build, extract the **plugin ZIP** into a dedicated folder. Keep the files together. Add the extracted `Motif.dll` to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.
-3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.8.4. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
+3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.8.5. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
 4. Before changing versions, [back up your library](#backup-and-recovery). If you use a manual build, keep the last working folder until you verify the new one.
 
 ### Choose what you need
@@ -483,6 +483,20 @@ Open **Run set** to check which files Penumbra resolves for linked dance loops. 
 
 In **Run Set**, choose **Show details** under **Performance readiness** to see why a linked animation needs attention. Motif checks the file Penumbra resolves first. If it differs, Motif checks saved pack settings for disabled mods and unselected options. Choose **Recheck dances** after making changes in Penumbra. Unlinked blocks are outside this check.
 
+### Soundcheck and PlayerSync
+
+Rescan the Movement Library after updating. Open **Run set** and review the packs under bundled music. Choose **Silence music** (default), **Keep settings**, or, for a set without a soundtrack, **Use dance music**. These choices take effect when you **Prepare temporary pack settings**. Use a dedicated character collection. A music checkbox can also control related effects and animation timing for the whole pack.
+
+Motif recognizes specific Music or BGM selectors and checkboxes. Check ambiguous packs and sounds without a switch manually. Motif does not replace sound files. A successful preparation checks the animation mapping. Listen to confirm the sound.
+
+For a two-player test, use one dance with bundled music and no Motif soundtrack. Leave Motif Live disconnected.
+
+1. Both players should agree to sound sharing and check their PlayerSync permissions. Target each other and click **Check PlayerSync target** in Run set. This reads a snapshot of the current target. Repeat after changing targets. A positive result cannot confirm permissions or audio delivery.
+2. Prepare with **Silence music**. Perform once and compare what each player hears. Stop and verify the original settings return.
+3. Repeat with **Use dance music**. Check for missing, doubled or late audio on both clients. Verify restoration again after stopping.
+
+PlayerSync may share the dance mod's sound assets. Motif Live still carries your own soundtrack. Motif never changes PlayerSync permissions.
+
 ### Prepare temporary pack settings
 
 Use **Prepare temporary pack settings** if a linked dance is disabled or the wrong variant plays. Use a dedicated character collection. Stop dancing before you prepare. Everyone using that collection can be affected until Motif restores it.
@@ -763,6 +777,8 @@ Open **About Motif** below Settings to check the installed version, read the cre
 With thanks to Yuuki S., Sebastriel S., and anyone who has ever heard a song and been unable to stop themselves from moving.
 
 ## Release notes
+
+**0.8.5 Alpha** adds temporary bundled music controls and a read-only PlayerSync target check. Sound delivery needs two-player testing.
 
 **0.8.4 Alpha** adds movement notes and optional temporary Penumbra pack preparation. Check your character after preparation and restoration.
 
