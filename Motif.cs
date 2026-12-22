@@ -4081,6 +4081,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  bool snapSet=true,confirmExit,confirmRemove,hearing;
  int audioStart;
  Move ghost;
+ Move[] reorderPreview;
  int grab,dragKind,editAt,editLength;
  string feedback="";
  void ReadSets(){
@@ -4399,10 +4400,19 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(!reviewOnly&&ImGui.IsItemActive()&&ImGui.IsMouseDragging(ImGuiMouseButton.Left)){
  if(speedEdit&&speedIndex>=0){keyDragging=true;head=Math.Clamp(Snap(now-keyOffset),0,work.Length-1);}else if(audioGrab>=0)heldIndex=audioGrab;else if(markIndex>=0){markerGrab=markIndex;head=Math.Clamp(now-markerDelta,0,work.Length);}else if(chosen<0)head=Snap(now);
  else{
- var m=work.Moves[chosen];int end=m.At+m.Length;
- ghost=ResizeBlock(work,chosen,dragKind,Snap(dragKind==0?now-grab:now));head=ghost.At;ImGui.SetTooltip("Duration  "+Stamp(ghost.Length)+"   /   Shift for free resize");
+ int target=Snap(dragKind==0?now-grab:now);
+ ghost=ResizeBlock(work,chosen,dragKind,target);
+ reorderPreview=dragKind==0?ReorderDrag(work,chosen,now,target,ghost):null;
+ if(reorderPreview!=null)ghost=reorderPreview[chosen];
+ head=ghost.At;
+ ImGui.SetTooltip(reorderPreview!=null?"Reorder dances   /   Start "+Stamp(head):"Duration  "+Stamp(ghost.Length)+"   /   Shift for free resize");
  }}
- if(ghost!=null&&!ImGui.IsMouseDown(ImGuiMouseButton.Left)){if(chosen>=0&&ghost!=work.Moves[chosen])ReplaceMove(ghost);ghost=null;}
+ if(ghost!=null&&!ImGui.IsMouseDown(ImGuiMouseButton.Left)){
+ if(reorderPreview!=null){
+ var ordered=reorderPreview.OrderBy(b=>b.At).ToArray();
+ ApplySet(work with{Moves=ordered},Array.IndexOf(ordered,ghost));
+ }else if(chosen>=0&&ghost!=work.Moves[chosen])ReplaceMove(ghost);
+ ghost=null;reorderPreview=null;}
  draw.PushClipRect(p,p+new V(width,height*s),true);
  try{
  draw.AddRectFilled(p,p+new V(width,186*s),U(0x191825),7*s);
@@ -4445,8 +4455,9 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  draw.AddLine(P((int)tick,48),P((int)tick,99),bar?0x9888ecc1u:0x40ffffffu,(bar?1.5f:1)*s);
  }}
  if(work.Moves.Length==0)draw.AddText(p+Pt(8,112),U(Muted),"Movement   /   Add a dance at the playhead");
+ var visibleMoves=ghost!=null&&reorderPreview!=null?reorderPreview:work.Moves;
  for(int i=0;i<work.Moves.Length;i++){
- var m=i==chosen&&ghost!=null?ghost:work.Moves[i];int end=m.At+m.Length;
+ var m=i==chosen&&ghost!=null?ghost:visibleMoves[i];int end=m.At+m.Length;
  if(end<=windowStart||m.At>=windowStart+span)continue;
  draw.AddRectFilled(P(m.At,100),P(end,145),U(i==chosen?0x825abcu:i%2==0?0x483670u:0x315569u),4*s);
  foreach(var face in m.Expressions)if(face.OffsetMs<m.Length)draw.AddCircleFilled(P(m.At+face.OffsetMs,105),3*s,U(Mint));
@@ -4830,6 +4841,37 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  LibraryItem ItemByKey(string key){
  if(byKey==null){byKey=new();foreach(var item in LibraryItems())byKey.TryAdd(item.Key,item);}
  return byKey.GetValueOrDefault(key);
+ }
+ // Use the original block centers throughout a drag so the preview cannot
+ // oscillate as neighbors move. Mirror rightward drags to share the same math.
+ static Move[] ReorderDrag(Routine r,int index,int pointer,int target,Move snapped){
+ var moving=r.Moves[index];int total=r.Length;
+ int desired=Math.Clamp(target,0,total-moving.Length);
+ if(desired==snapped.At)return null; // The entire dance already fits.
+ bool right=desired>moving.At;
+ int Start(Move b)=>right?total-b.At-b.Length:b.At;
+ Move Place(Move b,int start)=>b with{At=right?total-start-b.Length:start};
+ int cursor=right?total-pointer:pointer;
+ int lower=0,upper=Start(moving);
+ var crossed=new List<int>();
+ for(int i=0;i<r.Moves.Length;i++){
+ var b=r.Moves[i];int pos=Start(b);
+ if(pos>=Start(moving))continue;
+ if(cursor>pos+b.Length/2){lower=Math.Max(lower,pos+b.Length);continue;}
+ crossed.Add(i);upper-=b.Length;
+ }
+ if(crossed.Count==0)return null;
+ // The original end of the moving dance bounds the entire affected range.
+ // Consume available gaps before pushing any other block.
+ var preview=r.Moves.ToArray();
+ int at=Math.Clamp(right?total-desired-moving.Length:desired,lower,upper);
+ preview[index]=Place(moving,at);
+ int end=at+moving.Length;
+ foreach(int i in crossed.OrderBy(i=>Start(r.Moves[i]))){
+ var b=r.Moves[i];int start=Math.Max(end,Start(b));
+ preview[i]=Place(b,start);end=start+b.Length;
+ }
+ return preview;
  }
  static Move ResizeBlock(Routine r,int index,int edge,int t){
  var m=r.Moves[index];int end=m.At+m.Length,lo=0,hi=r.Length;

@@ -131,6 +131,24 @@ public static unsafe void TimelinePointer(string d,string root){
  EditCheck(p.work==snapshot,"review read-only");
  Frame(5000,10);Frame(5000,10,-1,false,1);
  EditCheck(p.zoomSet>1&&Math.Abs(p.windowStart-1000)<30,"zoom anchor");
+ // A 1.6 s dance cannot fit in the 1.1 s gap before its 1 s neighbor.
+ var featured=new Move(42,"featured",4600,1600){Expressions=[new(200,174)],SourceKey="variant"};
+ var original=EditFixture() with{Moves=[new(216,"first",0,2500),new(103,"short",3600,1000),featured,new(100,"last",7000,900)]};
+ p.work=original;p.zoomSet=1;p.windowStart=0;p.snapSet=false;p.past.Clear();p.future.Clear();
+ Drag(5400,4400,124);
+ EditCheck(p.work==original&&p.past.Count==0,"shallow overlap still snaps");
+ Frame(5400,124);Frame(5400,124,1);Frame(3100,124);
+ EditCheck(p.work==original&&p.ghost.At==2500&&p.reorderPreview[1].At==4100,"preview before committing");
+ Frame(3100,124,0);
+ var swapped=p.work;
+ EditCheck(swapped.Moves[1]==(featured with{At=2500})&&p.chosen==1&&swapped.Moves[2].At==4100,"insert before shorter neighbor");
+ EditCheck(swapped.Moves[0]==original.Moves[0]&&swapped.Moves[3]==original.Moves[3]&&swapped.Marks==original.Marks&&swapped.Audio==original.Audio&&p.past.Count==1,"localized reorder");
+ p.Travel(false);EditCheck(p.work==original,"undo reorder");
+ p.Travel(true);EditCheck(p.work==swapped,"redo reorder");
+ Drag(3300,4850,124);
+ EditCheck(p.chosen==2&&p.work.Moves[2].Id==42&&p.work.Moves[1].Id==103&&p.work.Valid(),"reorder to right");
+ Drag(p.work.Moves[2].At+800,100,124);
+ EditCheck(p.chosen==0&&p.work.Moves[0]==(featured with{At=0})&&p.work.Valid(),"cross two blocks to timeline start");
  }
  }finally{ImGui.DestroyContext();}
 }
