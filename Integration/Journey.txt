@@ -882,7 +882,10 @@ public static unsafe void Journey(string root,string mode,string dll){
  else File.WriteAllBytes(path,new byte[256]);
  bool failed=false;try{using var stream=Sound.Reader(path);}catch(Exception){failed=true;}
  Check(ext==".wav"||failed,ext);File.Delete(path);Check(!File.Exists(path));}
- p.OpenSet(r);p.OpenCut(0);File.WriteAllBytes(a,[1,2,3]);Hit(p.CutPanel,"Preview cut");Check(p.audition==null&&!string.IsNullOrEmpty(p.feedback),p.feedback);return;}
+ p.OpenSet(r);p.OpenCut(0);File.WriteAllBytes(a,[1,2,3]);Hit(p.CutPanel,"Preview cut");Check(p.audition==null&&!string.IsNullOrEmpty(p.feedback),p.feedback);
+ // The corrupt WAV can finish decoding after the last mouse frame. Let Shape observe its fault before teardown.
+ if(p.shapeJob!=null)Check(Task.WhenAny(p.shapeJob,Task.Delay(5000)).GetAwaiter().GetResult()==p.shapeJob,"waveform timeout");
+ Check(p.Shape(a)==null&&p.shapes.ContainsKey(a)&&p.shapeJob==null,"corrupt waveform unavailable");return;}
  if(mode=="visibility"){
  p.prefs.Hidden.Clear();Hit(p.Settings,"Hidden mod packs");Frame(p.Settings);Check(p.prefs.Hidden.Count==0);
  p.page=9;p.prefs.ShowMovementLab=false;Frame(p.Content);Check(p.page==6);return;}
