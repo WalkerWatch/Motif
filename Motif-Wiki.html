@@ -48,8 +48,8 @@ code{font: .94em Consolas,monospace;color:#a8eee1;background:#272a36;padding:2px
 <a href="#about-motif"><small>22</small>About Motif</a>
 <a href="#release-notes"><small>23</small>Release notes</a></nav></aside>
 <main><div id="none" hidden>No matching chapters. Try a shorter phrase or clear the search.</div><section id="guide"><h1 id="motif-user-guide">Motif user guide</h1>
-<p><strong>0.8.2 · Alpha · By Cilian</strong></p>
-<p>Open Motif with <code>/motif</code>. Start with the thing you want to do tonight. If you’re trying the plugin for the first time, you can rehearse a short set using only the included music and two standard emotes.</p>
+<p><strong>0.8.3 · Alpha · By Cilian</strong></p>
+<p>Type <code>/motif</code> to open Studio and type it again to close. During set playback, closing Studio switches to the mini player. Type <code>/motif</code> again to restore Studio. Start with the thing you want to do tonight. If you’re trying the plugin for the first time, you can rehearse a short set using only the included music and two standard emotes.</p>
 <div class="table"><table>
 <thead>
 <tr>
@@ -101,7 +101,7 @@ code{font: .94em Consolas,monospace;color:#a8eee1;background:#272a36;padding:2px
 <ol>
 <li>Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.</li>
 <li>For a manual development build, extract the <strong>plugin ZIP</strong> into a dedicated folder. Keep the files together. Add the extracted <code>Motif.dll</code> to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.</li>
-<li>Open <code>/motif</code>. Check <strong>About Motif</strong> for the installed version. This guide covers 0.8.2. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.</li>
+<li>Open <code>/motif</code>. Check <strong>About Motif</strong> for the installed version. This guide covers 0.8.3. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.</li>
 <li>Before changing versions, <a href="#backup-and-recovery">back up your library</a>. If you use a manual build, keep the last working folder until you verify the new one.</li>
 </ol>
 <h3 id="choose-what-you-need">Choose what you need</h3>
@@ -323,6 +323,7 @@ code{font: .94em Consolas,monospace;color:#a8eee1;background:#272a36;padding:2px
 <li>Choose <strong>Generate set</strong>. Review the duration and selections. <strong>Regenerate</strong> tries a new arrangement. <strong>Open in editor</strong> creates a normal unsaved set. Adjust blocks, rehearse and save when ready.</li>
 </ol>
 <p>For a 20-minute show with a DJ, select <strong>20 min → Live DJ → Standard dances → Generate set</strong>. For a show with your own music, keep trimming enabled to fill the slot. Disable trimming to use only whole tracks. If the songs finish early, the dances finish with them. The optional final fade lasts up to three seconds. Source files stay unchanged.</p>
+<p><strong>Minimum animation length</strong> defaults to <strong>Any length</strong>. Choose 1, 2, 3 or 5 minutes, or type a custom minimum in seconds (for example, 90 for a minute and a half). A two-minute minimum requires a known pass of at least 120 seconds. Short loops and unknown lengths are skipped. Choose <strong>Any length</strong> for Standard dances. A qualifying animation can still be cut short to fit the set.</p>
 <p>Small libraries can repeat. Quick sets use fixed durations at normal speed, favor known loops and use 45 seconds as a starting point for unknown loops. The final dance fills the remaining time. Select a block to change its timing mode. If no songs appear, let indexing finish and check for missing files. If no dances qualify, check your mappings or try <strong>Standard dances</strong>.</p>
 <h3 id="find-a-saved-routine">Find a saved routine</h3>
 <p>Open <strong>Motif Sets</strong>. If an editor is open, use <strong>&lt; Sets</strong> to return to the list. Each card shows the total duration, track and movement counts, speed keys and the next scheduled appearance. The upper teal strip shows songs. Violet blocks below show when movements start and end. Gaps between blocks can hold the last dance.</p>
@@ -616,7 +617,7 @@ code{font: .94em Consolas,monospace;color:#a8eee1;background:#272a36;padding:2px
 <p>In <strong>Settings</strong>, adjust <strong>Mini Player background opacity</strong> from 30% to 100%. Move the player where you want it, then enable <strong>Lock Mini Player position</strong>. Unlock it to move it again. The cue countdown turns violet at five seconds and amber at two.</p>
 <p>For automatic switching, enable <strong>Open Mini Player when the first live dance starts</strong> in <strong>Settings</strong> or the <strong>Run set</strong> dialog. This preference starts off and is saved across sessions. During a live run, including emote replacements, the controller opens once the first dance is confirmed. Rehearsal and preview stay in Studio. If you return to Studio, later cues leave it open.</p>
 <p>During a set preview, rehearsal or performance, click <strong>Mini Player</strong> in the center of the bottom controls or type <code>/motif live</code>. Closing the main Studio window during set playback also switches to the mini player. Drag its title bar to move it.</p>
-<p>The mini player shows elapsed and remaining time. Rehearsal and live playback also show the current cue and a countdown to the next one. Use <strong>Pause</strong>, <strong>Resume</strong>, <strong>Mute</strong> or <strong>Volume</strong> without opening Studio. Pausing the soundtrack and cues does not freeze the in-game dance. If cues are suspended, <strong>Music only</strong> resumes audio and <strong>Resume cues</strong> rejoins the choreography.</p>
+<p>The mini player shows elapsed and remaining time. Rehearsal and live playback also show the current cue, a countdown to the next dance and the next scheduled expression. The expression countdown pauses with playback and hides while cues are suspended. Use <strong>Pause</strong>, <strong>Resume</strong>, <strong>Mute</strong> or <strong>Volume</strong> without opening Studio. Pausing the soundtrack and cues does not freeze the in-game dance. If cues are suspended, <strong>Music only</strong> resumes audio and <strong>Resume cues</strong> rejoins the choreography.</p>
 <ul>
 <li><strong>Open studio</strong> or <code>/motif</code> restores the full editor without restarting the set. Use the full editor to seek.</li>
 <li><strong>Stop</strong> ends music and future cues. <strong>Stop + restore</strong> in Studio or <strong>Stop slots</strong> in the mini window also restores emote replacements. Cancel the last dance in XIV.</li>
@@ -651,6 +652,8 @@ code{font: .94em Consolas,monospace;color:#a8eee1;background:#272a36;padding:2px
 </table></div>
 <p>Drag the bottom seek bar and release to jump. Motif selects the movement for that moment, including a held dance in a gap. For an enabled dance range, Motif also estimates the position inside the selected section using elapsed time and speed keys. Exact frame alignment is not guaranteed. <strong>Stop</strong> ends audio and future cues. Cancel the final emote in XIV.</p>
 </section><section><h2 id="emote-replacements">Emote Replacements</h2>
+<p>Open <strong>Run set</strong> to check which files Penumbra resolves for linked dance loops. A warning can mean a disabled mod, a different option or a higher priority mod on any listed character path. After changing Penumbra, click <strong>Recheck dances</strong>. Check unsupported animations and unlinked emotes manually.</p>
+<p>For example, if your chosen Hum loop loses to another mod, choose <strong>Prepare selected dances</strong>. Review the listed loops and confirm your dedicated collection before preparing. Motif uses temporary file redirects and restores them when stopped. Your permanent mod settings stay untouched. <strong>Perform in game</strong> uses your current collection as it stands.</p>
 <p><strong>Two dances on /hum or /confirm</strong> — Add the two distinct mod options from the movement library. For existing blocks, use <strong>Link dance</strong> or <strong>Relink</strong> on each one. Both should have the same emote ID (187 for Hum or 188 for Confirm) and different linked loop files. Repeating the same linked movement does not require an extra slot.</p>
 <p><strong>Looping Cheer replacements</strong> — For two different mods on the same looping Cheer, link each mod to a separate block. Leave one other unlocked looping Cheer unused as a spare. Three different mods on the same Cheer need two spares. Check the props and animation on a viewer before a show. Plain <code>/cheer</code> is a one-shot and cannot be routed this way.</p>
 <p>Supported Cheer commands include <code>/cheeronblue</code>, <code>/cheerwaveyellow</code>, <code>/cheerjumpred</code>, <code>/cheeronbright</code>, <code>/cheerwaveviolet</code>, <code>/cheerjumpgreen</code>, <code>/cheerrhythmred</code>, <code>/cheerlightyellow</code>, <code>/cheeronorange</code>, <code>/cheerwavepink</code>, <code>/cheerjumpindigo</code>, <code>/cheerrhythmviolet</code>, <code>/cheerrhythmbright</code>, <code>/cheerlightblue</code>, <code>/cheerlightgreen</code>.</p>
@@ -959,6 +962,7 @@ code{font: .94em Consolas,monospace;color:#a8eee1;background:#272a36;padding:2px
 <em>Stay Shiny.</em></p>
 <p>With thanks to Yuuki S., Sebastriel S., and anyone who has ever heard a song and been unable to stop themselves from moving.</p>
 </section><section><h2 id="release-notes">Release notes</h2>
+<p><strong>0.8.3 Alpha</strong> adds a Penumbra dance check, temporary loop priority, mini player expression countdowns and a minimum animation length for Quick Sets. Dance titles are clearer and /motif toggles Studio.</p>
 <p><strong>0.8.2 Alpha</strong> adds Quick Motif Sets, drag-to-reorder dances, editable movement timing and a facial expression lane.</p>
 <p><strong>0.8.1 Alpha</strong> adds song fades, dance expressions, larger editing controls and edge snapping when dragging dances. Test facial expressions in game before a show.</p>
 <p><strong>0.8.0 Alpha</strong> adds recovery checks for interrupted saves and protects music referenced by saved work. Rehearse a copy of an existing set before performing.</p>

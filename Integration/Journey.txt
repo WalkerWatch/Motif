@@ -508,6 +508,14 @@ public static unsafe void Journey(string root,string mode,string dll){
  Hit(p.InspectBlock,"Fixed duration");Hit(p.InspectBlock,"Animation range");Hit(p.InspectBlock,"Edit starting speed");
  Check(p.speedEdit&&p.keyTime==3000);
  Check(DanceTitle("Pack / Dance / file")=="Dance");
+ p.work=r with{Moves=[first with{Name="Pack / Dance / loop"}]};p.chosen=0;Frame(p.InspectBlock);
+ Check(DanceTitle("[Studio] Round and Round / /sidestep / step_loop")=="[Studio] Round and Round","command as title");
+ Check(DanceTitle("Capella Dances / 3 / songbird_loop")=="Capella Dances - 3","numeric variant");
+ Check(DanceTitle("Nightlife / 047 Amateur Pole Dance (Wringhands) / loop")=="Amateur Pole Dance (Wringhands)","catalog prefix");
+ Check(DanceTitle("Summer / Base / loop")=="Summer"&&DanceTitle("Summer / Default / loop")=="Summer");
+ Check(DanceTitle("Pack / 2 Phut Hon / loop")=="2 Phut Hon"&&DanceTitle("My favorite")=="My favorite");
+ Check(DanceTitle("Pack /  / loop")=="Pack"&&DanceTitle("Pack / 3 / 4 / loop")=="Pack / 3 / 4 / loop");
+ Check(DanceTitle("Pack / /dance (slow) / loop")=="Pack - /dance (slow)");
  width=365;p.chosen=0;Frame(p.InspectBlock);return;}
  if(mode=="faceTool"){
  p.OpenSet(r);p.timingTools=true;p.rack=false;p.guideStep=1;
@@ -539,6 +547,40 @@ public static unsafe void Journey(string root,string mode,string dll){
  Check(p.expressionOffset==700&&widgets.Any(w=>w.Name=="At start"),"edit");
  p.chosen=-1;Frame(line);
  return;}
+ if(mode=="runCheck"){
+ var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"runCheck")).FullName);
+ var api=(MockRedirect)q.penApi;
+ q.library=q.beeOptions.ToList();q.testUnlock=_=>true;q.hostExists=_=>true;q.redrawPlayer=()=>{};
+ foreach(var item in q.library)q.links[item.Key]=new(216,"",5,false);
+ var first=PairFixture(q).Moves[1].WithExpression(0,42).WithExpression(2000,43);
+ q.work=Routine.New("Single") with{DanceOnly=true,Moves=[first]};
+ q.page=10;q.beeView=false;q.unlockCheck=()=>true;
+ q.CheckDances();Check(q.priorityIds.Contains(216)&&api.Adds==0);
+ Hit(q.ShowRun,"Recheck dances");Hit(q.ShowRun,"Prepare selected dances");
+ Check(q.PairMode&&q.PairChecked,q.feedback+q.labInfo+q.pairTiming+q.pairHosts);
+ q.PrepareSlots(0);Check(!q.lab.Applied);
+ q.labConsent=true;q.PrepareSlots(0);q.LabTick(50,true);q.LabTick(3600,true);
+ Check(q.slotReady&&api.Map.Single().Value==q.beeA.Source.File,q.labInfo);
+ q.CheckDances();Check(q.priorityIds.Count==0&&q.danceIssues.Count==0);
+ q.RestoreLab("Done");Check(api.Map.Count==0&&q.work.Moves.Single()==first);Frame(q.ShowRun);
+ q.links[first.SourceKey]=new(65535,"",5,false);
+ q.work=q.work with{Moves=[first with{Id=65535}]};q.CheckDances();Check(q.danceIssues.Count==1);
+ foreach(var key in q.beeA.Source.Paths)api.Map[key]=q.beeA.Source.File;
+ q.CheckDances();Check(q.danceIssues.Count==0);
+ q.byKey[first.SourceKey]=q.beeA with{Source=q.beeA.Source with{Paths=[]}};
+ q.CheckDances();Check(q.danceIssues.Count==1);
+ q.byKey[first.SourceKey]=q.beeA;q.links[first.SourceKey]=new(216,"",5,false);
+ q.work=q.work with{Moves=[first with{SourceKey="gone"},first with{Id=65535},first with{SourceKey=""}]};
+ q.CheckDances();Check(q.danceIssues.Count==2);
+ q.work=q.work with{Moves=[first]};q.penApi=null;q.CheckDances();Check(q.danceIssues.Count==1);
+ File.Delete(q.beeA.Source.File);q.CheckDances();Check(q.danceIssues.Single().Contains("missing"));
+ p.standard=[new(42,"Smile","Face","/smile"),new(43,"Beam","Face","/beam")];
+ p.standardIndex=p.standard.ToDictionary(v=>v.Id);
+ p.work=q.work;p.hearing=true;p.head=500;
+ var run=p.sequence=new Sequence(p.work,500,true,Intervention.Stop,0);
+ Check(p.NextFace(run).Contains("Beam")&&p.NextFace(run).Contains("1.5"));
+ Frame(p.MiniSetBody);run.LastFace=(0,2000);p.head=2000;Check(p.NextFace(run)=="");
+ p.head=2001;Check(p.NextFace(run)=="");return;}
  if(mode=="expressions"){
  p.standard=[new(216,"Smile","Face","/smile"),new(174,"Beam","Face","/beam"),new(42,"Wave","General","/wave")];
  p.standardIndex=p.standard.ToDictionary(v=>v.Id);
@@ -693,6 +735,16 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.autoIds=new(){["c"]=174};p.links["d"]=new(70000,"Blocked",5,false);
  p.measured=new(StringComparer.OrdinalIgnoreCase);p.measured[b]=0;
  p.quickMusic=false;p.quickMinutes=1;p.quickSeconds=19;
+ p.quickDraft=r;Hit(p.QuickPanel,"2 min##minimum");Check(p.quickMinSeconds==120&&p.quickDraft==null);
+ ExpectIO(()=>p.GenerateQuick());
+ p.links["b"]=new(216,"Long",120,false);p.links["a"]=new(216,"Short",119.999f,true);
+ var filtered=p.GenerateQuick();Check(filtered.Moves.Single().SourceKey=="b"&&filtered.Moves[0].Length==79000,"known pass, shorter block");
+ p.quickMinSeconds=121;Check(p.QuickPool().Length==0);
+ p.measured[b]=122;Check(p.QuickPool().Single().SourceKey=="c","cached loop");
+ p.quickStandard=true;ExpectIO(()=>p.GenerateQuick());p.quickStandard=false;
+ foreach(int preset in new[]{1,3,5}){Hit(p.QuickPanel,preset+" min##minimum");Check(p.quickMinSeconds==60*preset);}
+ Hit(p.QuickPanel,"Any length");Check(p.quickMinSeconds==0);
+ p.links["a"]=new(216,"Named",30,true);p.links["b"]=new(216,"Alternate",0,false);p.measured[b]=0;
  var dj=p.GenerateQuick();
  Check(dj.Valid()&&dj.NoSong&&dj.Moves.Length==2&&dj.Length==79000&&dj.Moves.Select(x=>x.Id).Distinct().Count()==2&&dj.Moves.Single(x=>x.Id==216).SourceKey=="a");
  p.links["a"]=new(216,null,30,true);ExpectIO(()=>p.GenerateQuick());p.links["a"]=new(216,"Named",30,true);
@@ -1708,9 +1760,15 @@ public static unsafe void Journey(string root,string mode,string dll){
  if(mode=="slashCommand"){
  CommandInfo command=null;
  using var q=WithServices(Path.Combine(root,"command"),new(),register:value=>command=value);
- q.packs=MappedFixture(root).packs;q.visible=false;command.Handler("/motif","live");Check(q.visible&&!q.miniSet);
+ q.packs=MappedFixture(root).packs;q.visible=false;
+ command.Handler("/motif","");Check(q.visible,"first command opens Studio");
+ command.Handler("/motif","");Check(!q.visible,"second command closes Studio");
+ command.Handler("/motif","  ");Check(q.visible,"reopen");
+ q.miniStudio=true;command.Handler("/motif","");Check(q.visible&&!q.miniStudio,"restore hidden editor");
+ command.Handler("/motif","live");Check(q.visible&&!q.miniSet);
  q.OpenSet(r with{Audio=[],DanceOnly=true});q.page=10;q.PreviewSet(0);command.Handler("/motif"," LIVE ");
- Check(q.miniSet&&q.hearing);command.Handler("/motif","");Check(q.visible&&!q.miniSet&&q.hearing);return;}
+ Check(q.miniSet&&q.hearing);command.Handler("/motif","");Check(q.visible&&!q.miniSet&&q.hearing);
+ command.Handler("/motif","");Check(q.miniSet&&q.hearing,"close Studio without stopping playback");return;}
  if(mode=="failedLabRelease"){
  var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"mock")).FullName);
  q.labConsent=true;q.BeginLab(0);q.LabTick(10,true);q.LabTick(20,true);Check(q.labPhase==2);

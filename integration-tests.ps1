@@ -50,7 +50,7 @@ $loop=$loop.Replace('actor->DrawObject','testModel').Replace('FFXIVClientStructs
 if($loop.Contains('DrawObject') -or !$loop.Contains('ModelDouble*') -or !$loop.Contains('ControlDouble*')){throw 'Check animation doubles'}
 $modified=$modified.Substring(0,$first)+$loop+$modified.Substring($last)
 $modified=$modified.Replace('if(observed==0&&!SendDance((ushort)m.Id))','if(observed==0&&!previewSend((ushort)m.Id))')
-$modified=$modified.Replace('ImGui.CollapsingHeader(', 'ObserveHeader(').Replace('),Available,hostExists);','),testUnlock,hostExists);')
+$modified=$modified.Replace('ImGui.CollapsingHeader(', 'ObserveHeader(').Replace('),Available,hostExists,selected);','),testUnlock,hostExists,selected);')
 $modified=$modified.Replace('bool accepted=SendDance(216);','bool accepted=previewSend(216);')
 # Keep the real subscription and capture the callback to replay a delayed device error.
 $modified=$modified.Replace('device.PlaybackStopped+=(_,args)=>{','device.PlaybackStopped+=testStopped=(_,args)=>{')
