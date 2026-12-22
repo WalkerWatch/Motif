@@ -23,7 +23,7 @@ using Dalamud.Plugin.Services;
 using Dalamud.Game.Command;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-[assembly:System.Reflection.AssemblyVersion("0.8.5.0")]
+[assembly:System.Reflection.AssemblyVersion("0.8.5.1")]
 namespace Motif;
 // Scan results describe a file and its targets. Multiple race variants may refer to one physical file.
 // Keep per-user edits in MovementLink so a rescan cannot erase a nickname or explicit ID.
@@ -6004,7 +6004,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  var center=ImGui.GetWindowPos()+ImGui.GetWindowSize()*.5f;
  ImGui.SetNextWindowPos(V.Clamp(center,size*.5f,screen-size*.5f),ImGuiCond.Appearing,new V(.5f,.5f));
  }
- if(ImGui.BeginPopup("runSet",ImGuiWindowFlags.None)){try{ShowRun();}finally{ImGui.EndPopup();}}
+ if(ImGui.BeginPopupModal("runSet",ImGuiWindowFlags.NoTitleBar)){try{if(Btn("Close Run Set"))ImGui.CloseCurrentPopup();else ShowRun();}finally{ImGui.EndPopup();}}
  else if(!hearing&&!PairMode){compatChoice=compatConsent=false;if(broadcast)EndCast();}
  if(hearing)return;
  if(review){
@@ -6621,6 +6621,8 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }
  return new(pack,options);
  }
+ // Check the effective player collection, including competing redirects from other packs.
+ (string Pack,string Path)[] mutedPaths=[];
  Sequence preparedRun;
  int preparedFrom;
  string packNotice;
@@ -6650,6 +6652,8 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(changes.Length==0)throw new IOException("No pack changes needed. Recheck dances.");
  foreach(var change in changes)if(!api.Free(ctx.Id,change.Pack))throw new IOException("Existing temporary settings on "+change.Pack+". Restore them first.");
  testCollection=ctx.Id;testRoot=ctx.Folder;CheckContext();
+ mutedPaths=musicMode==1?items.Where(i=>i.Source.Music.Length==1)
+ .SelectMany(i=>i.Source.Music[0].Paths.Select(k=>(i.PackKey,k))).Distinct().ToArray():[];
  preparedRun=plan;preparedFrom=at;labPhase=20;labDue=now+5000;
  lab.Activate(ctx.Id,changes,paths);
  labInfo="Verifying selected animations before redraw...";
@@ -6672,6 +6676,11 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(!lab.Matches(lab.Active)){
  if(labPhase==20&&now<labDue)return;
  throw new IOException("Selected animation could not be verified. Check conflicts in Penumbra.");
+ }
+ foreach(var sound in mutedPaths){
+ if(string.Equals(penApi.Resolve(sound.Path),sound.Path,StringComparison.OrdinalIgnoreCase))continue;
+ if(labPhase==20&&now<labDue)return;
+ throw new IOException("Cannot confirm Silence music for "+sound.Pack+" / "+sound.Path+". Check the winning sound file in Penumbra.");
  }
  if(labPhase==20){
  redrawPlayer();redrawSent=true;labPhase=21;labDue=now+3500;labInfo="Waiting for your character to return.";
@@ -6759,8 +6768,12 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(MainButton("Emote Replacements")){OpenPair(at);ImGui.CloseCurrentPopup();return;}
  Same();ImGui.TextWrapped(missing?"Link each dance to a mod before choosing replacement emotes.":$"Multiple dances share {conflicts} emote(s). Choose temporary emotes so each dance plays the right mod.");
  }
+ if(musicPacks.Count>0&&musicMode!=0)
+ ImGui.TextWrapped("Choose Prepare temporary pack settings above to apply your music choice. For direct playback, choose Keep settings. Emote Replacements use current music settings.");
+ else{
  if(Btn("Perform in game")){StartSet(plan,at);ImGui.CloseCurrentPopup();return;}
  Same();ImGui.TextWrapped("Uses the active mod for each emote throughout the set.");
+ }
  Gap();ImGui.Separator();Gap();
  ImGui.TextWrapped("Gaps hold the last dance. Loop timing is estimated. Stop ends music and cues. Cancel the final dance in XIV.");
  Gap();

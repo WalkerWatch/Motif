@@ -585,7 +585,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  var animation=new Dictionary<string,string>{["chara/human/c0101/hum_loop.pap"]="test.pap"};
  object Option(string name,object files)=>new{Name=name,Files=files};
  object Group(string name,string type,params object[] opts)=>new{Name=name,Type=type,Options=opts};
- var on=Option("On",track);var off=Option("Off",new{});var song=Option("Song",track);
+ var on=Option("On",track);var off=new{Name="Off"};var song=Option("Song",track);
  void Pack(string name,params object[] groups)=>WritePack(scan,name,new{Name=name,Files=animation,Groups=groups});
  Pack("Single",Group("Music [ BGM ]","Single",on,off));
  Pack("Multi");File.WriteAllText(Path.Combine(scan.root,"Multi","group_music.json"),JsonSerializer.Serialize(Group("Music","Multi",song)));
@@ -616,8 +616,17 @@ public static unsafe void Journey(string root,string mode,string dll){
  Hit(q.ShowRun,"Check PlayerSync target");Frame(q.ShowRun);Check(q.playerSyncResult.Contains("unavailable"));
  Hit(q.ShowRun,"Keep settings");Frame(q.ShowRun);Check(q.musicMode==0);
  Hit(q.ShowRun,"Use dance music");Frame(q.ShowRun);Check(q.musicMode==2);
- Hit(q.ShowRun,"Silence music");Hit(q.ShowRun,"Prepare temporary pack settings");Check(q.lab.Applied&&q.musicMode==1,q.packNotice);
- q.RestoreLab("Done");Check(api.activeKey==0);return;}
+ Hit(q.ShowRun,"Silence music");Frame(q.ShowRun);Check(!widgets.Any(x=>x.Name=="Perform in game"),"plain performance bypasses music preparation");
+ Hit(q.ShowRun,"Prepare temporary pack settings");Check(q.lab.Applied&&q.musicMode==1,q.packNotice);
+ q.visible=true;api.Map["sound/test.scd"]="another-pack/song.scd";
+ q.PackTick(0,true);Check(q.labPhase==20);
+ q.PackTick(long.MaxValue,true);Check(q.labPhase==0&&api.activeKey==0&&q.feedback.Contains("sound/test.scd"),q.feedback);
+ SetMusic(single);foreach(var k in item.Source.Paths)api.Map[k]=item.Source.File;
+ Hit(q.ShowRun,"Prepare temporary pack settings");q.redrawPlayer=()=>{};q.PackTick(0,true);Check(q.labPhase==21,q.feedback);
+ q.RestoreLab("Done");Check(api.activeKey==0);
+ q.musicMode=2;SetMusic(single);foreach(var k in item.Source.Paths)api.Map[k]=item.Source.File;
+ api.Map["sound/test.scd"]="music/on/song.scd";Hit(q.ShowRun,"Prepare temporary pack settings");
+ q.PackTick(0,true);Check(q.labPhase==21&&q.mutedPaths.Length==0,q.feedback);q.RestoreLab("Done");return;}
  if(mode=="temporaryPacks"){
  var dir=Directory.CreateDirectory(Path.Combine(root,"packs")).FullName;
  var q=MakeBee(dir);var api=(MockRedirect)q.penApi;var id=api.Collection;
@@ -1413,7 +1422,10 @@ public static unsafe void Journey(string root,string mode,string dll){
  if(mode=="editorPaths"){
  p.OpenSet(r with{Audio=[],DanceOnly=true});p.page=10;p.prefs.GuidedSets=false;
  Action editor=()=>p.EditorBody(false);p.head=p.work.Length;Hit(editor,"Preview timing");Check(p.hearing&&p.head==0);
- Hit(editor,"Stop preview");Check(!p.hearing);Hit(editor,"Run set");p.broadcast=true;Frame(editor);p.broadcast=false;Hit(editor,"Cancel");Frame(editor);
+ Hit(editor,"Stop preview");Check(!p.hearing);Hit(editor,"Run set");p.broadcast=true;Frame(editor);p.musicMode=2;
+ var outside=new V(3,3);Frame(editor,outside);Frame(editor,outside,1);Frame(editor,outside,0);Frame(editor);
+ Check(p.broadcast&&p.musicMode==2&&widgets.Any(x=>x.Name=="Close Run Set"),"outside click dismissed Run Set");
+ Hit(editor,"Close Run Set");Frame(editor);Check(!p.broadcast);
  p.PreviewSet(0);p.sequence=new Sequence(p.work,0,true,Intervention.Stop,0);Hit(editor,"Stop set");Check(!p.hearing);
  p.speedEdit=true;Frame(editor);p.speedEdit=false;p.blockSec=float.NaN;p.mixes.Clear();p.live=0;Hit(editor,"+ Movement");Frame(editor);Check(p.blockSec==8);return;}
  if(mode=="labUI"){
