@@ -482,6 +482,61 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.Edit(mix);p.dance=new Dance("Fine","local",3,"Group","Base","dance16","",true);
  Action fine=()=>p.Fine(true);p.end=0;Frame(fine);p.end=2;p.assignmentsLocked=true;Frame(fine);p.assignmentsLocked=false;
  Hit(fine,"Save performance");Check(p.page==3&&p.mixes.Single().End==2000);return;}
+ if(mode=="expressions"){
+ p.standard=[new(216,"Smile","Face","/smile"),new(174,"Beam","Face","/beam"),new(42,"Wave","General","/wave")];
+ p.standardIndex=p.standard.ToDictionary(v=>v.Id);
+ p.OpenSet(r);p.chosen=0;p.head=1400;
+ Action panel=()=>p.ExpressionControls(p.work.Moves[0]);
+ Hit(panel,"At start");Hit(panel,"/smile");Hit(panel,"At playhead");Hit(panel,"/beam");
+ Check(p.work.Moves[0].Expressions.SequenceEqual(new ExpressionCue[]{new(0,216),new(400,174)}));
+ Check(!widgets.Any(w=>w.Name=="/wave"));
+ var saved=JsonSerializer.Deserialize<Routine>(JsonSerializer.Serialize(p.work));
+ Check(!saved.Moves[0].Equals((Move)null)&&saved.Moves[0]!=saved.Moves[0].WithExpression(0,174));
+ Check(saved.Moves[0]==p.work.Moves[0]&&saved.Moves[0].GetHashCode()==p.work.Moves[0].GetHashCode());
+ var split=Divide(saved,0,400);
+ Check(split.Moves[0].Expressions.Single().EmoteId==216&&split.Moves[1].Expressions.Single()==new ExpressionCue(0,174));
+ Hit(panel,"Remove");Check(p.work.Moves[0].Expressions.Single().OffsetMs==400);
+ p.Travel(false);p.chosen=0;Hit(p.InspectBlock,"Expressions");Frame(p.InspectBlock);
+ Frame(()=>p.SetTimeline());p.work=saved with{Moves=[saved.Moves[0] with{Length=300}]};Frame(()=>p.SetTimeline());Frame(panel);
+ Check(!((r with{Moves=[r.Moves[0] with{Expressions=null}]}).Valid()));
+ var block=saved.Moves[0] with{Id=103};
+ foreach(int invalid in new[]{-1,block.Length}){
+ try{block.WithExpression(invalid,174);Check(false);}catch(ArgumentOutOfRangeException ex){Check(ex.ParamName=="offset");}}
+ foreach(var cmd in new[]{"/smile","/beam","/fakesmile","/straightface","/grin","/smirk","/pout","/rightwink","/leftwink"})
+ Check(Facial(new GameEmote(7,"Face","",cmd)));
+ var set=saved with{Moves=[block]};
+ var shortened=new Sequence(set with{Moves=[block with{Length=300,Expressions=[new(-1,174),..block.Expressions]}]},0,false,Intervention.Stop,103);
+ Check(shortened.Cues.Single().Expressions.Single()==new ExpressionCue(0,216));
+ GameDouble game=new(){A=true,B=true,Accept=true};testGame=&game;
+ try{
+ var seq=new Sequence(set,0,false,Intervention.Stop,0);p.head=1000;
+ seq.Step(1000,0,10,id=>true);p.ExpressionTick(seq);Check(game.Last==0);
+ seq.Step(1010,103,20,id=>false);p.head=1010;p.ExpressionTick(seq);Check(game.Last==216&&seq.Expected==103);
+ game.Last=0;p.ExpressionTick(seq);Check(game.Last==0);
+ p.head=1400;p.ExpressionTick(seq);Check(game.Last==174&&!seq.Stopped);
+ game.Last=0;seq.Interrupt("pause");p.ExpressionTick(seq);Check(game.Last==0);
+ var preview=new Sequence(set,0,true,Intervention.Stop,0);preview.Step(1000,0,30,id=>false);p.ExpressionTick(preview);Check(game.Last==0);
+ var seek=new Sequence(set,1200,false,Intervention.Stop,103);p.head=1200;seek.Step(1200,103,30,id=>false);p.ExpressionTick(seek);Check(game.Last==0);
+ game.Accept=false;p.head=1400;p.ExpressionTick(seek);Check(game.Last==174&&seek.Status.Contains("unavailable")&&!seek.Stopped);
+ var unknown=new Sequence(set with{Moves=[block.WithExpression(0,42)]},0,false,Intervention.Stop,103);
+ game.Last=0;p.head=1000;unknown.Step(1000,103,30,id=>false);p.ExpressionTick(unknown);Check(game.Last==0);
+ p.standardIndex.Remove(42);unknown.LastFace=(-1,-1);p.ExpressionTick(unknown);Check(game.Last==0);
+ }finally{testGame=null;}
+ return;}
+ if(mode=="songFades"){
+ p.OpenSet(r);p.OpenCut(0);width=415;
+ TypeField(p.CutPanel,"Fade in (s)","1");TypeField(p.CutPanel,"Fade out (s)","2");
+ Hit(p.CutPanel,"Preview ending");Check(p.audition is {FadeIn:1,FadeOut:2},"fade preview");
+ Hit(p.CutPanel,"Apply trim");Check(p.work.Moves==r.Moves&&p.work.Marks==r.Marks&&p.work.Speeds==r.Speeds);
+ var saved=JsonSerializer.Deserialize<Routine>(JsonSerializer.Serialize(p.work));
+ Check(saved.Audio[0] is {FadeIn:1,FadeOut:2}&&saved.Audio[1]==r.Audio[1]&&r.Audio[0].FadeOut==0);
+ // The same clip mix goes to preview and Live. Seeking halfway into a fade must not restart it.
+ var envelope=p.ClipMix(saved.Audio[0],a);
+ foreach(var (time,level) in new[]{(0d,0f),(.5d,.5f),(2d,1f),(4d,.5f)}){
+ using var stream=new Score(envelope,false,time);float[] sample=new float[1];
+ Check(stream.Read(sample,0,1)==1);NearSample(sample[0],level/8);
+ }
+ p.OpenCut(0);p.cutOut=500;Frame(p.CutPanel);Check(p.cutFall==.5f);Hit(p.CutPanel,"Cancel");Check(p.work.Audio[0].FadeOut==2);return;}
  if(mode is "cutCancel" or "cutApply"){
  p.OpenSet(r);p.OpenCut(0);Hit(p.CutPanel,"Fixed");p.cutIn=250;Hit(p.CutPanel,"Reset to full");Check(p.cutIn==0);
  if(mode=="cutCancel"){Hit(p.CutPanel,"Preview cut");Hit(p.CutPanel,"Stop preview");Hit(p.CutPanel,"Cancel");Check(p.work==r&&p.playing==null);return;}

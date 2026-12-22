@@ -1,6 +1,6 @@
 # Motif user guide
 
-**0.8.0 · Alpha · By Cilian**
+**0.8.1 · Alpha · By Cilian**
 
 Open Motif with `/motif`. Start with the thing you want to do tonight. If you’re trying the plugin for the first time, you can rehearse a short set using only the included music and two standard emotes.
 
@@ -22,7 +22,7 @@ Open Motif with `/motif`. Start with the thing you want to do tonight. If you’
 
 1. Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.
 2. For a manual development build, extract the **plugin ZIP** into a dedicated folder. Keep the files together. Add the extracted `Motif.dll` to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.
-3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.8.0. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
+3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.8.1. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
 4. Before changing versions, [back up your library](#backup-and-recovery). If you use a manual build, keep the last working folder until you verify the new one.
 
 ### Choose what you need
@@ -226,9 +226,25 @@ If the editing tools are hidden, stop playback and close Track Manager. When a s
 
 Add two songs in playback order. Select the first waveform and check the highlighted song name before choosing **Trim song**. If you keep 30 seconds of the first song, the second begins at **00:30**. Rehearse from **00:27** to hear the join. After trimming or reordering songs, verify your blocks and markers against the new waveform.
 
+### Fade a song in or out
+
+Select the song on the timeline and choose **Trim song**. Enter **Fade in (s)** or **Fade out (s)** in seconds. Set either value to **0** to turn that fade off. Mint slopes show the fade regions. Each fade is limited to the selected duration. When the slopes overlap, both fades reduce the volume.
+
+For example, keep **00:10** through **00:40** and enter **3** for Fade out. The music starts fading at **00:37** in the source and ends at **00:40**. **Preview ending** plays the final five seconds or starts a second before a longer fade. **Preview cut** plays from the selection start.
+
+Choose **Apply trim**, then save the set. Changing fades alone leaves all cues in place. The same song can have different fades in different parts of a set. Listeners on Motif Live hear the fades at their own listening volume. **Reset to full song** clears both fades and restores the full selection. **Cancel** discards the edits.
+
 ## Choreography
 
 Below playback, choose **Movements** or **Timing**. The mint underline marks the active tab. The insertion time appears above the Guided results or beside the Studio movement controls. Select a block to reveal **Split block** and **Repeat phrase**. In Guided, use the large numbered buttons above the timeline to switch steps.
+
+### Add facial expressions
+
+Select a dance in Guided or Studio and open **Expressions**. Choose **At start** for the opening face. For a later change, use **At playhead** or enter the time from the start of that dance in milliseconds. Click a face to save the cue in your draft. Pick another face at the same time to replace it. **Remove** deletes a cue. Save the set when finished.
+
+For example, start a dance at **00:12** with **/smile** at **0 ms**. Add **/beam** at **8000 ms** to beam at **00:20**. The mint dots move with the dance. Splitting the dance puts each cue in the correct half. Shortening the block keeps later cues marked **outside block** and skips them until the block is extended again.
+
+**Perform** requests each expression once, after the dance is confirmed. XIV controls how long the face lasts and some animations override it. **Rehearse** sends no emotes. Starting partway through a dance skips earlier expressions.
 
 ### Add a full movement
 
@@ -246,7 +262,7 @@ Applying or clearing a trim fits the block to one pass by default. Relinking a k
 
 If a movement would cross another block, Motif shows the required and available times. Choose **Fit to gap** to shorten only this insertion, or **Cancel insert** and make room. Fitting preserves the source loop timing. If the start is occupied, choose an empty spot first.
 
-Drag the middle of a movement to move it. Drag an edge to resize it. For exact values choose **Edit timing**. Times are in milliseconds. A block must last at least 100 ms and cannot overlap another block.
+Drag the middle of a movement to move it. If you trim dance A and leave a gap, drag B slightly over A. B lines up exactly with the end of A, even with **Snap** off. Dragging right into the next dance works the same way. Neither dance changes length. You can still drag across another dance into an open space. Drag an edge to resize it. For exact values choose **Edit timing**. Times are in milliseconds. A block must last at least 100 ms and cannot overlap another block.
 
 **Block duration** determines when the next movement can take over. Shortening a block does not choose a different starting frame inside an animation. **Trim song** edits audio only. Gaps hold the previous dance, so an empty space does not create a rest.
 
@@ -698,6 +714,8 @@ Open **About Motif** below Settings to check the installed version, read the cre
 With thanks to Yuuki S., Sebastriel S., and anyone who has ever heard a song and been unable to stop themselves from moving.
 
 ## Release notes
+
+**0.8.1 Alpha** adds song fades, dance expressions, larger editing controls and edge snapping when dragging dances. Test facial expressions in game before a show.
 
 **0.8.0 Alpha** adds recovery checks for interrupted saves and protects music referenced by saved work. Rehearse a copy of an existing set before performing.
 

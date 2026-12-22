@@ -23,7 +23,7 @@ using Dalamud.Plugin.Services;
 using Dalamud.Game.Command;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-[assembly:System.Reflection.AssemblyVersion("0.8.0.0")]
+[assembly:System.Reflection.AssemblyVersion("0.8.1.0")]
 namespace Motif;
 // Scan results describe a file and its targets. Multiple race variants may refer to one physical file.
 // Keep per-user edits in MovementLink so a rescan cannot erase a nickname or explicit ID.
@@ -3406,7 +3406,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  }
 
  // InMs is relative to the source recording. Ms is its contribution to the set clock.
- public sealed record Clip(SongRef Song,int Ms){public int InMs{get;init;} public int SourceMs{get;init;} [System.Text.Json.Serialization.JsonIgnore] public int Full=>SourceMs==0?Ms:SourceMs;}
+ public sealed record Clip(SongRef Song,int Ms){public float FadeIn{get;init;} public float FadeOut{get;init;} public int InMs{get;init;} public int SourceMs{get;init;} [System.Text.Json.Serialization.JsonIgnore] public int Full=>SourceMs==0?Ms:SourceMs;}
  int danceStart,danceEnd;
  bool fitDance;
  const bool allowRanges=true;
@@ -3859,8 +3859,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  static Routine Divide(Routine r,int index,int amount){
  var m=r.Moves[index];
  if(amount<100||amount>m.Length-100)throw new IOException("Leave at least 100 ms on each side.");
- var a=r.Moves.ToList();a[index]=m with{Length=amount,Timing=TimingMode.Fixed,Wait=false};
- a.Insert(index+1,m with{At=m.At+amount,Length=m.Length-amount,Timing=TimingMode.Fixed});
+ var a=r.Moves.ToList();a[index]=m with{Expressions=m.Expressions.Where(e=>e.OffsetMs<amount).ToArray(),Length=amount,Timing=TimingMode.Fixed,Wait=false};
+ a.Insert(index+1,m with{Expressions=m.Expressions.Where(e=>e.OffsetMs>=amount).Select(e=>e with{OffsetMs=e.OffsetMs-amount}).ToArray(),At=m.At+amount,Length=m.Length-amount,Timing=TimingMode.Fixed});
  return r with{Moves=a.ToArray()};
  }
  static Routine RepeatPhrase(Routine r,int index,int count,int copies,bool speeds){
@@ -3980,7 +3980,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  float gridTempo;int gridAnchor,gridMeter,phraseCount,phraseCopies,splitOffset;bool phraseSpeed;
  string toolIssue="";
  bool timingTools; void ChoreoTools(bool timing){if(timing){
- if(Btn(work.Grid is {Valid:true} g?$"{g.Bpm:0.##} BPM###beats":"Beat grid###beats")){
+ if(StudioAction(work.Grid is {Valid:true} g?$"{g.Bpm:0.##} BPM###beats":"Beat grid###beats")){
  gridTempo=(float)(work.Grid?.Bpm??120);gridAnchor=work.Grid?.Origin??head;gridMeter=work.Grid?.Meter??4;
  tempoIndex=TrimTarget();tempoTask=null;ImGui.OpenPopup("beatSetup");}
  if(ImGui.BeginPopup("beatSetup")){
@@ -4047,7 +4047,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(Audio==null||Moves==null||Marks==null||Speeds==null||Moves.Contains(null)||Marks.Contains(null)||Speeds.Contains(null))return false;
  if(Id==Guid.Empty||string.IsNullOrWhiteSpace(Name)||Audio.Any(c=>c?.Song==null||c.Ms<=0||c.InMs<0||(long)c.InMs+c.Ms>c.Full||string.IsNullOrEmpty(c.Song.RelativeFile))||!Fits())return false;
  int end=0;
- foreach(var m in Moves.OrderBy(x=>x.At)){if(m.Id<=0||m.At<end||m.Name==null||m.Timing is {} mode&&!Enum.IsDefined(mode)||Fitted(m)&&!(FitRate(m)>=25&&FitRate(m)<=200))return false;end=m.At+m.Length;}
+ foreach(var m in Moves.OrderBy(x=>x.At)){if(m.Expressions==null||m.Id<=0||m.At<end||m.Name==null||m.Timing is {} mode&&!Enum.IsDefined(mode)||Fitted(m)&&!(FitRate(m)>=25&&FitRate(m)<=200))return false;end=m.At+m.Length;}
  return Marks.All(x=>x.Name!=null);
  }
  public int Locate(int pos,out int start){
@@ -4123,9 +4123,9 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }
  // Single commit point for timeline edits. Validate first, then capture one undo snapshot.
  // Treat arrays in saved snapshots as immutable. Editing them in place corrupts Undo and Redo.
- void ApplySet(Routine next,int selected=-1){
+ void ApplySet(Routine next,int selected=-1,bool expressionsOnly=false){
  if(next.DanceOnly&&next.Audio.Length>0)next=next with{DanceOnly=false};
- if(next.Audio==work.Audio&&(next.Speeds!=work.Speeds||next.Moves!=work.Moves&&next.Moves.Any(x=>x.Timing==TimingMode.Full||Fitted(x)))){
+ if(!expressionsOnly&&next.Audio==work.Audio&&(next.Speeds!=work.Speeds||next.Moves!=work.Moves&&next.Moves.Any(x=>x.Timing==TimingMode.Full||Fitted(x)))){
  try{next=Retimed(next,speedRipple);}catch(IOException e){feedback=e.Message;return;}
  }
  if(!next.Fits()){feedback="Keep blocks at least 100 ms long. Move any markers, speed keys or ramps beyond the new end first.";return;}
@@ -4138,8 +4138,8 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  warnDraft=null;EndSetAudio();(redo?past:future).Add(work);work=src[^1];src.RemoveAt(src.Count-1);
  speedEdit=keyDragging=false;chosen=markIndex=-1;head=Math.Min(head,work.Length);ghost=null;feedback="";
  }
- void ReplaceMove(Move m){
- var a=work.Moves.ToArray();a[chosen]=m;ApplySet(work with{Moves=a},chosen);
+ void ReplaceMove(Move m,bool expressionsOnly=false){
+ var a=work.Moves.ToArray();a[chosen]=m;ApplySet(work with{Moves=a},chosen,expressionsOnly);
  }
   void AddFromLibrary(int id,string name,int len,int loop=0,string sourceKey=""){
  if(chosen<0||chosen>=work.Moves.Length){InsertMove(id,name,head,len,false,loop,sourceKey);return;}
@@ -4173,10 +4173,11 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(limit-at<100){feedback="Click an empty part of the timeline first.";return;}
  var block=NewTiming(new Move(id,name,at,len,wait,loop){SourceKey=sourceKey,Range=range,Timing=mode});len=block.Length;if(len>limit-at){gapOffer=new(work,block,limit-at);return;}AddMovementBlock(block);
  }
+ float cutRise,cutFall;
  int cutIndex=-1,cutIn,cutOut,cutHandle;
  bool ripple=true;
  Mix audition;
- Mix ClipMix(Clip c,string file,int id=0)=>new(id,Song(file),file,c.Ms/1000f,c.InMs/1000f,c.Ms,false,c.InMs+c.Ms);
+ Mix ClipMix(Clip c,string file,int id=0)=>new(id,Song(file),file,c.Ms/1000f,c.InMs/1000f,c.Ms,false,c.InMs+c.Ms){FadeIn=c.FadeIn,FadeOut=c.FadeOut};
  static Routine Trimmed(Routine r,int i,int a,int b,bool shift){
  var c=r.Audio[i];
  if(a<0||b>c.Full||b<=a||b-a<Math.Min(100,c.Full))throw new IOException("Keep at least 100 ms inside the source.");
@@ -4210,10 +4211,28 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  void OpenCut(int index){
  if(index<0||index>=work.Audio.Length)return;
  Stop();ReleaseItem();cutIndex=index;cutHandle=0;feedback="";
- var c=work.Audio[index];cutIn=c.InMs;cutOut=cutIn+c.Ms;
+ var c=work.Audio[index];cutIn=c.InMs;cutOut=cutIn+c.Ms;cutRise=c.FadeIn;cutFall=c.FadeOut;
  }
  void StopCut(){if(audition!=null&&playing==audition)Stop();audition=null;}
+ // Keep toolbar targets large at every Studio scale. Only join a row when the next control fits.
+ void JoinRow(float width){
+ if(ImGui.GetItemRectMax().X+ImGui.GetStyle().ItemSpacing.X+width*s<=ImGui.GetCursorScreenPos().X+W)Same();
+ }
+ bool StudioAction(string label,float width=132,bool accent=false){
+ ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding,11*s);
+ ImGui.PushStyleColor(ImGuiCol.Button,Color(accent?Violet:0x39374d));
+ ImGui.PushStyleColor(ImGuiCol.ButtonHovered,Color(accent?0xd0baffu:0x53486cu));
+ ImGui.PushStyleColor(ImGuiCol.ButtonActive,Color(accent?0xa589fau:0x635482u));
+ ImGui.PushStyleColor(ImGuiCol.Text,Color(accent?Ink:White));
+ try{return ImGui.Button(label,Pt(width,44));}finally{ImGui.PopStyleColor(4);ImGui.PopStyleVar();}
+ }
  void CutPanel(){
+ ImGui.PushStyleVar(ImGuiStyleVar.FramePadding,Pt(10,10));
+ ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding,10*s);
+ ImGui.PushTextWrapPos(0);
+ try{CutControls();}finally{ImGui.PopTextWrapPos();ImGui.PopStyleVar(2);}
+ }
+ void CutControls(){
  var c=work.Audio[cutIndex];var f=Resolve(c.Song);bool found=File.Exists(f);
  Title("Trim song",1.15f);Same();Tint(Fit(found?Song(f):"Missing local track",W-10*s),Violet);
  Tint("Drag the handles to select a section. Your library file stays unchanged.");
@@ -4236,30 +4255,51 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  float sec=c.Full/1000f/(w-16*s),h=s*(1+43*wave.Height(x*sec,Math.Min(c.Full/1000f,(x+2*s)*sec)));
  float px=p.X+8*s+x;
  d.AddLine(new V(px,p.Y+56*s-h),new V(px,p.Y+56*s+h),U(px>=X(cutIn)&&px<X(cutOut)?Cyan:Muted),s);}
+ // The envelope follows the selection, even when the same file appears twice.
+ float duration=Math.Max(0,cutOut-cutIn)/1000f;
+ void Slope(int edge,float seconds){
+ var low=new V(X(edge),p.Y+112*s);var high=new V(X(edge+(int)Math.Round(seconds*1000)),p.Y);
+ if(low.X!=high.X){d.AddTriangleFilled(new V(low.X,p.Y),high,low,U(0x211d36)&0xb8ffffffu);d.AddLine(low,high,U(Mint),2*s);}
+ }
+ Slope(cutIn,Math.Min(cutRise,duration));Slope(cutOut,-Math.Min(cutFall,duration));
  foreach(int t in new[]{cutIn,cutOut}){
  float x=X(t);d.AddLine(new V(x,p.Y),new V(x,p.Y+112*s),U(Violet),3*s);
  d.AddRectFilled(new V(x-6*s,p.Y+38*s),new V(x+6*s,p.Y+74*s),U(Violet),4*s);}
  if(audition!=null&&playing==audition){float x=X(cutIn+(int)(TimeNow()*1000));d.AddLine(new V(x,p.Y),new V(x,p.Y+112*s),U(White),2*s);}
  Tint($"In {Stamp(cutIn)}    /    Out {Stamp(cutOut)}    /    Duration {Stamp(Math.Max(0,cutOut-cutIn))}    /    Full {Stamp(c.Full)}",Mint);
  ImGui.SetNextItemWidth(125*s);if(ImGui.InputInt("In (ms)",ref cutIn,0)){StopCut();cutIn=Math.Clamp(cutIn,0,c.Full);}
- Same();ImGui.SetNextItemWidth(125*s);if(ImGui.InputInt("Out (ms)",ref cutOut,0)){StopCut();cutOut=Math.Clamp(cutOut,0,c.Full);}
- Same();if(Btn("Reset to full song")){StopCut();cutIn=0;cutOut=c.Full;}
- if(Btn(ripple?"Ripple  /  On":"Ripple"))ripple=true;Same();if(Btn(!ripple?"Fixed  /  On":"Fixed"))ripple=false;
- Same();Tint(ripple?"Cues follow the music. Later tracks shift together.":"Cues keep their absolute timestamps.");
+ JoinRow(215);ImGui.SetNextItemWidth(125*s);if(ImGui.InputInt("Out (ms)",ref cutOut,0)){StopCut();cutOut=Math.Clamp(cutOut,0,c.Full);}
+ JoinRow(168);if(StudioAction("Reset to full song",168)){StopCut();cutIn=0;cutOut=c.Full;cutRise=cutFall=0;}
+ void Fade(string label,ref float value){
+ ImGui.SetNextItemWidth(125*s);
+ if(ImGui.InputFloat(label,ref value,0,0,"%.3f"))StopCut();
+ value=EditorValue(value,0,Math.Max(0,cutOut-cutIn)/1000f);
+ }
+ Fade("Fade in (s)",ref cutRise);JoinRow(245);Fade("Fade out (s)",ref cutFall);
+ JoinRow(190);Tint("0 seconds turns a fade off.");
+ Gap(4);
+ if(StudioAction("Ripple",132,ripple))ripple=true;JoinRow(132);if(StudioAction("Fixed",132,!ripple))ripple=false;
+ JoinRow(410);Tint(ripple?"Cues follow the music. Later tracks shift together.":"Cues keep their absolute timestamps.");
  Routine next=null;
- try{next=Trimmed(work,cutIndex,cutIn,cutOut,ripple);}
+ var draft=c with{InMs=cutIn,Ms=cutOut-cutIn,FadeIn=cutRise,FadeOut=cutFall};
+ try{
+ next=cutIn==c.InMs&&draft.Ms==c.Ms?work with{Audio=work.Audio.ToArray()}:Trimmed(work,cutIndex,cutIn,cutOut,ripple);
+ next.Audio[cutIndex]=draft with{SourceMs=next.Audio[cutIndex].SourceMs};
+ }
  catch(Exception ex){ImGui.TextWrapped(ex.Message.Replace("%","%%"));}
  if(next!=null){
  int Changed(IEnumerable<int> x,IEnumerable<int> y)=>x.Zip(y).Count(z=>z.First!=z.Second);
  Tint($"Set {Stamp(next.Length)}   /   Shifts {Changed(work.Moves.Select(x=>x.At),next.Moves.Select(x=>x.At))} movements, {Changed(work.Marks.Select(x=>x.At),next.Marks.Select(x=>x.At))} markers, {Changed(work.Speeds.Select(x=>x.At),next.Speeds.Select(x=>x.At))} speed keys",Amber);}
  ImGui.BeginDisabled(!found||cutOut-cutIn<Math.Min(100,c.Full));
- if(Btn(audition!=null&&playing==audition?"Stop preview":"Preview cut")){
- if(audition!=null&&playing==audition)StopCut();
- else try{audition=ClipMix(c with{InMs=cutIn,Ms=cutOut-cutIn},f,-1);Begin(audition,true);score.Loop=false;feedback="";}
+ bool previewCut=StudioAction(audition!=null&&playing==audition?"Stop preview":"Preview cut");
+ JoinRow(154);bool ending=StudioAction("Preview ending",154);
+ if(previewCut||ending){
+ if(!ending&&audition!=null&&playing==audition)StopCut();
+ else try{audition=ClipMix(draft,f,-1);Begin(audition,true,ending?Math.Max(0,draft.Ms/1000d-Math.Max(5,cutFall+1)):0);score.Loop=false;feedback="";}
  catch(Exception e){feedback=e.Message;audition=null;}}
- ImGui.EndDisabled();Same();ImGui.BeginDisabled(next==null||cutIn==c.InMs&&cutOut==c.InMs+c.Ms);
- if(MainButton("Apply trim")&&next!=null){StopCut();ApplySet(next);head=work.Audio.Take(cutIndex).Sum(x=>x.Ms);windowStart=head;cutIndex=-1;}
- ImGui.EndDisabled();Same();if(Btn("Cancel")){StopCut();cutIndex=-1;}
+ ImGui.EndDisabled();JoinRow(132);ImGui.BeginDisabled(next==null||draft==c);
+ if(StudioAction("Apply trim",132,true)&&next!=null){StopCut();ApplySet(next);head=work.Audio.Take(cutIndex).Sum(x=>x.Ms);windowStart=head;cutIndex=-1;}
+ ImGui.EndDisabled();JoinRow(110);if(StudioAction("Cancel",110)){StopCut();cutIndex=-1;}
  if(feedback!="")ImGui.TextWrapped(feedback.Replace("%","%%"));
  }
  bool silentClock;
@@ -4409,6 +4449,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  var m=i==chosen&&ghost!=null?ghost:work.Moves[i];int end=m.At+m.Length;
  if(end<=windowStart||m.At>=windowStart+span)continue;
  draw.AddRectFilled(P(m.At,100),P(end,145),U(i==chosen?0x825abcu:i%2==0?0x483670u:0x315569u),4*s);
+ foreach(var face in m.Expressions)if(face.OffsetMs<m.Length)draw.AddCircleFilled(P(m.At+face.OffsetMs,105),3*s,U(Mint));
  draw.AddLine(P(end,106),P(end,139),U(Violet),3*s);
  int left=Math.Max(m.At,windowStart);float room=X(Math.Min(end,windowStart+span))-X(left)-14*s;
  if(room>26*s)draw.AddText(P(left,112)+Pt(7,0),U(White),Fit((Fitted(m)?$"Fit {FitRate(m):0.#}%  ":m.Wait?"~ ":"")+m.Name,room));
@@ -4497,6 +4538,36 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }finally{ImGui.EndPopup();}
  }
 
+ // Only offer facial commands from the game's emote sheet. A saved ID is
+ // checked against the same list before dispatch, never sent as chat text.
+ static readonly HashSet<string> FaceCommands=["/smile","/beam","/fakesmile","/straightface","/grin","/smirk","/pout","/rightwink","/leftwink"];
+ static bool Facial(GameEmote row)=>FaceCommands.Contains(row.Command);
+ int expressionOffset;
+ void ExpressionEditor(Move m){
+ if(StudioAction($"Expressions ({m.Expressions.Length})",175)){
+ expressionOffset=0;ImGui.OpenPopup("faces");}
+ if(!ImGui.BeginPopup("faces"))return;
+ try{ExpressionControls(m);}finally{ImGui.EndPopup();}
+ }
+ void ExpressionControls(Move m){
+ Title("Expressions",1.2f);
+ Tint("Time from dance start. Choose a face to add or replace a cue.");
+ ImGui.SetNextItemWidth(160*s);ImGui.InputInt("Offset (ms)",ref expressionOffset,0);
+ expressionOffset=Math.Clamp(expressionOffset,0,m.Length-1);
+ if(StudioAction("At start"))expressionOffset=0;
+ JoinRow(160);if(StudioAction("At playhead",160))expressionOffset=Math.Clamp(head-m.At,0,m.Length-1);
+ Tint("Add at +"+Stamp(expressionOffset),Mint);
+ int column=0;
+ foreach(var face in Standards().Where(Facial)){
+ if(column++%2==1)Same();
+ if(StudioAction(face.Command,150)){ReplaceMove(m.WithExpression(expressionOffset,face.Id),expressionsOnly:true);return;}
+ }
+ ImGui.Separator();
+ foreach(var cue in m.Expressions){
+ Tint("+"+Stamp(cue.OffsetMs)+"   "+GameLabel(cue.EmoteId)+(cue.OffsetMs>=m.Length?"  (outside block)":""),Violet);
+ Same();if(StudioAction("Remove##face"+cue.OffsetMs,110)){ReplaceMove(m with{Expressions=m.Expressions.Where(e=>e.OffsetMs!=cue.OffsetMs).ToArray()},expressionsOnly:true);return;}
+ }
+ }
  void InspectBlock(){
  var m=work.Moves[chosen];int estimate=m.LoopMs;
  if(estimate==0&&!string.IsNullOrEmpty(m.SourceKey)&&scan==null){
@@ -4512,6 +4583,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  ImGui.BeginGroup();Tint(title);Text(Stamp(ms));ImGui.EndGroup();
  }
  TimingCell("Start",m.At,0);TimingCell("End",m.At+m.Length,1);TimingCell("Duration",m.Length,2);
+ ExpressionEditor(m);
  TimingOptions(m,estimate);
  if(work.MusicEnd-m.At>=100&&m.At+m.Length>work.MusicEnd){
  if(Btn("End at music")){EndAtMusic(m);return;}
@@ -4580,7 +4652,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }catch(Exception e){feedback=e.Message;}finally{ReleaseItem();}
  }
  void TrackManager(){
- if(Btn((rack?"Close manager":$"Track Manager  ({work.Audio.Length})")+"###manageTracks")){speedEdit=false;rack=!rack;moveShelf=mapShelf=false;ReleaseItem();feedback="";}
+ if(StudioAction((rack?"Close manager":$"Track Manager  ({work.Audio.Length})")+"###manageTracks",184)){speedEdit=false;rack=!rack;moveShelf=mapShelf=false;ReleaseItem();feedback="";}
  Explain("Drag songs or saved performances directly onto the timeline.");
  }
  bool Over(V a,V b){
@@ -4767,7 +4839,15 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }
  if(edge<0){int start=Math.Clamp(t,lo,end-100);return m with{At=start,Length=end-start,Timing=Fitted(m)?TimingMode.Fit:TimingMode.Fixed};}
  if(edge>0)return m with{Length=Math.Clamp(t,m.At+100,hi)-m.At,Timing=Fitted(m)?TimingMode.Fit:TimingMode.Fixed};
- return m with{At=Math.Clamp(t,0,r.Length-m.Length)};
+ // Keep clear drops anywhere. For collisions, walk back toward the original
+ // position until the entire dance fits, including across tightly packed blocks.
+ int at=Math.Clamp(t,0,r.Length-m.Length);
+ bool movingLeft=at<m.At;
+ foreach(var block in r.Moves.OrderBy(b=>movingLeft?b.At:-b.At)){
+ if(block.At==m.At||at>=block.At+block.Length||at+m.Length<=block.At)continue;
+ at=movingLeft?block.At+block.Length:block.At-m.Length;
+ }
+ return m with{At=at};
  }
  void ResizeSource(Move next,int length){
  if(length<100){ReplaceMove(next with{Timing=TimingMode.Fixed});return;}
@@ -5333,9 +5413,9 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  bool ToolTab(string text,bool selected,float width){
  ImGui.PushStyleColor(ImGuiCol.Button,Color(selected?0x554378u:0x302e40u));
  var p=ImGui.GetCursorScreenPos();
- bool click=ImGui.Button(text,new V(width,35*s));
+ bool click=ImGui.Button(text,new V(width,42*s));
  ImGui.PopStyleColor();
- if(selected)ImGui.GetWindowDrawList().AddLine(p+Pt(3,34),p+new V(width-3*s,34*s),U(Mint),2*s);
+ if(selected)ImGui.GetWindowDrawList().AddLine(p+Pt(3,41),p+new V(width-3*s,41*s),U(Mint),2*s);
  return click;
  }
 
@@ -5461,15 +5541,15 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  Same();ImGui.BeginDisabled(zoomSet<=1);ImGui.SetNextItemWidth(-1);ImGui.SliderInt("##pan",ref windowStart,0,work.Length-(int)(work.Length/zoomSet),"Pan");ImGui.EndDisabled();SetTimeline(review);if(!rack&&!ImGui.IsMouseDown(ImGuiMouseButton.Left))ReleaseItem(); 
  Gap(2);
  if(work.NoSong)Tint("Dance only   /   No soundtrack",Mint);else if(work.SilentMs>0)Tint(SilentWarning(work),Amber);
- if(!music&&!review){TrackManager();Same();}
- if(!review&&work.Audio.Length>0){if(Btn("Trim song")&&TrimTarget()>=0){OpenCut(TrimTarget());return;}Explain(("Trim "+TrimLabel(TrimTarget())).Replace("%","%%"));Same();}
- ImGui.Checkbox("Snap",ref snapSet);
+ if(!music&&!review){TrackManager();JoinRow(132);}
+ if(!review&&work.Audio.Length>0){if(StudioAction("Trim song")&&TrimTarget()>=0){OpenCut(TrimTarget());return;}Explain(("Trim "+TrimLabel(TrimTarget())).Replace("%","%%"));JoinRow(100);}
+ ImGui.PushStyleVar(ImGuiStyleVar.FramePadding,Pt(10,12));ImGui.Checkbox("Snap",ref snapSet);ImGui.PopStyleVar();
  Explain("Align the playhead, moved blocks and resized edges to beats and markers. Turn off for free positioning.");
- if(!hearing&&!review&&work.Audio.Length>0){if(W>560*s)Same();Tint(Fit("Selected song   /   "+TrimLabel(TrimTarget()),W-8*s),Mint);}
+ if(!hearing&&!review&&work.Audio.Length>0){JoinRow(300);Tint(Fit("Selected song   /   "+TrimLabel(TrimTarget()),W-8*s),Mint);}
  ImGui.Separator();
- Gap(2);float transport=W; if(ImGui.Button(sequence!=null?"Stop set":hearing?"Stop preview":work.NoSong?"Preview timing":"Play preview",Pt(126,36))){speedEdit=false;if(hearing)EndSetAudio();else PreviewSet(head>=work.Length?0:head);}
- Explain(sequence==null?(work.NoSong?"Run the timeline without dancing.":"Preview audio only at the playhead."):"Stop music and future cues. Cancel the current dance in XIV.");Same();if(ImGui.Button("Return to start",Pt(140,36))){speedEdit=false;EndSetAudio();head=0;windowStart=0;}Explain("Stop preview and move the playhead to 00:00.");
- string clock=Stamp(head)+" / "+Stamp(work.Length);bool runButton=!hearing&&(!Guided||review);if(transport>ImGui.CalcTextSize(clock).X+(runButton?410:300)*s)Same();ImGui.PushStyleVar(ImGuiStyleVar.FramePadding,new V(0,Math.Max(0,(36*s-ImGui.GetFontSize())/2)));ImGui.AlignTextToFramePadding();ImGui.PopStyleVar();Tint(clock,Mint);if(runButton&&transport>ImGui.CalcTextSize(clock).X+130*s)Same();if(!hearing&&(!Guided||review)&&MainButton("Run set")){EndCast();broadcastLevel=1;tryGroup=false;ImGui.OpenPopup("runSet");}
+ Gap(2);if(StudioAction(sequence!=null?"Stop set":hearing?"Stop preview":work.NoSong?"Preview timing":"Play preview",156)){speedEdit=false;if(hearing)EndSetAudio();else PreviewSet(head>=work.Length?0:head);}
+ Explain(sequence==null?(work.NoSong?"Run the timeline without dancing.":"Preview audio only at the playhead."):"Stop music and future cues. Cancel the current dance in XIV.");JoinRow(156);if(StudioAction("Return to start",156)){speedEdit=false;EndSetAudio();head=0;windowStart=0;}Explain("Stop preview and move the playhead to 00:00.");
+ string clock=Stamp(head)+" / "+Stamp(work.Length);JoinRow(ImGui.CalcTextSize(clock).X/s);ImGui.PushStyleVar(ImGuiStyleVar.FramePadding,new V(0,Math.Max(0,(44*s-ImGui.GetFontSize())/2)));ImGui.AlignTextToFramePadding();ImGui.PopStyleVar();Tint(clock,Mint);if(!hearing&&(!Guided||review)){JoinRow(132);if(StudioAction("Run set",132,true)){EndCast();broadcastLevel=1;tryGroup=false;ImGui.OpenPopup("runSet");}}
  if(ImGui.IsPopupOpen("runSet")){
  var screen=ImGui.GetIO().DisplaySize;
  var size=new V(Math.Min(670*s,screen.X*.93f),Math.Min((broadcast?820:650)*s,screen.Y*.90f));
@@ -5494,12 +5574,12 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  Same();if(ToolTab("Timing",timingTools,tabWidth))timingTools=true;
  Gap(3);
  if(timingTools){
- if(MainButton("+ Speed",130*s))EditSpeed(Array.FindIndex(work.Speeds,k=>k.At==head),Math.Min(head,work.Length-1));
+ if(StudioAction("+ Speed",144,true))EditSpeed(Array.FindIndex(work.Speeds,k=>k.At==head),Math.Min(head,work.Length-1));
  Explain("Place a speed key at the playhead.");
  Same();ChoreoTools(true);
  }else{
  if(Guided){GuidedPicker();return;}
- if(MainButton("+ Movement",154*s))ImGui.OpenPopup("moves");
+ if(StudioAction("+ Movement",154,true))ImGui.OpenPopup("moves");
 
  if(ImGui.BeginPopup("moves")){
  try{
@@ -5521,8 +5601,8 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(W>430*s)Same();
  ImGui.AlignTextToFramePadding();Tint("Insert at playhead   "+Stamp(head),Mint);
  }
-}if(timingTools){ ImGui.SetNextItemWidth(Math.Max(80*s,W-ImGui.CalcTextSize("+ Marker").X-40*s));ImGui.InputTextWithHint("##markName","Marker name",ref markerName,48);
- Same();if(Btn("+ Marker")){
+}if(timingTools){ ImGui.SetNextItemWidth(Math.Max(80*s,W-146*s));ImGui.InputTextWithHint("##markName","Marker name",ref markerName,48);
+ Same();if(StudioAction("+ Marker")){
  string name=string.IsNullOrWhiteSpace(markerName)?"Mark "+(work.Marks.Length+1):markerName.Trim();
  if(work.Marks.Any(m=>m.At==head))feedback="A marker already exists here.";
  else{ApplySet(work with{Marks=work.Marks.Append(new CuePoint(head,name)).OrderBy(m=>m.At).ToArray()});markerName="";}}
@@ -5608,6 +5688,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  public readonly int[] Starts;public readonly Move[] Cues;public readonly Curve Speed; public bool SpeedBlocked;
  public readonly bool Rehearsal;
  public readonly Intervention Policy;
+ public (int Block,int Offset) LastFace=(-1,-1);
  public int Next,Current=-1,Expected;
  public bool Suspended,Stopped,OpenMini;
  public string Status="Ready";
@@ -5637,7 +5718,8 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(due>=m.At+m.Length)throw new InvalidOperationException("Finish loop would skip emote "+m.Id+". Extend its block or disable Finish loop.");
  at=(int)due;
  }}
- boundaries.Add(at);plan.Add(m with{At=at,Length=m.At+m.Length-at});
+ boundaries.Add(at);plan.Add(m with{At=at,Length=m.At+m.Length-at,
+ Expressions=m.Expressions.Where(e=>e.OffsetMs>=0&&e.OffsetMs<m.Length).OrderBy(e=>e.OffsetMs).ToArray()});
  }
   Speed=new Curve(set.Speeds,boundaries,plan);
  for(int i=0;i<plan.Count;i++){
@@ -5995,10 +6077,25 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }
  // Advance the cue before applying its speed or range. Compatible mode delegates speed to LivePose
  // rather than writing a second multiplier to the performer slot.
+ // Wait for dance confirmation. A late frame selects only the latest due
+ // expression, and a seek never replays cues from before the starting point.
+ void ExpressionTick(Sequence run){
+ if(run.Current<0||run.Waiting||run.Suspended||run.Rehearsal)return;
+ int i=run.Current;var dance=run.Cues[i];int start=run.Starts[i];
+ ExpressionCue due=default;
+ foreach(var cue in dance.Expressions){
+ if(cue.OffsetMs>head-start)break;
+ if(cue.OffsetMs>=dance.At-start)due=cue;
+ }
+ if(due.EmoteId==0||run.LastFace==(i,due.OffsetMs))return;
+ run.LastFace=(i,due.OffsetMs);
+ Standards();var face=standardIndex.GetValueOrDefault(due.EmoteId);
+ if(face==null||!Facial(face)||!SendDance((ushort)face.Id))run.Status="Expression unavailable. Dance continues.";
+ }
  void SequenceTick(){
  var run=sequence;if(run==null||paused||!hearing||(run.Suspended&&!run.AutoRejoin))return;
  if(!visible||page!=10){EndSetAudio();return;}if(pairLive){LabTick(Environment.TickCount64,true);if(!pairLive)return;}
- run.Step(head,live,Environment.TickCount64,pairLive?requestSlot:SendDance);if(!run.Compatible&&HasRates(work)){bool wasBlocked=run.SpeedBlocked;FollowSpeed(run);if(!wasBlocked&&run.SpeedBlocked)feedback="Speed automation stopped. "+rateNote.Replace("%"," percent");}
+ run.Step(head,live,Environment.TickCount64,pairLive?requestSlot:SendDance);ExpressionTick(run);if(!run.Compatible&&HasRates(work)){bool wasBlocked=run.SpeedBlocked;FollowSpeed(run);if(!wasBlocked&&run.SpeedBlocked)feedback="Speed automation stopped. "+rateNote.Replace("%"," percent");}
  FollowRange(run);CheckAutoMini(run);if(run.Stopped){feedback=run.Status+". Set stopped.";blocked=live;EndSetAudio();}
  else if(run.Suspended&&run.Policy==Intervention.Pause)ToggleSetPause();
  }

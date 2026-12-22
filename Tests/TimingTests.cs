@@ -9,6 +9,26 @@ namespace Motif.Tests;
 public sealed class TimingTests
 {
     [Fact]
+    public void ExpressionsFollowTheBlockAndReplaceAtExactOffsets()
+    {
+        var dance=new Move(216,"dance",100,500);
+        var edit=dance.WithExpression(499,3).WithExpression(0,1).WithExpression(499,2);
+        Empty(dance.Expressions);
+        Equal(dance,dance with{Expressions=new ExpressionCue[0]});
+        var copy=edit with{Expressions=[..edit.Expressions]};
+        Equal(edit,copy);
+        Equal(edit.GetHashCode(),copy.GetHashCode());
+        NotEqual(edit,copy.WithExpression(0,3));
+        NotEqual(edit,copy with{At=500});
+        False(edit.Equals((Move)null!));
+        Equal(new ExpressionCue(0,1),edit.Expressions[0]);
+        Equal(new ExpressionCue(499,2),edit.Expressions[1]);
+        Equal(2,edit.Expressions.Length);
+        Throws<ArgumentOutOfRangeException>(()=>dance.WithExpression(-1,1));
+        Throws<ArgumentOutOfRangeException>(()=>dance.WithExpression(500,1));
+    }
+
+    [Fact]
     public void NoSpeedKeysPreserveRealTime() => Equal(3000d, new Curve([], [1000]).Elapsed(0, 3000));
 
     private static Curve At(int percent) => new([new(0, percent)], []);

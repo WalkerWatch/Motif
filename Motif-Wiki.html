@@ -48,7 +48,7 @@ code{font: .94em Consolas,monospace;color:#a8eee1;background:#272a36;padding:2px
 <a href="#about-motif"><small>22</small>About Motif</a>
 <a href="#release-notes"><small>23</small>Release notes</a></nav></aside>
 <main><div id="none" hidden>No matching chapters. Try a shorter phrase or clear the search.</div><section id="guide"><h1 id="motif-user-guide">Motif user guide</h1>
-<p><strong>0.8.0 · Alpha · By Cilian</strong></p>
+<p><strong>0.8.1 · Alpha · By Cilian</strong></p>
 <p>Open Motif with <code>/motif</code>. Start with the thing you want to do tonight. If you’re trying the plugin for the first time, you can rehearse a short set using only the included music and two standard emotes.</p>
 <div class="table"><table>
 <thead>
@@ -101,7 +101,7 @@ code{font: .94em Consolas,monospace;color:#a8eee1;background:#272a36;padding:2px
 <ol>
 <li>Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.</li>
 <li>For a manual development build, extract the <strong>plugin ZIP</strong> into a dedicated folder. Keep the files together. Add the extracted <code>Motif.dll</code> to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.</li>
-<li>Open <code>/motif</code>. Check <strong>About Motif</strong> for the installed version. This guide covers 0.8.0. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.</li>
+<li>Open <code>/motif</code>. Check <strong>About Motif</strong> for the installed version. This guide covers 0.8.1. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.</li>
 <li>Before changing versions, <a href="#backup-and-recovery">back up your library</a>. If you use a manual build, keep the last working folder until you verify the new one.</li>
 </ol>
 <h3 id="choose-what-you-need">Choose what you need</h3>
@@ -385,8 +385,16 @@ code{font: .94em Consolas,monospace;color:#a8eee1;background:#272a36;padding:2px
 <p>If the editing tools are hidden, stop playback and close Track Manager. When a speed editor is open, apply or cancel the change first.</p>
 <h3 id="join-two-tracks">Join two tracks</h3>
 <p>Add two songs in playback order. Select the first waveform and check the highlighted song name before choosing <strong>Trim song</strong>. If you keep 30 seconds of the first song, the second begins at <strong>00:30</strong>. Rehearse from <strong>00:27</strong> to hear the join. After trimming or reordering songs, verify your blocks and markers against the new waveform.</p>
+<h3 id="fade-a-song-in-or-out">Fade a song in or out</h3>
+<p>Select the song on the timeline and choose <strong>Trim song</strong>. Enter <strong>Fade in (s)</strong> or <strong>Fade out (s)</strong> in seconds. Set either value to <strong>0</strong> to turn that fade off. Mint slopes show the fade regions. Each fade is limited to the selected duration. When the slopes overlap, both fades reduce the volume.</p>
+<p>For example, keep <strong>00:10</strong> through <strong>00:40</strong> and enter <strong>3</strong> for Fade out. The music starts fading at <strong>00:37</strong> in the source and ends at <strong>00:40</strong>. <strong>Preview ending</strong> plays the final five seconds or starts a second before a longer fade. <strong>Preview cut</strong> plays from the selection start.</p>
+<p>Choose <strong>Apply trim</strong>, then save the set. Changing fades alone leaves all cues in place. The same song can have different fades in different parts of a set. Listeners on Motif Live hear the fades at their own listening volume. <strong>Reset to full song</strong> clears both fades and restores the full selection. <strong>Cancel</strong> discards the edits.</p>
 </section><section><h2 id="choreography">Choreography</h2>
 <p>Below playback, choose <strong>Movements</strong> or <strong>Timing</strong>. The mint underline marks the active tab. The insertion time appears above the Guided results or beside the Studio movement controls. Select a block to reveal <strong>Split block</strong> and <strong>Repeat phrase</strong>. In Guided, use the large numbered buttons above the timeline to switch steps.</p>
+<h3 id="add-facial-expressions">Add facial expressions</h3>
+<p>Select a dance in Guided or Studio and open <strong>Expressions</strong>. Choose <strong>At start</strong> for the opening face. For a later change, use <strong>At playhead</strong> or enter the time from the start of that dance in milliseconds. Click a face to save the cue in your draft. Pick another face at the same time to replace it. <strong>Remove</strong> deletes a cue. Save the set when finished.</p>
+<p>For example, start a dance at <strong>00:12</strong> with <strong>/smile</strong> at <strong>0 ms</strong>. Add <strong>/beam</strong> at <strong>8000 ms</strong> to beam at <strong>00:20</strong>. The mint dots move with the dance. Splitting the dance puts each cue in the correct half. Shortening the block keeps later cues marked <strong>outside block</strong> and skips them until the block is extended again.</p>
+<p><strong>Perform</strong> requests each expression once, after the dance is confirmed. XIV controls how long the face lasts and some animations override it. <strong>Rehearse</strong> sends no emotes. Starting partway through a dance skips earlier expressions.</p>
 <h3 id="add-a-full-movement">Add a full movement</h3>
 <p>Select a block and use <strong>+ Add</strong> in Guided or <strong>+ Movement</strong> in Studio to insert directly after it. The new block becomes selected. Later movements shift only where needed, using available gaps. Music, markers and speed keys stay fixed. <strong>Undo</strong> reverses the insertion and its shifts in one step. If the dance extends beyond the music, the timeline grows to show the rest of the dance.</p>
 <p>With no block selected, Add uses the playhead. Drag a movement to an empty spot to place it manually. A new block uses one full known loop at normal speed. For example, a 172.167-second Ball Dance occupies 2 minutes and 52.167 seconds. The zoom level stays where you set it. Existing blocks keep their edits.</p>
@@ -395,7 +403,7 @@ code{font: .94em Consolas,monospace;color:#a8eee1;background:#272a36;padding:2px
 <p>Drag either edge and hold <strong>Shift</strong> for fine adjustments without snapping. Check the neighboring blocks before you resize. Move the next block first if you need more room.</p>
 <p>Applying or clearing a trim fits the block to one pass by default. Relinking a known source also fits its duration. In <strong>Edit timing</strong>, changing only <strong>Loop (ms)</strong> resizes an untrimmed block. Enter a different <strong>Duration (ms)</strong> at the same time to specify the length yourself.</p>
 <p>If a movement would cross another block, Motif shows the required and available times. Choose <strong>Fit to gap</strong> to shorten only this insertion, or <strong>Cancel insert</strong> and make room. Fitting preserves the source loop timing. If the start is occupied, choose an empty spot first.</p>
-<p>Drag the middle of a movement to move it. Drag an edge to resize it. For exact values choose <strong>Edit timing</strong>. Times are in milliseconds. A block must last at least 100 ms and cannot overlap another block.</p>
+<p>Drag the middle of a movement to move it. If you trim dance A and leave a gap, drag B slightly over A. B lines up exactly with the end of A, even with <strong>Snap</strong> off. Dragging right into the next dance works the same way. Neither dance changes length. You can still drag across another dance into an open space. Drag an edge to resize it. For exact values choose <strong>Edit timing</strong>. Times are in milliseconds. A block must last at least 100 ms and cannot overlap another block.</p>
 <p><strong>Block duration</strong> determines when the next movement can take over. Shortening a block does not choose a different starting frame inside an animation. <strong>Trim song</strong> edits audio only. Gaps hold the previous dance, so an empty space does not create a rest.</p>
 <h3 id="insert-a-bridge-between-two-dances">Insert a bridge between two dances</h3>
 <p>Start with A from <strong>0–8 s</strong> and B from <strong>12–20 s</strong>. Select A and add a six-second bridge. The new block starts at <strong>8 s</strong>. Four seconds fit in the gap. B needs to move two seconds, so it now starts at <strong>14 s</strong>. Check the music and speed keys at the join. Undo once to return to the old arrangement.</p>
@@ -937,6 +945,7 @@ code{font: .94em Consolas,monospace;color:#a8eee1;background:#272a36;padding:2px
 <em>Stay Shiny.</em></p>
 <p>With thanks to Yuuki S., Sebastriel S., and anyone who has ever heard a song and been unable to stop themselves from moving.</p>
 </section><section><h2 id="release-notes">Release notes</h2>
+<p><strong>0.8.1 Alpha</strong> adds song fades, dance expressions, larger editing controls and edge snapping when dragging dances. Test facial expressions in game before a show.</p>
 <p><strong>0.8.0 Alpha</strong> adds recovery checks for interrupted saves and protects music referenced by saved work. Rehearse a copy of an existing set before performing.</p>
 <h3 id="earlier-builds">Earlier builds</h3>
 <p>Use the chapters above for current controls.</p>
