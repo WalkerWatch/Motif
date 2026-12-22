@@ -461,6 +461,7 @@ public sealed class JourneyTests
     [InlineData("timing")]
     [InlineData("location")]
     [InlineData("modeCombo")]
+    [InlineData("quickDuration")]
     [InlineData("quickSet")]
     [InlineData("quickMusic")]
     [InlineData("setNew")]
