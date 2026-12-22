@@ -3,24 +3,24 @@
     "Author": "Cilian",
     "Name": "Motif",
     "InternalName": "Motif",
-    "AssemblyVersion": "0.8.2.0",
+    "AssemblyVersion": "0.8.3.0",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
     "Punchline": "Every movement deserves a soundtrack.",
     "Description": "Choreograph dances, build timed sets and share music with an audience in Motif Live. Open /motif to get started. Windows only.",
-    "Changelog": "0.8.2 Alpha adds Quick Motif Sets, drag-to-reorder dances, editable movement timing and a facial expression lane. Back up your profile including Music before upgrading. Test expressions in game before performing.",
+    "Changelog": "0.8.3 Alpha adds Penumbra checks and optional temporary dance priority, expression countdowns in the mini player, minimum animation length for Quick Sets, clearer dance names and /motif window toggling. Back up your profile including Music. Test temporary overrides in a dedicated collection before performing.",
     "Tags": [
       "music",
       "dance"
     ],
-    "IconUrl": "https://github.com/WalkerWatch/Motif/releases/download/v0.8.2/icon.png",
+    "IconUrl": "https://github.com/WalkerWatch/Motif/releases/download/v0.8.3/icon.png",
     "RepoUrl": "https://github.com/WalkerWatch/Motif",
-    "DownloadLinkInstall": "https://github.com/WalkerWatch/Motif/releases/download/v0.8.2/Motif-0.8.2.0.zip",
-    "DownloadLinkUpdate": "https://github.com/WalkerWatch/Motif/releases/download/v0.8.2/Motif-0.8.2.0.zip",
-    "DownloadLinkTesting": "https://github.com/WalkerWatch/Motif/releases/download/v0.8.2/Motif-0.8.2.0.zip",
+    "DownloadLinkInstall": "https://github.com/WalkerWatch/Motif/releases/download/v0.8.3/Motif-0.8.3.0.zip",
+    "DownloadLinkUpdate": "https://github.com/WalkerWatch/Motif/releases/download/v0.8.3/Motif-0.8.3.0.zip",
+    "DownloadLinkTesting": "https://github.com/WalkerWatch/Motif/releases/download/v0.8.3/Motif-0.8.3.0.zip",
     "IsHide": false,
     "IsTestingExclusive": false,
-    "LastUpdate": "1797960960",
+    "LastUpdate": "1797963730",
     "DownloadCount": 0
   }
 ]
