@@ -508,6 +508,14 @@ public static unsafe void Journey(string root,string mode,string dll){
  Hit(p.InspectBlock,"Fixed duration");Hit(p.InspectBlock,"Animation range");Hit(p.InspectBlock,"Edit starting speed");
  Check(p.speedEdit&&p.keyTime==3000);
  Check(DanceTitle("Pack / Dance / file")=="Dance");
+ p.work=r with{Moves=[first with{Name="Pack / Dance / loop"}]};p.chosen=0;Frame(p.InspectBlock);
+ Check(DanceTitle("[Studio] Round and Round / /sidestep / step_loop")=="[Studio] Round and Round","command as title");
+ Check(DanceTitle("Capella Dances / 3 / songbird_loop")=="Capella Dances - 3","numeric variant");
+ Check(DanceTitle("Nightlife / 047 Amateur Pole Dance (Wringhands) / loop")=="Amateur Pole Dance (Wringhands)","catalog prefix");
+ Check(DanceTitle("Summer / Base / loop")=="Summer"&&DanceTitle("Summer / Default / loop")=="Summer");
+ Check(DanceTitle("Pack / 2 Phut Hon / loop")=="2 Phut Hon"&&DanceTitle("My favorite")=="My favorite");
+ Check(DanceTitle("Pack /  / loop")=="Pack"&&DanceTitle("Pack / 3 / 4 / loop")=="Pack / 3 / 4 / loop");
+ Check(DanceTitle("Pack / /dance (slow) / loop")=="Pack - /dance (slow)");
  width=365;p.chosen=0;Frame(p.InspectBlock);return;}
  if(mode=="faceTool"){
  p.OpenSet(r);p.timingTools=true;p.rack=false;p.guideStep=1;

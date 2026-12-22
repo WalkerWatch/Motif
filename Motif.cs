@@ -4680,7 +4680,14 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }
  static string DanceTitle(string name){
  var pieces=name.Split(" / ");
- return pieces.Length>=3?pieces[1]:name;
+ // Only interpret the standard pack / option / motion layout. Never rewrite saved keys.
+ if(pieces.Length!=3)return name;
+ var pack=pieces[0].Trim();
+ var option=pieces[1].Trim();
+ if(System.Text.RegularExpressions.Regex.IsMatch(option,@"(?i)^(?:base|default|/[a-z0-9_]+)?$"))return pack;
+ if(System.Text.RegularExpressions.Regex.IsMatch(option,@"^(?:#?\d+|/.*)$"))return pack+" - "+option;
+ // Strip padded catalogue indices while preserving titles like "2 Phut Hon".
+ return System.Text.RegularExpressions.Regex.Replace(option,@"^0\d{2,}\s+(?=\S)","");
  }
  void InspectBlock(){
  var m=work.Moves[chosen];int estimate=m.LoopMs;
@@ -4689,8 +4696,9 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(item!=null)estimate=LoopMillis(Measure(item.Source.File,links.GetValueOrDefault(item.Key)?.Seconds??0));
  }
  Tint($"MOVEMENT   /   {chosen+1:00}",Violet);
- Title(Fit(DanceTitle(m.Name),W/1.15f),1.15f);Explain(m.Name.Replace("%","%%"));
- Tint(Fit(m.Name.Split(" / ")[0]+"   /   "+GameLabel(m.Id),W));
+ string title=DanceTitle(m.Name),pack=m.Name.Split(" / ")[0].Trim();
+ Title(Fit(title,W/1.15f),1.15f);Explain(m.Name.Replace("%","%%"));
+ Tint(Fit((title.StartsWith(pack,StringComparison.Ordinal)?"":pack+"   /   ")+GameLabel(m.Id),W));
  float col=(W-2*ImGui.GetStyle().ItemSpacing.X)/3;
  void TimingCell(string title,int ms,int i){
  if(i>0)Same();
