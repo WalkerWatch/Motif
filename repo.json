@@ -1,0 +1,26 @@
+[
+  {
+    "Author": "Cilian",
+    "Name": "Motif",
+    "InternalName": "Motif",
+    "AssemblyVersion": "0.8.0.0",
+    "DalamudApiLevel": 15,
+    "ApplicableVersion": "any",
+    "Punchline": "Every movement deserves a soundtrack.",
+    "Description": "Choreograph dances, build timed sets and share music with an audience in Motif Live. Open /motif to get started. Windows only.",
+    "Changelog": "0.8.0 Alpha brings Guided and Studio editing, scheduled sets, speed controls and optional live audio together. Includes recovery checks for interrupted saves. Back up your profile before upgrading.",
+    "Tags": [
+      "music",
+      "dance"
+    ],
+    "IconUrl": "https://github.com/WalkerWatch/Motif/releases/download/v0.8.0/icon.png",
+    "RepoUrl": "https://github.com/WalkerWatch/Motif",
+    "DownloadLinkInstall": "https://github.com/WalkerWatch/Motif/releases/download/v0.8.0/Motif-0.8.0.0.zip",
+    "DownloadLinkUpdate": "https://github.com/WalkerWatch/Motif/releases/download/v0.8.0/Motif-0.8.0.0.zip",
+    "DownloadLinkTesting": "https://github.com/WalkerWatch/Motif/releases/download/v0.8.0/Motif-0.8.0.0.zip",
+    "IsHide": false,
+    "IsTestingExclusive": false,
+    "LastUpdate": "1797947340",
+    "DownloadCount": 0
+  }
+]
