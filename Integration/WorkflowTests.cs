@@ -13,6 +13,7 @@ public sealed class WorkflowTests : IDisposable
     [InlineData("reject")]
     [InlineData("external")]
     [InlineData("nochange")]
+    [InlineData("playerSyncTarget")]
     [InlineData("readerOff")]
     [InlineData("actorChanged")]
     [InlineData("loggedOut")]

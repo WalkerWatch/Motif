@@ -2,15 +2,15 @@
   "Author": "Cilian",
   "Name": "Motif",
   "InternalName": "Motif",
-  "AssemblyVersion": "0.8.4.0",
+  "AssemblyVersion": "0.8.5.0",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "Punchline": "Every movement deserves a soundtrack.",
   "Description": "Choreograph dances, build timed sets and share music with an audience in Motif Live. Open /motif to get started. Windows only.",
-  "Changelog": "0.8.4 Alpha adds Movement Library notes with hover previews in Sets and optional temporary Penumbra pack preparation in Run Set. Use a dedicated collection and verify your appearance after each redraw. Back up your profile including Music before updating.",
+  "Changelog": "0.8.5 Alpha adds temporary music controls for supported dance packs and a read-only PlayerSync target check. Rescan your Movement Library. Sound sharing is experimental.",
   "Tags": [
     "music",
     "dance"
   ],
-  "IconUrl": "https://github.com/WalkerWatch/Motif/releases/download/v0.8.4/icon.png"
+  "IconUrl": "https://github.com/WalkerWatch/Motif/releases/download/v0.8.5/icon.png"
 }
