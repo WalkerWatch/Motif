@@ -11,11 +11,11 @@ $repo='https://github.com/WalkerWatch/Motif-PreAlpha'
 $base='https://raw.githubusercontent.com/WalkerWatch/Motif-PreAlpha/main'
 $folder="dist/$v"
 if($alpha){
- if($Tester746 -or $v -cne '0.8.0.0'){throw 'Alpha requires 0.8.0.0 and the full release check'}
+ if($Tester746 -or $v -cne '0.8.1.0'){throw 'Alpha requires 0.8.1.0 and the full release check'}
  $repo='https://github.com/WalkerWatch/Motif'
- $base="$repo/releases/download/v0.8.0"
+ $base="$repo/releases/download/v0.8.1"
  $folder="dist/alpha/$v"
- if($manifest.Changelog -notmatch '^0\.8\.0\b'){throw 'Update the Alpha changelog'}
+ if($manifest.Changelog -notmatch '^0\.8\.1\b'){throw 'Update the Alpha changelog'}
 } elseif([version]$v -ge [version]'0.8.0.0'){throw 'Select the Alpha channel explicitly'}
 if($manifest.IconUrl -cne "$base/icon.png"){throw 'Icon URL does not match channel'}
 $name="Motif-$v.zip"

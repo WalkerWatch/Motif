@@ -42,8 +42,18 @@ public static void ResizeContract(){
  var p=new Plugin("test"){work=r,chosen=1};
  p.ReplaceMove(ResizeBlock(r,1,1,6100));
  EditCheck(p.work.Moves[1].Length==3100&&p.chosen==1,"resize committed");
- var saved=p.work;p.ReplaceMove(ResizeBlock(saved,1,0,1200));
- EditCheck(p.work==saved&&p.past.Count==1&&p.feedback!="","overlap rolled back");
+ var saved=p.work;
+ // Direct timing edits still reject overlaps without touching the undo stack.
+ p.ReplaceMove(saved.Moves[1] with{At=1200});
+ EditCheck(p.work==saved&&p.past.Count==1&&p.feedback.Contains("cannot overlap"),"invalid manual edit rejected");
+ p.ReplaceMove(ResizeBlock(saved,1,0,1200));
+ EditCheck(p.work.Moves[1]==(saved.Moves[1] with{At=2000})&&p.past.Count==2&&p.feedback=="","land flush after previous block");
+ p.Travel(false);EditCheck(p.work==saved,"undo flush move");
+ EditCheck(ResizeBlock(r,1,0,5100).At==5000,"rightward collision stops before next dance");
+ EditCheck(ResizeBlock(r,1,0,8000).At==8000,"allow clear landing beyond a dance");
+ var trimmed=r with{Moves=[ResizeBlock(r,0,1,1743),r.Moves[1],r.Moves[2]]};
+ EditCheck(ResizeBlock(trimmed,1,0,1700)==(r.Moves[1] with{At=1743}),"close gap at exact trimmed edge");
+ EditCheck(ResizeBlock(trimmed,1,0,1750).At==1750,"preserve deliberate small gaps");
  p.Travel(false);EditCheck(p.work==r,"undo restores Full");
  p.Travel(true);EditCheck(p.work==saved,"redo fixed duration");
 }
@@ -105,6 +115,9 @@ public static unsafe void TimelinePointer(string d,string root){
  EditCheck(p.work.Moves[1].At==2500&&p.work.Moves[1].Length==3500&&p.past.Count==2,"left handle "+width);
  Drag(3500,4000,124);
  EditCheck(p.work.Moves[1].At==3000&&p.work.Moves[1].Length==3500&&p.past.Count==3,"move body "+width);
+ p.snapSet=false;Drag(4000,2850,124);
+ EditCheck(p.work.Moves[1].At==2000&&p.head==2000&&p.work.Moves[1].Length==3500,"drag across previous edge "+width);
+ p.Travel(false);p.snapSet=true;
  Drag(5100,5100,50);
  EditCheck(p.TrimTarget()==1&&p.chosen==-1,"song click");
  Drag(4100,4600,160);

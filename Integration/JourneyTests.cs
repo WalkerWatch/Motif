@@ -446,6 +446,8 @@ public sealed class JourneyTests
     [InlineData("musicRemove")]
     [InlineData("fine")]
     [InlineData("cutCancel")]
+    [InlineData("expressions")]
+    [InlineData("songFades")]
     [InlineData("cutApply")]
     [InlineData("standard")]
     [InlineData("mapping")]

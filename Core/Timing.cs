@@ -75,5 +75,17 @@ public sealed partial class Plugin {
  }
  // At and Length are set milliseconds. SourceKey distinguishes two mods attached to the same emote.
  // A saved block retains its own ID even if a later library edit changes the mapping.
- public sealed record Move(int Id,string Name,int At,int Length,bool Wait=false,int LoopMs=0){public TimingMode? Timing{get;init;}public DanceRange Range{get;init;} public string SourceKey{get;init;}="";}
+ public readonly record struct ExpressionCue(int OffsetMs,int EmoteId);
+ public sealed record Move(int Id,string Name,int At,int Length,bool Wait=false,int LoopMs=0){
+ public ExpressionCue[] Expressions{get;init;}=[];
+ // Deserialization creates fresh arrays. Compare the actual cue values for edit history.
+ (int,string,int,int,bool,int,TimingMode?,DanceRange,string) Details=>(Id,Name,At,Length,Wait,LoopMs,Timing,Range,SourceKey);
+ public bool Equals(Move other)=>other is not null&&Details.Equals(other.Details)&&Expressions.AsSpan().SequenceEqual(other.Expressions);
+ public override int GetHashCode()=>Details.GetHashCode();
+ // Replacing a cue at the same offset is a single undoable edit.
+ public Move WithExpression(int offset,int emote){
+ if(offset<0||offset>=Length)throw new ArgumentOutOfRangeException(nameof(offset));
+ return this with{Expressions=Expressions.Where(e=>e.OffsetMs!=offset).Append(new ExpressionCue(offset,emote)).OrderBy(e=>e.OffsetMs).ToArray()};
+ }
+ public TimingMode? Timing{get;init;}public DanceRange Range{get;init;} public string SourceKey{get;init;}="";}
 }
