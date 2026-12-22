@@ -483,7 +483,18 @@ Open **Run set** to check which files Penumbra resolves for linked dance loops. 
 
 In **Run Set**, choose **Show details** under **Performance readiness** to see why a linked animation needs attention. Motif checks the file Penumbra resolves first. If it differs, Motif checks saved pack settings for disabled mods and unselected options. Choose **Recheck dances** after making changes in Penumbra. Unlinked blocks are outside this check.
 
-Replacement candidates still need verification. For animations marked for manual review, choose the option in Penumbra yourself. Motif does not switch saved pack options.
+### Prepare temporary pack settings
+
+Use **Prepare temporary pack settings** if a linked dance is disabled or the wrong variant plays. Use a dedicated character collection. Stop dancing before you prepare. Everyone using that collection can be affected until Motif restores it.
+
+1. Choose **Run set → Show details**. Check the movement links first. Unlinked emotes keep using the active collection.
+2. Choose **Prepare temporary pack settings**. Motif temporarily enables affected packs, selects options and raises the priority of the **entire pack**. This can also affect unrelated files in the pack. Other saved option groups are carried over.
+3. Wait for verification and a character redraw. Check your appearance. Choose **Start prepared set** within two minutes or **Stop and restore** to cancel.
+4. When playback ends or you leave Sets, Motif requests removal of its temporary settings. If Penumbra is offline, bring it back online so cleanup can retry. Check your character after the restoration redraw.
+
+For example, a disabled dance pack with **Dance → Mantra** and **Outfit → Blue** can temporarily play Mantra with Blue preserved. A multi-choice group keeps its current choices and adds the required options. If two dances need different single-choice options or the same animation path, try **Emote Replacements** for supported loops instead. Motif leaves another tool’s temporary settings alone.
+
+If verification fails, check your pack options and conflicts in Penumbra. **Perform in game** still uses your current settings without preparing packs.
 
 For example, if your chosen Hum loop loses to another mod, choose **Prepare selected dances**. Review the listed loops and confirm your dedicated collection before preparing. Motif uses temporary file redirects and restores them when stopped. Your permanent mod settings stay untouched. **Perform in game** uses your current collection as it stands.
 
