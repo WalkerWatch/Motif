@@ -1,7 +1,7 @@
 // Service doubles store pose state in memory. No game commands, IPC or native methods are called.
 public static void BridgeWorkflow(string root,string mode){
  var playerType=typeof(Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter);
- bool targeted=true;
+ bool targeted=true,handled=true;
  object Player(ulong id,ushort index)=>ServiceDouble.Make(playerType,(m,a)=>m.Name switch{
  "get_GameObjectId"=>id,"get_Address"=>(nint)id,"get_ObjectIndex"=>index,
  "get_TargetObject"=>targeted?Player(88,2):null,_=>throw new Exception(m.Name)});
@@ -26,6 +26,7 @@ public static void BridgeWorkflow(string root,string mode){
  string channel=(string)args[0];
  return ServiceDouble.Make(method.ReturnType,(m,a)=>{
  if(m.Name is "get_HasFunction" or "get_HasAction")return mode!="readerOff";
+ if(channel=="PlayerSync.GetHandledAddresses")return handled?new List<nint>{88}:new List<nint>();
  if(channel=="LivePose.GetPose")return raw;
  MediaCheck((string)a[1]=="LivePose_v2","tag name");
  if(channel=="SimpleHeels.GetTag")return (int)a[0]==0?tag:other;
@@ -35,7 +36,13 @@ public static void BridgeWorkflow(string root,string mode){
  }
  using var p=WithServices(Path.Combine(root,"profile"),new(),table,Hook);
  p.SampleSync();
+ if(mode=="playerSyncTarget"){
+ MediaCheck(p.playerSyncResult.Contains("handles this target")&&writes==0,"read-only PlayerSync");
+ handled=false;MediaCheck(p.CheckPlayerSync().Contains("does not"),"unhandled");
+ self=Player(88,0);MediaCheck(p.CheckPlayerSync().Contains("another"),"self");
+ self=null;MediaCheck(p.CheckPlayerSync().Contains("another"),"logout");return;}
  if(mode=="readerOff"){
+ MediaCheck(p.playerSyncResult.Contains("unavailable"),"optional provider");
  MediaCheck(!p.CanBridge()&&!p.HasRemoteOverride(2)&&writes==0,"disabled reader");return;}
  if(mode is "actorChanged" or "wrongIndex" or "loggedOut"){
  self=mode=="loggedOut"?null:mode=="wrongIndex"?Player(77,2):Player(88,0);

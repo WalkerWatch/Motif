@@ -576,6 +576,48 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.measured.Clear();p.library=[gold with{Source=gold.Source with{Seconds=140.233f}}];p.allFiles=true;
  p.quickMinSeconds=120;Hit(p.QuickPanel,"Generate set");Check(p.quickDraft.Moves.First().LoopMs==140233);
  }finally{testGame=null;}return;}
+ if(mode=="soundcheck"){
+ var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"sound")).FullName);
+ var api=(MockRedirect)q.penApi;api.state=new(true,new(){["Music"]=["Song"]});
+ api.groups["Music"]=(["Song"],1);api.groups["Music [ BGM ]"]=(["On","Off"],0);
+ var scan=MovementFixture(Path.Combine(root,"audio"));
+ var track=new Dictionary<string,string>{["sound/test.scd"]="test.scd"};
+ var animation=new Dictionary<string,string>{["chara/human/c0101/hum_loop.pap"]="test.pap"};
+ object Option(string name,object files)=>new{Name=name,Files=files};
+ object Group(string name,string type,params object[] opts)=>new{Name=name,Type=type,Options=opts};
+ var on=Option("On",track);var off=Option("Off",new{});var song=Option("Song",track);
+ void Pack(string name,params object[] groups)=>WritePack(scan,name,new{Name=name,Files=animation,Groups=groups});
+ Pack("Single",Group("Music [ BGM ]","Single",on,off));
+ Pack("Multi");File.WriteAllText(Path.Combine(scan.root,"Multi","group_music.json"),JsonSerializer.Serialize(Group("Music","Multi",song)));
+ Pack("Manual",Group("Sound","Single",on,off),Group("Music","Single",on),Group("BGM","Single",song,off),
+ Group("Music","Single",on,Option("Disabled",new{})),Group("Music","Multi",song,off),Group("Music","Multi",Option("No music",track)),
+ Group("BGM","Multi",song,on),Group("Music","Single",on,Option("Off",animation)),Group("Music","Multi",Option("Song",new{file="test.scd"})),
+ Group("Music","Other",on),Group("Music","Multi",null,Option("None",null)));
+ Pack("Silent",Group("Color","Single",off));Pack("Many",Group("BGM","Single",on,off),Group("Music","Multi",song));
+ WritePack(scan,"Default",new{DefaultData=new{Files=animation.Concat(track).ToDictionary()}});
+ var meta=Catalog.Read(scan.root,[]).ToDictionary(i=>i.Key,i=>i.Items.First());
+ Check(meta["Manual"].OtherAudio&&meta["Manual"].Music.Length==0&&meta["Default"].OtherAudio&&!meta["Silent"].OtherAudio);
+ var single=meta["Single"];var multi=meta["Multi"];
+ Check(single.Music.Single().Paths.Single()=="sound/test.scd"&&multi.Music.Single().Off=="");
+ PackChange Plan(Dance src,int choice)=>PlanPack(api,api.Collection,"test",[src],choice);
+ Check(Plan(single,1).Options["Music [ BGM ]"].Single()=="Off"&&Plan(single,2).Options["Music [ BGM ]"].Single()=="On");
+ Check(Plan(multi,1).Options["Music"].Count==0&&Plan(multi,2).Options["Music"].Single()=="Song");
+ Check(Plan(multi,0).Options["Music"].Single()=="Song"&&Plan(meta["Many"],1).Options["Music"].Single()=="Song");
+ void Changed(){try{Plan(multi,1);throw new Exception();}catch(IOException){}}
+ api.groups["Music"]=(["Song","Extra"],1);Changed();api.groups["Music"]=(["Song"],0);Changed();api.groups.Remove("Music");Changed();
+ api.groups["Music"]=(["Song"],1);
+ var item=q.beeA;q.library=[item];q.links[item.Key]=new(216,"",5,false);
+ q.page=10;q.beeView=false;q.work=Routine.New("Sound") with{DanceOnly=true,Moves=[PairFixture(q).Moves[1]]};
+ foreach(var k in item.Source.Paths)api.Map[k]=item.Source.File;
+ q.CheckDances();
+ void SetMusic(Dance src){q.byKey[item.Key]=item with{Source=item.Source with{Music=src.Music,OtherAudio=src.OtherAudio}};q.CheckDances();}
+ SetMusic(meta["Many"]);Frame(q.ShowRun);Check(q.manualAudio.Count==1);
+ SetMusic(multi);Check(q.musicPacks.Count==1&&q.danceIssues.Count==0);
+ Hit(q.ShowRun,"Check PlayerSync target");Frame(q.ShowRun);Check(q.playerSyncResult.Contains("unavailable"));
+ Hit(q.ShowRun,"Keep settings");Frame(q.ShowRun);Check(q.musicMode==0);
+ Hit(q.ShowRun,"Use dance music");Frame(q.ShowRun);Check(q.musicMode==2);
+ Hit(q.ShowRun,"Silence music");Hit(q.ShowRun,"Prepare temporary pack settings");Check(q.lab.Applied&&q.musicMode==1,q.packNotice);
+ q.RestoreLab("Done");Check(api.activeKey==0);return;}
  if(mode=="temporaryPacks"){
  var dir=Directory.CreateDirectory(Path.Combine(root,"packs")).FullName;
  var q=MakeBee(dir);var api=(MockRedirect)q.penApi;var id=api.Collection;
