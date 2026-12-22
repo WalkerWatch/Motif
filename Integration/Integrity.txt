@@ -1,0 +1,82 @@
+// Synthetic JSON shaped after Dev662, Dev6712 and Dev710. Do not serialize
+// current model defaults into the input or the migration check becomes circular.
+public static void OldSet(string root,int version){
+ const string original="""
+ {"Version":1,"Sets":[{"Id":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","Name":"Original",
+ "Audio":[{"Song":{"Id":"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb","RelativeFile":"nested/song.wav"},"Ms":8000,"InMs":1000,"SourceMs":10000}],
+ "Moves":[{"Id":216,"Name":"First","At":250,"Length":3000,"Wait":true,"LoopMs":3000,"SourceKey":"source"},
+ {"Id":103,"Name":"Second","At":4000,"Length":4000,"Wait":false,"LoopMs":6000,"SourceKey":"other"}],
+ "Marks":[{"At":3234,"Name":"Turn"}],"Speeds":[{"At":1000,"Percent":75,"RampMs":500,"ResetNext":true},{"At":4500,"Percent":186,"RampMs":0,"ResetNext":false}]}]}
+ """;
+ var json=original;
+ if(version!=662)json=json.Replace("\"SourceKey\":\"other\"","\"SourceKey\":\"other\",\"Range\":{\"InMs\":500,\"OutMs\":4500}").Replace("\"Marks\":","\"Grid\":{\"Bpm\":120,\"Origin\":250,\"Meter\":4},\"Marks\":");
+ if(version==710)json=json[..^1]+"""
+ ,"Bookings":[{"Id":"cccccccc-cccc-cccc-cccc-cccccccccccc","SetId":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","Day":"2028-02-29","Minute":1380,"Club":"Test","Location":"Stage","Housing":{"World":"Alpha","District":"Mist","Ward":2,"Plot":3}}]}
+ """;
+ var path=Path.Combine(root,"sets.json");File.WriteAllText(path,json);
+ var p=MediaLibrary(root);MediaCheck(p.setError==""&&File.ReadAllText(path)==json,"non-mutating load");
+ var r=p.catalog.Sets.Single();var clip=r.Audio.Single();
+ MediaCheck(clip.InMs==1000&&clip.SourceMs==10000&&clip.Ms==8000&&r.Marks.Single()==new CuePoint(3234,"Turn"),"trim and marker");
+ MediaCheck(r.Moves[0]==new Move(216,"First",250,3000,true,3000){SourceKey="source"}&&r.Moves[1].SourceKey=="other","movement");
+ MediaCheck(r.Speeds.SequenceEqual(new SpeedKey[]{new(1000,75,500,true),new(4500,186)})&&r.Moves.All(m=>m.Timing==null),"timing");
+ MediaCheck(version==662?r.Grid==null&&r.Moves[1].Range==null:r.Grid==new BeatGrid(120,250,4)&&r.Moves[1].Range==new DanceRange(500,4500),"range");
+ MediaCheck(version==710?p.catalog.Bookings.Single().Housing==new Address("Alpha","Mist",2,3):p.catalog.Bookings.Length==0,"calendar");
+ var expected=JsonSerializer.Serialize(p.catalog);
+ p.OpenSet(r);p.workName="Renamed";p.StoreSet();
+ var q=MediaLibrary(root);var renamed=q.catalog.Sets.Single();
+ MediaCheck(renamed.Name=="Renamed"&&JsonSerializer.Serialize(q.catalog with{Sets=[renamed with{Name="Original"}]})==expected,"upgrade changed choreography");
+ MediaCheck(File.ReadAllText(path+".bak")==json,"exact pre-edit backup");
+ var restored=Path.GetFullPath(FixtureWave(q.home,"nested/song.wav",10000));
+ MediaCheck(q.Resolve(renamed.Audio.Single().Song)==restored&&q.SetUses(restored)==1,"restored track link");
+}
+public static void OrphanCatalogs(string root,string suffix){
+ var p=MediaLibrary(root);p.LoadLinks();var r=EditFixture();
+ new SetCatalog(1,[r]).Write(p.setsPath);p.Commit(Playlist.Empty("Keep"));p.WriteLink("k",new(216,"Keep",1,false));
+ var paths=new[]{p.setsPath,p.listPath,p.linkPath};
+ foreach(var path in paths)File.Move(path,path+suffix);
+ var q=MediaLibrary(root);q.LoadLinks();
+ MediaCheck(q.setError!=""&&q.bookError!=""&&q.linkError!="","missing primary unlocked a catalog");
+ MediaCheck(q.SetUses("x")>0&&q.MusicDeletionLocked&&!q.WriteLink("k",null),"protection");
+ foreach(var path in paths)File.Copy(path+suffix,path);
+ q.ReadSets();q.ReadBook();q.LoadLinks();
+ MediaCheck(q.setError==""&&q.bookError==""&&q.linkError==""&&q.catalog.Sets.Single().Id==r.Id&&q.links["k"].Id==216&&q.book.Lists.Single().Name=="Keep","restore");
+}
+public static void ConcurrentSets(string root){
+ var p=MediaLibrary(root);p.OpenSet(EditFixture());p.StoreSet();
+ var second=MediaLibrary(root);second.OpenSet(second.catalog.Sets.Single());
+ p.workName="Newer";p.StoreSet();var saved=Hash(p.setsPath);var previous=Hash(p.setsPath+".bak");
+ MediaCheck(!second.routineFile.Unchanged(second.setsPath),"stale deletion guard");
+ second.workName="Unsaved";second.StoreSet();
+ MediaCheck(second.DirtySet&&second.feedback.Contains("failed")&&Hash(p.setsPath)==saved&&Hash(p.setsPath+".bak")==previous,"stale write");
+}
+public static void LockedSets(string root){
+ var p=MediaLibrary(root);p.OpenSet(EditFixture());p.StoreSet();p.workName="Second";p.StoreSet();
+ var saved=Hash(p.setsPath);var previous=Hash(p.setsPath+".bak");
+ using(File.Open(p.setsPath,FileMode.Open,FileAccess.Read,FileShare.Read)){p.workName="Retry";p.StoreSet();}
+ MediaCheck(p.DirtySet&&Hash(p.setsPath)==saved&&Hash(p.setsPath+".bak")==previous,"replace failure");
+ p.StoreSet();MediaCheck(!p.DirtySet&&Hash(p.setsPath+".bak")==saved,"retry");
+}
+public static void InvalidList(string root){
+ var p=MediaLibrary(root);var list=Playlist.Empty("Valid");p.Commit(list);var saved=Hash(p.listPath);
+ try{p.Commit(list with{Items=[new(Guid.NewGuid()," ")]});}catch(InvalidDataException){}catch(IOException){}
+ MediaCheck(Hash(p.listPath)==saved&&p.book.Lists.Single()==list,"invalid song saved");
+}
+public static void InvalidMapping(string root){
+ var p=MediaLibrary(root);p.LoadLinks();p.WriteLink("k",new(216,"Keep",1,false));var saved=Hash(p.linkPath);
+ MediaCheck(!p.WriteLink("k",new(70000,"Bad",1,false))&&p.links["k"].Id==216&&Hash(p.linkPath)==saved,"invalid link saved");
+}
+public static void FutureSets(string root){
+ var p=MediaLibrary(root);p.OpenSet(EditFixture());p.StoreSet();
+ File.WriteAllText(p.setsPath,"""{"Version":2,"Sets":[],"Future":"keep"}""");var saved=Hash(p.setsPath);
+ p.ReadSets();p.workName="Stale";p.StoreSet();
+ MediaCheck(p.setError!=""&&Hash(p.setsPath)==saved,"future catalog replaced");
+}
+public static void InterruptedDraft(string root){
+ var p=MediaLibrary(root);p.OpenSet(EditFixture());p.StoreSet();
+ var saved=Hash(p.setsPath);var temp=p.setsPath+".tmp";
+ File.WriteAllText(temp,"unfinished");var q=MediaLibrary(root);q.OpenSet(q.catalog.Sets.Single());
+ q.workName="My edit";q.StoreSet();
+ MediaCheck(q.DirtySet&&!q.routineFile.Unchanged(q.setsPath)&&File.ReadAllText(temp)=="unfinished"&&Hash(q.setsPath)==saved,"lost staging file");
+ File.Move(temp,temp+".preserved");q.StoreSet();
+ MediaCheck(!q.DirtySet&&q.routineFile.Unchanged(q.setsPath)&&Hash(q.setsPath+".bak")==saved,"retry after preserving draft");
+}

@@ -1,0 +1,626 @@
+Func<NAudio.CoreAudioApi.MMDevice,WasapiOut> createOutput;
+Action<NAudio.CoreAudioApi.MMDevice> disposeEndpoint;
+WasapiOut TestOutput(NAudio.CoreAudioApi.MMDevice device)=>createOutput!=null?createOutput(device):new WasapiOut(device,NAudio.CoreAudioApi.AudioClientShareMode.Shared,true,60);
+void ReleaseDevice(NAudio.CoreAudioApi.MMDevice device){if(disposeEndpoint!=null)disposeEndpoint(device);else device.Dispose();}
+// Let a full demo finish so the normal end-of-stream handshake runs before disposal.
+public static void DemoCompletion(string url,string key){
+ var host=new AirRoom(url,key,true);
+ try{
+ MediaCheck(SpinWait.SpinUntil(()=>host.Ready||host.Done,9000)&&host.Ready,host.Status);
+ int choice=Array.FindIndex(Originals,x=>x.Seconds==Originals.Min(y=>y.Seconds));
+ host.Start.SetResult(choice);
+ MediaCheck(SpinWait.SpinUntil(()=>host.Done,Originals[choice].Seconds*1000+12000)&&!host.Failed&&host.Index==Originals[choice].Seconds*4-1,host.Status+" "+host.Index);
+ }finally{host.Leave();}
+}
+// These small test-only types model data dependencies, not the game ABI.
+static bool ObserveCheck(string name,ref bool value){
+ bool changed=ImGui.Checkbox(name,ref value);
+ widgets?.Add(("check:"+name,ImGui.GetItemRectMin()+new V(6,6)));
+ return changed;
+}
+static bool ObserveHeader(string name){
+ bool open=ImGui.CollapsingHeader(name);
+ widgets?.Add((name,(ImGui.GetItemRectMin()+ImGui.GetItemRectMax())*.5f));
+ return open;
+}
+Func<ushort,bool> testUnlock;
+[ThreadStatic] static unsafe GameDouble* testGame;
+struct GameDouble{
+ public bool A,B,Accept;
+ public ushort Last;
+ public bool IsEmoteUnlocked(ushort id)=>id==216?A:id==174&&B;
+ public bool CanExecuteEmote(ushort id)=>IsEmoteUnlocked(id);
+ public bool ExecuteEmote(ushort id){Last=id;return Accept;}
+}
+unsafe ModelDouble* testModel;
+Func<ushort,bool> previewSend;
+unsafe struct ModelDouble{
+ public bool IsVisible,Human,Valid;
+ public SkeletonDouble* Skeleton;
+ public FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType GetObjectType()=>Valid?FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType.CharacterBase:(FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType)255;
+ public FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase.ModelType GetModelType()=>Human?FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase.ModelType.Human:(FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase.ModelType)255;
+}
+unsafe struct SkeletonDouble{public int PartialSkeletonCount;public BodyDouble* PartialSkeletons;}
+struct BodyDouble{public ControllerList AnimationControllers;}
+unsafe struct ControllerList{
+ public int Count;public LoopEntry* Entries;
+ public Span<LoopEntry>.Enumerator GetEnumerator()=>new Span<LoopEntry>(Entries,Count).GetEnumerator();
+}
+unsafe struct LoopEntry{public LoopController* Value;}
+unsafe struct LoopController{public bool IsInIntro;public float CurrentWeight;public PapDouble* PapResourceHandle;public ControlDouble* HavokAnimationControl;}
+unsafe struct PapDouble{public int AnimationCount;public AnimationName* AnimationsPtr;public Span<AnimationName> Animations=>new(AnimationsPtr,AnimationCount);}
+struct AnimationName{public bool Match;public string NameString=>Match?"cbem_dance16_2lp":"different";}
+unsafe struct Pointer<T> where T:unmanaged{public T* ptr;}
+struct ControlDouble{public Pointer<BindingDouble> Binding;public float LocalTime;}
+struct BindingDouble{public Pointer<ClipDouble> Animation;}
+struct ClipDouble{public float Duration;}
+// Exercise the real room parser and negotiation without connecting to a remote service.
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+// Fault during error reporting. Even if the provider cannot format its error,
+ // the room must stop and dispose the transport before the exception propagates.
+ sealed class UnreadableTransportError:IOException{
+ public override string Message=>throw new InvalidOperationException("Error text unavailable");
+ }
+ sealed class RoomReplies(string format,string code,int status) : HttpMessageHandler {
+ public bool Released;
+ protected override void Dispose(bool disposing){Released=true;base.Dispose(disposing);}
+ protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage req,CancellationToken ct){
+ if(status==-1)throw new UnreadableTransportError();
+ if(status==0)throw new HttpRequestException("Private transport detail");
+ var reply=new HttpResponseMessage((System.Net.HttpStatusCode)status){Content=new StringContent(req.Method==HttpMethod.Post?code:"")};
+ if(format!=null)reply.Headers.Add("X-Motif-Format",format);
+ return Task.FromResult(reply);
+ }
+}
+[ThreadStatic] static string mockReparse;
+internal static FileAttributes TestAttributes(string path){
+ var attributes=File.GetAttributes(path);
+ return string.Equals(mockReparse,path,StringComparison.OrdinalIgnoreCase)?attributes|FileAttributes.ReparsePoint:attributes;
+}
+[ThreadStatic] internal static Action<string,string> BeforeSaveCheck;
+[ThreadStatic] internal static Action<string> BeforeRestoreCheck;
+internal static void SimulateSaveEdit(string path,string temp)=>BeforeSaveCheck?.Invoke(path,temp);
+internal static void SimulateRestoreEdit(string dest)=>BeforeRestoreCheck?.Invoke(dest);
+static void OutcomeMatrix(string root,string mode){
+ void Check(bool ok,string detail=""){MediaCheck(ok,mode+" "+detail);}
+ if(mode=="matrixClocks"){
+ var p=new Plugin(new DirectoryInfo(root));var range=new DanceRange(100,800);
+ foreach(var (duration,initial) in new[]{(float.NaN,0f),(-1f,0f),(3601f,0f),(2f,float.PositiveInfinity)}){
+ float clock=initial;Check(p.SetPose(duration,ref clock).Contains("Invalid"));Check(AdjustRange(range,500,duration,ref clock).Contains("Invalid")&&clock.Equals(initial));}
+ foreach(double goal in new[]{-1d,1000d,double.NaN,99d,800d}){
+ float clock=.35f;Check(AdjustRange(range,goal,1,ref clock).StartsWith("Outside")&&clock==.35f);}
+ foreach(float initial in new[]{0f,.2f,.52f,.85f}){float clock=initial;AdjustRange(range,500,1,ref clock);Check(clock==(initial==.52f?.52f:.5f));}
+ foreach(var (pos,dur,ok) in new[]{(0,-1,false),(1,0,false),(0,0,true),(-1,1,false),(1,1,false),(0,3600001,false),(3599999,3600000,true)})Check(ValidLoop(pos,dur)==ok);
+ p.poseBlock=EditFixture().Moves[0];p.danceEnd=1000;float time=0;Check(p.SetPose(1,ref time).StartsWith("Holding"));p.pose.Play(0,Environment.TickCount64);
+ Check(p.SetPose(1,ref time).StartsWith("Looping"));return;}
+ if(mode=="matrixTempo"){
+ foreach(var (step,length) in new[]{(0f,10000),(.04f,10000),(.004f,7999),(.004f,8000)})
+ Check(DetectTempo(new Peaks(new float[500],step,1),0,length,4)==null);
+ var pulses=new float[12000];pulses[10]=1;Check(DetectTempo(new Peaks(pulses,.004f,1),0,40000,4)==null);
+ var curve=new Curve([],[]);Check(PassLength(curve,-1,1)==0&&PassLength(curve,0,0)==0&&PassLength(curve,int.MaxValue-1,200)==0);return;}
+ if(mode=="matrixRepeat"){
+ var set=EditFixture() with{Moves=[new(216,"A",1000,1000)]};
+ foreach(var key in new[]{new SpeedKey(500,80,600),new SpeedKey(2000,110),new SpeedKey(1800,140,500)})
+ RejectArchive(()=>RepeatPhrase(set with{Speeds=[new(1000,100),key]},0,1,1,true));
+ RejectArchive(()=>RepeatPhrase(set with{Moves=[new(216,"A",0,100000000)]},0,1,32,true));
+ var anchor=set.Moves[0] with{Timing=TimingMode.Full,LoopMs=500};
+ RejectArchive(()=>Retimed(set with{Moves=[anchor with{At=int.MaxValue}]},true));
+ RejectArchive(()=>Retimed(set with{Moves=[anchor with{LoopMs=90}]},true));
+ RejectArchive(()=>Retimed(set with{Moves=[anchor,new(103,"end",int.MaxValue-2,300)]},false));return;}
+ if(mode=="matrixPap"){
+ var dir=Directory.CreateDirectory(Path.Combine(root,"mods")).FullName;var path=Path.Combine(dir,"loop.pap");
+ foreach(string invalid in new[]{Path.Combine(root,"outside.pap"),Path.Combine(dir,"other.bin"),path})RejectArchive(()=>CheckPap(dir,invalid));
+ foreach(byte[] bytes in new[]{new byte[3],new byte[4]}){File.WriteAllBytes(path,bytes);RejectArchive(()=>CheckPap(dir,path));}
+ var original=new byte[130];"pap \u0001\0\u0002\0"u8.CopyTo(original);original[8]=1;original[14]=26;original[18]=66;original[22]=90;
+ var key="cbem_dance16_2lp"u8.ToArray();key.CopyTo(original,26);key.CopyTo(original,80);
+ Check(BindSideStep(original).Length==130);
+ foreach(int at in new[]{8,14,18,26,42,80}){var bad=original.ToArray();bad[at]++;RejectArchive(()=>BindSideStep(bad));}
+ foreach(byte offset in new byte[]{65,130}){var bad=original.ToArray();bad[22]=offset;RejectArchive(()=>BindSideStep(bad));}
+ var tail=original.ToArray();key.CopyTo(tail,tail.Length-key.Length);RejectArchive(()=>BindSideStep(tail));
+ Check(!SlotPath("chara/human/invalid/emote_sp/test.pap")&&!SlotPath("chara/human/invalid/emote/dance16_loop.pap"));return;}
+ if(mode=="matrixArm"){
+ foreach(var (from,to,delay) in new[]{(0,1,1),(1,0,1),(1,65536,1),(1,1,1),(1,2,0)}){
+ var transition=new Transition();transition.Arm(from,to,0,delay);Check(!transition.Active);}
+ return;}
+ if(mode=="matrixTags"){
+ var path=Path.Combine(root,"fallback.bin");
+ Tag ParseBytes(byte[] bytes){File.WriteAllBytes(path,bytes);return Tag.Read(path,root);}
+ byte[] Enc(string t)=>Encoding.UTF8.GetBytes(t);
+ byte[] Field(string t){var bytes=Enc(t);return [..BitConverter.GetBytes(bytes.Length),..bytes];}
+ byte[] Comment(byte[] body)=>[..Enc("fLaC"),0,0,0,1,0,132,0,0,(byte)body.Length,..body];
+ foreach(string field in new[]{"TXXXX","IXXX","TITL","TITLES","©unknown","ALBUM X","ARTISTX","ALBUM ART","TR","A","IN","IT","IP","AARX","TRACKNUMBEX","ZZZZZZ","ALBUM ARTISX","ALBUMARTISX","XXX","ALBXX","TRACXXXXXXX","XYZZY","x","IARX","©NAZ","OTHERXX","OTHER12345678","FAVOURITE"}){
+ var result=ParseBytes(Comment([..Field("v"),2,0,0,0,..Field(field+"=ignored"),..Field("TITLE=Song")]));
+ Check(result.Title=="Song"&&result.Artist==""&&result.Album==""&&result.Number==0,field);}
+ foreach(int size in new[]{-1,1000}){
+ Check(ParseBytes(Comment([..BitConverter.GetBytes(size),1,0,0,0])).Title=="fallback");
+ Check(ParseBytes(Comment([..Field("v"),1,0,0,0,..BitConverter.GetBytes(size)])).Title=="fallback");}
+ foreach(string text in new[]{"0","-8","invalid"})Check(ParseBytes(Comment([..Field("v"),1,0,0,0,..Field("TRACKNUMBER="+text)])).Number==0);
+ byte[] ogg=[..Enc("OggS"),..new byte[22],3,255,1,30,..new byte[256],..Enc("OpusTags"),..Field(""),1,0,0,0,..Field("TITLE=Song")];
+ Check(ParseBytes(ogg).Title=="Song","continued packet");return;}
+ if(mode=="matrixBoxes"){
+ var path=Path.Combine(root,"fallback.bin");
+ Tag ParseBytes(byte[] bytes){File.WriteAllBytes(path,bytes);return Tag.Read(path,root);}
+ byte[] Box(string name,byte[] body,int size=-1)=>[..BitConverter.GetBytes(size<0?8+body.Length:size).Reverse(),..Encoding.Latin1.GetBytes(name),..body];
+ byte[] Field(string name,byte[] content)=>Box(name,Box("data",[0,0,0,2,0,0,0,0,..content]));
+ var title=Field("©nam",Encoding.BigEndianUnicode.GetBytes("Night"));
+ foreach(var image in new byte[][]{[1],new byte[12],[255,0,..new byte[10]],[137,0,..new byte[10]],[255,216,..new byte[10]]}){
+ byte[] data=[..title,..Field("covr",image),..Field("trkn",[1]),..Field("aART",Encoding.BigEndianUnicode.GetBytes("Artist"))];
+ var item=Box("ilst",data);var ext=Box("moov",[..BitConverter.GetBytes((long)item.Length+16).Reverse(),..item],1);
+ var parsed=ParseBytes(ext);Check(parsed.Title=="Night"&&parsed.Artist=="Artist"&&parsed.Number==0&&(image[0]==255&&image[1]==216?parsed.Art.EndsWith(".jpg"):parsed.Art==""),"image");}
+ Check(ParseBytes(Box("ilst",title,0)).Title=="Night");
+ foreach(var invalid in new[]{Box("moov",new byte[4],1),Box("moov",new byte[4],4),Box("moov",new byte[4],500),Box("data",new byte[4])})Check(ParseBytes(invalid).Title=="fallback");
+ var deep=Box("ilst",title);for(int i=0;i<10;i++)deep=Box("moov",deep);Check(ParseBytes(deep).Title=="fallback");return;}
+ if(mode=="matrixBackupPaths"){
+ var profile=BackupFixture(root);string before=Hash(profile.setsPath);
+ var dest=Directory.CreateDirectory(Path.Combine(root,"imported")).FullName;
+ foreach(string bad in new[]{"null","[null]","[{}]","[{\"Name\":\"Stage\",\"Audio\":\" \"}]"}){
+ File.WriteAllText(Path.Combine(root,"assignments.json"),bad);
+ var file=ExportFixture(root);var manifest=Vault.Inspect(file,root);
+ RejectArchive(()=>Vault.Restore(dest,file,manifest));Check(Hash(profile.setsPath)==before&&!File.Exists(Path.Combine(dest,"sets.json")));}
+ File.WriteAllText(Path.Combine(root,"assignments.json"),JsonSerializer.Serialize(new[]{new Mix(103,"External",Path.Combine(root,"outside.wav"),4,0,4000)}));
+ foreach(string prefs in new[]{"null","{\"Favorites\":[\"\"]}","{\"Favorites\":null,\"Removed\":null}"}){
+ File.WriteAllText(profile.prefsPath,prefs);var file=ExportFixture(root);var manifest=Vault.Inspect(file,root);
+ if(!prefs.Contains(":null"))RejectArchive(()=>Vault.Restore(dest,file,manifest));
+ else{Vault.Restore(dest,file,manifest);Check(File.ReadAllText(Path.Combine(dest,"assignments.json")).Contains("outside.wav"));}}
+ return;}
+ if(mode.StartsWith("matrixRoom")){
+ var flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+ using var stop=new CancellationTokenSource();
+ AirRoom Room(bool host){
+ var room=(AirRoom)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AirRoom));
+ void Set(string name,object value)=>typeof(AirRoom).GetField(name,flags|System.Reflection.BindingFlags.Public).SetValue(room,value);
+ Set("Buffer",new BufferedWaveProvider(new WaveFormat(44100,16,1)){BufferDuration=TimeSpan.FromSeconds(2)});
+ Set("Host",host);Set("cancel",stop);room.Index=-1;return room;}
+ void Read(AirRoom room,byte[] data){
+ using var input=new MemoryStream(data);
+ ((Task)typeof(AirRoom).GetMethod("Read",flags).Invoke(room,[input,CancellationToken.None])).GetAwaiter().GetResult();}
+ byte[] Packet(int index,int state=0){
+ var frame=new byte[22082];BitConverter.GetBytes(index).CopyTo(frame,0);frame[8]=(byte)state;return frame;}
+ if(mode=="matrixRoomErrorCleanup"){
+ var room=Room(true);var handler=new RoomReplies(null,"",-1);
+ using var client=new HttpClient(handler){BaseAddress=new Uri("http://127.0.0.1/")};
+ typeof(AirRoom).GetField("http",flags).SetValue(room,client);
+ try{((Task)typeof(AirRoom).GetMethod("Run",flags).Invoke(room,[new string('a',32)])).GetAwaiter().GetResult();Check(false);}
+ catch(InvalidOperationException ex){Check(ex.Message=="Error text unavailable");}
+ Check(room.Done&&!room.Ready&&room.Failed&&stop.IsCancellationRequested&&handler.Released);return;}
+ if(mode=="matrixRoomDisconnect"){
+ var room=Room(true);using var client=new HttpClient(new RoomReplies(null,"",0)){BaseAddress=new Uri("http://127.0.0.1/")};
+ typeof(AirRoom).GetField("http",flags).SetValue(room,client);
+ ((Task)typeof(AirRoom).GetMethod("Run",flags).Invoke(room,[new string('a',32)])).GetAwaiter().GetResult();
+ Check(room.Done&&!room.Ready&&room.Failed&&stop.IsCancellationRequested&&room.Status=="Connection lost. Check the relay address and try again.",room.Status);return;}
+ if(mode=="matrixRoomNegotiate"){
+ var code=new string('a',64);
+ foreach(var format in new[]{"2","3","4"}){
+ var room=Room(true);room.SetFormat=true;room.WithSync=format!="2";room.WithPosition=format=="4";
+ using var cancel=new CancellationTokenSource();using var client=new HttpClient(new RoomReplies(format,code,200)){BaseAddress=new Uri("http://127.0.0.1/")};
+ typeof(AirRoom).GetField("http",flags).SetValue(room,client);typeof(AirRoom).GetField("cancel",flags).SetValue(room,cancel);
+ typeof(AirRoom).GetField("SetStart").SetValue(room,new TaskCompletionSource<SetFeed>());
+ ((Task)typeof(AirRoom).GetMethod("Run",flags).Invoke(room,[code[..32]])).GetAwaiter().GetResult();
+ Check(room.Done&&!room.Ready&&!room.Failed&&room.Status=="Room closed.",room.Status);}
+ return;}
+ if(mode=="matrixRoomFormat"){
+ var code=new string('a',64);
+ foreach(var (host,format,key,status) in new (bool,string,string,int)[]{(false,null,code,200),(false,"5",code,200),(true,"1","short",200),(true,"1","!"+code[1..],200),(true,"1",code[..63]+"!",200),(true,"2",code,200),(true,"3",code,200),(true,"4",code,200),(false,"2",code,403),(false,"3",code,502)}){
+ var room=Room(host);using var cancel=new CancellationTokenSource();using var client=new HttpClient(new RoomReplies(format,key,status)){BaseAddress=new Uri("http://127.0.0.1/")};
+ typeof(AirRoom).GetField("http",flags).SetValue(room,client);typeof(AirRoom).GetField("cancel",flags).SetValue(room,cancel);
+ ((Task)typeof(AirRoom).GetMethod("Run",flags).Invoke(room,[code[..32]])).GetAwaiter().GetResult();
+ Check(room.Done&&!room.Ready&&room.Failed==(format!=null),room.Status);
+ if(status!=200)Check(room.Status.Contains(status==403?"key":"502"),room.Status);}
+ return;}
+ var listener=Room(false);listener.SetFormat=listener.WithSync=listener.WithPosition=true;
+ if(mode=="matrixRoomBad"){
+ foreach(var (offset,value) in new[]{(0,-1),(0,115200),(4,-1),(8,-1),(8,8),(22062,65536),(22066,10001),(22070,-1),(22074,1)}){
+ var packet=Packet(0);BitConverter.GetBytes(value).CopyTo(packet,offset);
+ RejectArchive(()=>Read(listener,packet));Check(listener.Index==-1&&listener.Latest==null);}
+ Read(listener,Packet(0));RejectArchive(()=>Read(listener,Packet(2)));Check(listener.Index==0);return;}
+ if(mode=="matrixRoomKeep"){
+ Read(listener,Packet(0));var last=listener.Latest;
+ var broken=Packet(1,5);BitConverter.GetBytes(-1).CopyTo(broken,22070);RejectArchive(()=>Read(listener,broken));
+ Check(listener.Buffer.BufferedBytes==22050&&listener.Latest==last&&listener.Index==0,"malformed reset erased queued audio");
+ broken[8]=0;RejectArchive(()=>Read(listener,broken));
+ Check(listener.Buffer.BufferedBytes==22050&&listener.Latest==last&&listener.Index==0,"bad audio was queued");
+ Read(listener,Packet(1));Check(listener.Buffer.BufferedBytes==44100&&listener.Index==1);return;}
+ for(int i=0;i<5;i++)Read(listener,Packet(i));Check(listener.Buffer.BufferedBytes==22050);
+ Read(listener,Packet(5,1));Check(listener.Status=="Paused"&&listener.Buffer.BufferedBytes==22050);
+ Read(listener,Packet(6,6));Check(listener.Status=="No music"&&listener.Buffer.BufferedBytes==22050);
+ var demo=Room(false);for(int i=0;i<7;i++)Read(demo,Packet(i)[..AirRoom.Size]);Check(demo.Buffer.BufferedBytes==22050);
+ RejectArchive(()=>Read(Room(false),Packet(240)[..AirRoom.Size]));return;}
+ if(mode=="matrixPoseLimits"){
+ try{PoseSpeed("[]");Check(false);}catch(InvalidDataException){}
+ Check(ExternalSpeed(new string('A',1048577)));
+ using var data=new MemoryStream();
+ using(var output=new System.IO.Compression.GZipStream(data,System.IO.Compression.CompressionLevel.Fastest,true)){
+ output.Write("{}"u8);output.Write(Encoding.UTF8.GetBytes(new string(' ',1048575)));}
+ Check(ExternalSpeed(Convert.ToBase64String(data.ToArray())));return;}
+ if(mode=="matrixStaleClock"){
+ using var feed=new SetFeed([],10000,0);feed.Clock=feed.Clock with{Seen=Environment.TickCount64-3600};
+ try{feed.Render(new byte[32768],0);Check(false);}catch(IOException e){Check(e.Message.Contains("clock stopped"));}return;}
+ if(mode=="matrixEndpointLimits"){
+ foreach(var url in new[]{"https://host/#x","https://host/?x","https://guest@host/","https://host/path","http://localhost/","ftp://127.0.0.1/","invalid"})
+ Check(!AirRoom.Endpoint(url),url);
+ Check(AirRoom.Endpoint("http://127.0.0.1:17871/"));return;}
+ if(mode=="matrixStudioMath"){
+ Check(Sound.Interrupt(216,103,false)&&!Sound.Interrupt(216,103,true)&&!Sound.Interrupt(216,216,false));
+ Check(StudioMath.Envelope(3,4,0,2)==.5f&&StudioMath.Envelope(1,4,2,0)==.5f&&StudioMath.Envelope(1,4,0,0)==1);
+ var song=new Mix(216,"Test","a.wav",4,1,4000);
+ Check(StudioMath.Playhead(song,3)==1&&StudioMath.Playhead(song with{End=3000},3)==2);return;}
+ if(mode=="matrixVaultSizes"){
+ var dir=Directory.CreateDirectory(Path.Combine(root,"empty")).FullName;var backups=Vault.Folder(dir);
+ foreach(bool empty in new[]{true,false}){
+ if(!empty){using var f=File.Create(Path.Combine(dir,"sets.json"));f.SetLength(67108865);}
+ try{Vault.Create(dir,backups,"test","1");Check(false);}catch(IOException e){Check(e.Message.Contains(empty?"No saved":"size limits"),e.Message);}
+ Check(!Directory.EnumerateFiles(backups).Any());}return;}
+ if(mode=="matrixStreamMismatch"){
+ var digest=typeof(Vault).GetMethod("Digest",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static);
+ foreach(long expected in new long[]{1,3}){
+ using var input=new MemoryStream([1,2]);try{digest.Invoke(null,[input,Stream.Null,expected]);Check(false);}
+ catch(System.Reflection.TargetInvocationException e){Check(e.InnerException is InvalidDataException failure&&failure.Message.Contains(expected==1?"Oversized":"Incomplete"));}}return;}
+ if(mode is "matrixChangedSave" or "matrixBadTemp"){
+ string path=Path.Combine(root,"playlists.json");var writer=new CatalogFile();
+ var old=new Book(1,[Playlist.Empty("Original")]);writer.Save(path,old,Book.Parse);
+ var external=new Book(1,[Playlist.Empty("External")]);bool stale=mode=="matrixChangedSave";
+ try{
+ BeforeSaveCheck=(dest,temp)=>{if(stale)File.WriteAllText(dest,JsonSerializer.Serialize(external));else File.WriteAllText(temp,"truncated");};
+ try{writer.Save(path,new Book(1,[Playlist.Empty("Draft")]),Book.Parse);Check(false);}catch(IOException e){Check(e.Message.Contains(stale?"changed during":"Incomplete"),e.Message);}
+ Check(Book.Read(path).Lists.Single().Name==(stale?"External":"Original")&&!File.Exists(path+".tmp"));
+ }finally{BeforeSaveCheck=null;}return;}
+ if(mode=="matrixChangedRestore"){
+ var p=BackupFixture(root);var archive=ExportFixture(root);var manifest=Vault.Inspect(archive,root,true);
+ File.AppendAllText(p.setsPath," ");string prior=Hash(p.setsPath);var newer=new Book(1,[Playlist.Empty("External")]);
+ try{
+ BeforeRestoreCheck=dest=>{if(Path.GetFileName(dest)=="playlists.json")File.WriteAllText(dest,JsonSerializer.Serialize(newer));};
+ try{Vault.Restore(root,archive,manifest);Check(false);}catch(IOException e){Check(e.Message.Contains("changed during restore"),e.Message);}
+ Check(Hash(p.setsPath)==prior&&!Vault.Pending(root)&&Book.Read(Path.Combine(root,"playlists.json")).Lists.Single().Name=="External");
+ }finally{BeforeRestoreCheck=null;}return;}
+ if(mode=="matrixCorruptEntry"){
+ var p=BackupFixture(root);var archive=ExportFixture(root);var before=Hash(p.setsPath);
+ using(var zip=ZipFile.Open(archive,ZipArchiveMode.Update)){
+ using var stream=zip.GetEntry("sets.json").Open();stream.WriteByte(0);}
+ try{Vault.Inspect(archive,root,true);Check(false);}catch(InvalidDataException e){Check(e.Message.Contains("checksum"),e.Message);}
+ Check(Hash(p.setsPath)==before);return;}
+ if(mode=="matrixPapOffsets"){
+ foreach(int offset in new[]{0,64,65,100,101,int.MaxValue}){
+ var bytes=new byte[100];"pap "u8.CopyTo(bytes);BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(22),offset);Check(Engine.ReadLoopSeconds(bytes)==0);}
+ Check(!SlotPath("invalid")&&!SlotPath("chara/human/"));return;}
+ if(mode=="matrixGuest"){
+ Check(Management.Greeting(null)=="Welcome back."&&Management.Greeting("  ")=="Welcome back."&&Management.Greeting("Guest Tester")=="Welcome, Guest!");return;}
+ if(mode=="matrixCrossRamp"){
+ var r=EditFixture() with{Speeds=[new(500,75,700),new(1500,90)]};
+ try{RepeatPhrase(r,0,1,1,true);Check(false);}catch(IOException e){Check(e.Message.Contains("ramp"),e.Message);}
+ Check(RepeatPhrase(r,0,1,1,false).Moves.Length==4);return;}
+ if(mode=="matrixId3Images"){
+ var file=Path.Combine(root,"demo.bin");
+ foreach(byte[] start in new byte[][]{[255,0],[137,0],[0,0],[255,216],[137,80]}){
+ byte[] body=[0,97,0,3,0,..start,..new byte[10]];
+ byte[] frame=[.."APIC"u8,0,0,0,(byte)body.Length,0,0,..body];
+ File.WriteAllBytes(file,[.."ID3"u8,3,0,0,0,0,0,(byte)frame.Length,..frame]);
+ var tag=Tag.Read(file,root);Check(!string.IsNullOrEmpty(tag.Art)==(start[1]!=0));}
+ File.WriteAllBytes(file,[.."ID3"u8,2,..new byte[20]]);Check(Tag.Read(file,root).Title=="demo");return;}
+ if(mode=="matrixAlbumTags"){
+ byte[] Atom(string key,byte[] body){var bytes=new byte[body.Length+8];BinaryPrimitives.WriteInt32BigEndian(bytes,bytes.Length);Encoding.Latin1.GetBytes(key).CopyTo(bytes,4);body.CopyTo(bytes,8);return bytes;}
+ var path=Path.Combine(root,"metadata.bin");
+ byte[] TextBox(string key,string value)=>Atom(key,Atom("data",[..new byte[8],..Encoding.UTF8.GetBytes(value)]));
+ File.WriteAllBytes(path,Atom("ilst",[..TextBox("junk","Ignored"),..TextBox("©nam","Song"),..TextBox("©ART","Artist"),..TextBox("©alb","Album"),..TextBox("aART","Collection")]));
+ var tags=Tag.Read(path,root);Check(tags.Title=="Song"&&tags.Artist=="Artist"&&tags.Album=="Album");
+ foreach(string key in new[]{"TITLE","INAM","©NAM","ARTIST","IART","©ART","ALBUMARTIST","ALBUM ARTIST","AART","ALBUM","IPRD","©ALB","TRACKNUMBER","ITRK"}){
+ foreach(var name in new[]{key,key[..^1]+"X","X"+key[1..],"ZZZA","ZZZB","ZZZC"}){
+ byte[] value=Encoding.UTF8.GetBytes(name+"=42");
+ byte[] packet=[0,0,0,0,1,0,0,0,..BitConverter.GetBytes(value.Length),..value];
+ File.WriteAllBytes(path,[.."fLaC"u8,132,0,0,(byte)packet.Length,..packet]);
+ var result=Tag.Read(path,root);bool known=result.Title=="42"||result.Artist=="42"||result.Album=="42"||result.Number==42;
+ Check(known==(name==key),name);}}return;}
+ if(mode=="matrixLinkedFolders"){
+ var mods=Directory.CreateDirectory(Path.Combine(root,"mockMods")).FullName;
+ var link=Directory.CreateDirectory(Path.Combine(mods,Guid.NewGuid().ToString("N"))).FullName;
+ var outside=link;
+ File.WriteAllBytes(Path.Combine(outside,"sample.pap"),SlotFixture());
+ File.WriteAllText(Path.Combine(outside,"song.wav"),"keep");
+ mockReparse=link;
+ try{
+ Check(Catalog.Read(mods,[]).Count==0);
+ RejectArchive(()=>CheckPap(mods,Path.Combine(link,"sample.pap")));
+ RejectArchive(()=>Vault.Create(root,link,"Test","1"));
+ try{Management.DeleteCopy(mods,Path.Combine(link,"song.wav"),[]);Check(false);}catch(Exception ex)when(ex.Message.Contains("Only standard")){}
+ var song=Path.Combine(Guid.NewGuid().ToString("N"),"audio.wav");FixtureWave(outside,song);
+ try{Management.DeleteCopy(link,Path.Combine(link,song),[]);Check(false);}catch(Exception ex)when(ex.Message.Contains("Only standard")){}
+ Check(File.Exists(Path.Combine(outside,song))&&File.Exists(Path.Combine(outside,"song.wav")));
+ }finally{mockReparse=null;}return;}
+ // outcome matrix
+ throw new Exception("Unknown matrix "+mode);
+}
+public static unsafe void Boundary(string root,string mode){
+ if(mode.StartsWith("matrix")){OutcomeMatrix(root,mode);return;}
+ void Check(bool ok,string detail=""){MediaCheck(ok,mode+" "+detail);}
+ if(mode.StartsWith("collection")){
+ var id=mode=="collectionEmpty"?Guid.Empty:Guid.NewGuid();
+ var api=(IDalamudPluginInterface)ServiceDouble.Make(typeof(IDalamudPluginInterface),(method,args)=>{
+ string channel=(string)args[0];
+ return ServiceDouble.Make(method.ReturnType,(call,a)=>{
+ if(channel=="Penumbra.GetCollectionForObject.V5")return (mode!="collectionInvalid",true,(id,"Dancer"));
+ if(channel=="Penumbra.GetCollection")return mode=="collectionAbsent"?null:(mode=="collectionDefault"?id:Guid.NewGuid(),"Standard");
+ if(channel=="Penumbra.GetModDirectory")return mode=="collectionBlank"?" ":mode=="collectionMissing"?Path.Combine(root,"unknown"):root;
+ if(channel=="Penumbra.ResolvePlayerPath")return "resolved";
+ Check((Guid)a[1]==id&&(int)a[^1]==LabPriority&&a[0].Equals("Test"),"redirect parameters");
+ return channel=="Penumbra.AddTemporaryMod.V5"?3:4;});});
+ var redirect=new PenumbraRedirect(api);
+ try{
+ var c=redirect.Context();Check(mode=="collectionValid"&&c.Id==id&&c.Folder==root&&c.Name=="Dancer");
+ Check(redirect.Add(id,"Test",new())==3&&redirect.Remove(id,"Test")==4&&redirect.Resolve("test")=="resolved");}
+ catch(InvalidOperationException ex){Check(mode is "collectionInvalid" or "collectionDefault" or "collectionEmpty" or "collectionAbsent"&&ex.Message.Contains("dedicated"));}
+ catch(IOException ex){Check(mode is "collectionBlank" or "collectionMissing"&&ex.Message.Contains("unavailable"));}
+ return;}
+ if(mode=="trace"){
+ var messages=new List<string>();
+ var logger=(IPluginLog)ServiceDouble.Make(typeof(IPluginLog),(m,a)=>{messages.Add((string)a[0]);return null;});
+ using var q=WithServices(root,new(),log:logger);var plan=TestRun();
+ q.AttachTrace(null,0);q.AttachTrace(TestRun(rehearsal:true),0);Check(messages.Count==0);
+ q.AttachTrace(plan,125);Check(messages.Single().Contains("atMs=125"));plan.Step(0,0,0,_=>true);Check(messages.Count>1);
+ return;}
+ if(mode=="pair"){
+ var q=MakeBee(root);q.work=PairFixture(q);q.labPhase=1;q.OpenPair(0);Check(q.pendingPair==null&&q.feedback.Contains("Finish"));
+ q.labPhase=0;q.testUnlock=_=>true;q.hostExists=_=>true;
+ q.library=q.beeOptions.ToList();foreach(var item in q.beeOptions)q.links[item.Key]=new(216,"",5,false);
+ q.OpenPair(q.work.Length);Check(q.pendingPair==null&&q.feedback.Contains("Return"),q.feedback);
+ q.OpenPair(0);Check(q.pendingPair!=null&&!q.pairLive&&!q.slotReady&&!q.labConsent,q.feedback);return;}
+ if(mode=="badRoom"){
+ var q=MediaLibrary(root);q.relayUrl="invalid";q.ConnectLive(true);Check(q.air==null&&q.airNote.Contains("HTTPS"));
+ q.relayUrl="https://example.invalid";q.invite="";q.ConnectLive(false);Check(q.air==null&&q.airNote.Contains("32-character"));return;}
+ if(mode.StartsWith("backup")){
+ var q=MediaLibrary(root);q.restoring=mode!="backupExport";
+ if(mode=="backupPending")Directory.CreateDirectory(Path.Combine(Vault.Folder(q.BackupRoot),"RestorePending"));
+ q.backupJob=Task.FromException<string>(new IOException("fixture"));q.PollBackup();
+ Check(q.reloadNeeded==(mode=="backupPending")&&q.backupJob==null&&!q.restoring&&q.backupNote.Contains("fixture"));return;}
+ if(mode.StartsWith("lab")){
+ var q=MakeBee(root);q.visible=true;q.page=9;q.VerifyPair();q.labConsent=true;q.BeginLab(0);q.triggerBee=true;
+ int count=0;q.previewSend=id=>{count++;return mode=="labAccept"&&id==216;};q.live=mode=="labForeign"?42:0;q.LabTick(100,true);
+ if(mode=="labForeign")Check(!q.lab.Applied&&count==0);
+ else Check(count==1&&q.labResult.Contains(mode=="labAccept"?"accepted":"declined"));
+ q.RestoreLab("done");Check(!q.lab.Applied);return;}
+ if(mode.StartsWith("bridge")){BridgeWorkflow(root,mode);return;}
+ if(mode=="decoder"){
+ var file=FixtureWave(root,"silence.wav",1000);
+ var m=new Mix(216,"short",file,1,0,1000);
+ Check(Engine.Position(m,1250)==250);
+ using var score=new Score(m,true);
+ var empty=(ISampleProvider)ServiceDouble.Make(typeof(ISampleProvider),(method,args)=>method.Name=="Read"?0:throw new Exception(method.Name));
+ typeof(Score).GetField("samples",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).SetValue(score,empty);
+ var samples=Enumerable.Repeat(1f,200000).ToArray();
+ Check(score.Read(samples,2,10)==10&&samples[1]==1&&samples[12]==1&&samples.Skip(2).Take(10).All(x=>x==0));
+ try{score.Read(samples,0,samples.Length);throw new Exception("missing decode error");}
+ catch(IOException ex){Check(ex.Message.Contains("decode"));}
+ return;}
+ if(mode=="scan"){
+ var q=MovementFixture(root);string folder=q.root;q.visible=false;q.page=6;q.root="";q.Show();Check(q.visible&&q.scan==null);
+ q.root="relative";q.Scan();Check(q.scan==null);q.root=folder;q.Scan();var task=q.scan;q.Scan();Check(task==q.scan);
+ task.GetAwaiter().GetResult();q.indexing?.GetAwaiter().GetResult();
+ q.SelectArchive(Path.Combine(root,"missing.zip"));Check(q.backupNote.Contains("Cannot open"));
+ q.reloadNeeded=true;q.visible=false;q.Show();Check(q.visible);return;}
+ if(mode=="game"){
+ Check(!BothUnlocked()&&!Available(216)&&!SendDance(216));
+ GameDouble game=default;testGame=&game;
+ try{
+ Check(!BothUnlocked()&&!SendDance(216)&&game.Last==0);
+ game.A=true;Check(!BothUnlocked()&&Available(216)&&!SendDance(216)&&game.Last==216);
+ game.Accept=game.B=true;Check(BothUnlocked()&&SendDance(174)&&game.Last==174);
+ }finally{testGame=null;}
+ return;}
+ if(mode=="rollback"){
+ var pending=Directory.CreateDirectory(Path.Combine(Vault.Folder(root),"RestorePending")).FullName;
+ var file=Path.Combine(root,"sets.json");File.WriteAllText(file,"restored");
+ File.WriteAllText(Path.Combine(pending,"changes.json"),JsonSerializer.Serialize(new Vault.Change[]{new("sets.json",Hash(file),false)}));
+ Vault.Recover(root);Vault.Recover(root);Check(!File.Exists(file)&&!Vault.Pending(root));return;}
+ if(mode=="archive"){
+ var q=BackupFixture(root);var good=Vault.Inspect(ExportFixture(root),root);
+ var hash=Hash(q.setsPath);
+ foreach(int bytes in new[]{-1,0,1,int.MaxValue}){
+ var bad=Path.Combine(root,Guid.NewGuid()+".zip");
+ using(var zip=ZipFile.Open(bad,ZipArchiveMode.Create)){
+ zip.CreateEntry("sets.json");zip.CreateEntry("unrelated");
+ using var index=zip.CreateEntry("manifest.json").Open();
+ JsonSerializer.Serialize(index,good with{Items=[new("sets.json",bytes,"bad"),new("sets.json",0,"duplicate")]});}
+ RejectArchive(()=>Vault.Inspect(bad,root));Check(Hash(q.setsPath)==hash);}
+ using var locked=File.Open(q.setsPath,FileMode.Open,FileAccess.ReadWrite,FileShare.None);
+ Check(!q.routineFile.Unchanged(q.setsPath));return;}
+ if(mode=="ripple"){
+ var original=EditFixture() with{Marks=[new(500,"early"),new(8500,"late")],Moves=[new(216,"intro",0,1000)]};
+ var next=Trimmed(original,1,100,4900,true);Check(next.Marks[0].At==500&&next.Marks[1].At==8400&&next.Moves[0].At==0);return;}
+ if(mode=="slots"){
+ const string a="chara/human/c0101/animation/a0001/bt_common/emote/dance16_loop.pap";
+ var b=a.Replace("dance16","dance10");
+ Check(SlotHosts([a,b],key=>key==a).Length==0&&SlotHosts([a,b],key=>key==a||key==b).Single()==a);return;}
+ if(mode=="longPath"){
+ var dir=Directory.CreateDirectory(Path.Combine(root,"pack")).FullName;
+ var files=new Dictionary<string,string>{{"bad.pap",new string('a',33000)+".pap"},{"ok.pap","valid.pap"}};
+ File.WriteAllText(Path.Combine(dir,"meta.json"),JsonSerializer.Serialize(new{Files=files}));
+ var rows=Catalog.Read(root,[]).Single().Items;Check(rows.Count==1&&rows.Single().File.EndsWith("valid.pap"));return;}
+ if(mode=="endpointFailure"){
+ var q=new Plugin(new DirectoryInfo(root));q.directEndpoint=true;int disposed=0;
+ q.createOutput=_=>throw new IOException("unplugged");
+ q.disposeEndpoint=device=>{disposed++;device.Dispose();};
+ try{q.OpenAudio(()=>throw new Exception("wrong route"));throw new Exception("expected failure");}
+ catch(IOException ex){Check(ex.Message=="unplugged"&&disposed==1&&q.ownedEndpoint==null);}return;}
+ if(mode=="brokenSets"){
+ var valid=JsonSerializer.Serialize(new SetCatalog(1,[EditFixture()]));
+ foreach(string part in new[]{"Sets","Sets.0","Audio","Audio.0","Song","Moves","Moves.0","Marks","Marks.0","Speeds","Speeds.0"}){
+ var data=System.Text.Json.Nodes.JsonNode.Parse(valid);var set=data["Sets"][0];
+ if(part=="Sets")data["Sets"]=null;
+ else if(part=="Sets.0")data["Sets"][0]=null;
+ else if(part=="Song")set["Audio"][0]["Song"]=null;
+ else if(part.EndsWith(".0"))set[part.Split('.')[0]]=new System.Text.Json.Nodes.JsonArray((System.Text.Json.Nodes.JsonNode)null);
+ else set[part]=null;
+ RejectArchive(()=>SetCatalog.Parse(data.ToJsonString()));}
+ Check(SetCatalog.Parse(valid).Sets.Length==1);return;}
+ if(mode=="bookingBounds"){
+ var set=EditFixture();var b=new Booking(Guid.NewGuid(),set.Id,new DateOnly(2026,12,1),0,"Stage","Venue");
+ SetCatalog Read(params Booking[] bookings)=>SetCatalog.Parse(JsonSerializer.Serialize(new SetCatalog(1,[set]){Bookings=bookings}));
+ Check(Read(b,b with{Id=Guid.NewGuid(),Minute=1439}).Bookings.Length==2);
+ foreach(Booking bad in new Booking[]{null,b with{Id=Guid.Empty},b with{Minute=-1},b with{Minute=1440},b with{Club=" "},b with{Location=""},b with{SetId=Guid.NewGuid()}})RejectArchive(()=>Read(bad));
+ RejectArchive(()=>Read(b,b));RejectArchive(()=>Read(null));return;}
+ if(mode=="manifestShape"||mode=="manifestNull"){
+ var profile=BackupFixture(root);var original=Hash(profile.setsPath);
+ var good=Vault.Inspect(ExportFixture(root),root) with{Items=[new("sets.json",0,"placeholder")]};
+ void Invalid(Vault.Manifest manifest,string entry="sets.json"){
+ var file=Path.Combine(root,Guid.NewGuid()+".zip");
+ using(var zip=ZipFile.Open(file,ZipArchiveMode.Create)){
+ if(entry!=null)zip.CreateEntry(entry);
+ using var stream=zip.CreateEntry("manifest.json").Open();JsonSerializer.Serialize(stream,manifest);}
+ RejectArchive(()=>Vault.Inspect(file,root));Check(Hash(profile.setsPath)==original);}
+ if(mode=="manifestNull"){Invalid(good with{Items=[null]});Invalid(good with{Items=[new(null,0,"")]});return;}
+ Invalid(null);Invalid(good with{Format=2});Invalid(good with{Version="invalid"});Invalid(good with{Items=null});
+ Invalid(good with{Items=[]});Invalid(good with{Items=new Vault.Item[50001]});Invalid(good,null);Invalid(good,"absent");
+ Invalid(good with{MusicRoot="relative"});Invalid(good with{Items=[new("Music/demo.wav",(4L<<30)+1,"")]});
+ return;}
+ if(mode=="pendingJournal"){
+ var profile=BackupFixture(root);var hash=Hash(profile.setsPath);var file=ExportFixture(root);var selected=Vault.Inspect(file,root);
+ var dir=Directory.CreateDirectory(Path.Combine(Vault.Folder(root),"RestorePending")).FullName;
+ File.WriteAllText(Path.Combine(dir,"changes.json"),"null");RejectArchive(()=>Vault.Recover(root));
+ RejectArchive(()=>Vault.Restore(root,file,selected));Check(Vault.Pending(root)&&Hash(profile.setsPath)==hash);return;}
+ if(mode.StartsWith("castGuard")){
+ var q=new Plugin(new DirectoryInfo(root));var set=EditFixture() with{Audio=[],DanceOnly=true};
+ if(mode is "castGuardMusic" or "castGuardDecode")set=EditFixture();
+ q.OpenSet(set);q.muted=true;q.broadcast=true;q.permission=mode=="castGuardDecode";
+ using var cancel=new CancellationTokenSource();
+ var room=q.cast=(AirRoom)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AirRoom));
+ var started=new TaskCompletionSource<SetFeed>(TaskCreationOptions.RunContinuationsAsynchronously);
+ typeof(AirRoom).GetField("SetStart").SetValue(room,started);
+ typeof(AirRoom).GetField("cancel",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).SetValue(room,cancel);
+ room.Ready=mode!="castGuardNotReady";room.Done=mode=="castGuardClosed";
+ if(mode=="castGuardDuplicate")started.SetCanceled();
+ if(mode=="castGuardDecode")foreach(var songClip in set.Audio)File.WriteAllBytes(Path.Combine(q.home,songClip.Song.RelativeFile),[0,1,2]);
+ try{
+ q.StartSet(new Sequence(set,0,false,Intervention.Stop,0),0);
+ if(mode=="castGuardDuplicate"){Check(q.hearing&&q.cast==null&&q.feed==null&&q.castNote.Contains("Local playback")&&cancel.IsCancellationRequested,q.feedback);return;}
+ if(mode=="castGuardDecode"){Check(!q.hearing&&q.cast==null&&cancel.IsCancellationRequested&&!started.Task.IsCompleted,q.feedback);return;}
+ Check(!q.hearing&&q.sequence==null&&!started.Task.IsCompleted&&q.feedback.Contains("Prepare a broadcast"),q.feedback);
+ }finally{q.EndCast();q.Stop();}return;}
+ if(mode=="startGuards"){
+ var q=new Plugin(new DirectoryInfo(root));var set=EditFixture();q.OpenSet(set);
+ q.workName=" ";q.StoreSet();Check(q.feedback.Contains("Name your set")&&!File.Exists(q.setsPath));
+ foreach(bool consent in new[]{false,true}){
+ q.compatChoice=true;q.compatConsent=consent;q.StartSet(new Sequence(set,0,false,Intervention.Stop,0),0);
+ Check(!q.hearing&&q.bridge==null&&q.feedback.Contains("consent"),q.feedback);}
+ q.compatChoice=false;q.StartSet(new Sequence(set,set.Length,false,Intervention.Stop,0),set.Length);
+ Check(!q.hearing&&q.feedback.Contains("No movement"),q.feedback);return;}
+ if(mode=="busyPose"){
+ var q=MakeBee(root);var blockedMove=EditFixture().Moves[0];
+ foreach(int state in Enumerable.Range(0,5)){
+ q.hearing=state==0;q.playing=state==1?new Mix(216,"Dance","",3,0,4500):null;q.rateActive=state==2;q.labPhase=state==3?1:0;
+ q.pendingPair=state==4?RoutePair(PairFixture(q),q.beeOptions):null;
+ q.poseNote="";q.BeginPose(blockedMove);Check(q.poseBlock==null&&q.poseNote.Contains("Stop playback"),state+" "+q.poseNote);}
+ q.pendingPair=null;q.BeginPose(blockedMove);Check(q.poseNote.Contains("No local"));return;}
+ if(mode=="logoutGuards"){
+ using var q=WithServices(Path.Combine(root,"session"),new());
+ var waiting=new TaskCompletionSource<string>();q.backupJob=waiting.Task;q.live=103;q.Tick(null);Check(q.live==103);
+ q.restoring=true;waiting.SetResult("saved");q.Tick(null);Check(q.backupJob==null&&q.reloadNeeded&&q.live==103);
+ q.reloadNeeded=false;
+ foreach(int state in Enumerable.Range(0,4)){
+ q.live=216;q.rateActive=q.setSpeed=true;q.paused=state==0;q.visible=state!=1;q.sequence=state==2?null:TestRun();q.page=state==3?6:10;
+ q.Tick(null);Check(!q.rateActive&&!q.setSpeed&&q.live==0,q.message);}
+ return;}
+ if(mode=="manifestLimit"){
+ var profile=BackupFixture(root);var before=Hash(profile.setsPath);
+ foreach(bool present in new[]{false,true}){
+ var file=Path.Combine(root,present?"oversized.zip":"missing.zip");
+ using(var zip=ZipFile.Open(file,ZipArchiveMode.Create)){
+ zip.CreateEntry("sets.json");
+ if(present){using var output=zip.CreateEntry("manifest.json").Open();
+ var chunk=new byte[65536];for(int i=0;i<256;i++)output.Write(chunk);output.WriteByte(0);}}
+ try{Vault.Inspect(file,root);throw new Exception("Invalid manifest accepted");}
+ catch(InvalidDataException ex){Check(ex.Message.Contains(present?"too large":"Missing Motif"),ex.Message);}
+ Check(Hash(profile.setsPath)==before);}
+ return;}
+ if(mode=="corruptMusic"){
+ var profile=BackupFixture(root);var file=ExportFixture(root,true);var selected=Vault.Inspect(file,root,true);
+ var song=Path.Combine(profile.home,"a.wav");var songHash=Hash(song);
+ // Change audio without changing its length or manifest. An identical local copy must not mask corruption.
+ using(var zip=ZipFile.Open(file,ZipArchiveMode.Update)){
+ var entry=zip.Entries.Single(x=>x.FullName.EndsWith("/a.wav",StringComparison.OrdinalIgnoreCase));
+ using var bytes=entry.Open();bytes.Position=bytes.Length-1;int last=bytes.ReadByte();bytes.Position--;bytes.WriteByte((byte)(last^1));}
+ File.AppendAllText(profile.setsPath," ");var newer=Hash(profile.setsPath);
+ try{Vault.Restore(root,file,selected);throw new Exception("Corrupt song accepted");}
+ catch(InvalidDataException ex){Check(ex.Message.Contains("Music checksum mismatch"),ex.Message);}
+ Check(Hash(song)==songHash&&Hash(profile.setsPath)==newer&&!Vault.Pending(root));return;}
+ if(mode=="scanVariants"){
+ var profile=MovementFixture(root);Directory.CreateDirectory(Path.Combine(profile.root,"no-meta"));
+ var dir=WritePack(profile,"Dance",new{Name="Dance"});
+ string Data(string value)=>JsonSerializer.Serialize(new{DefaultData=new{Files=new Dictionary<string,string>{{"emote/hum.pap",value}}}});
+ File.WriteAllText(Path.Combine(dir,"DEFAULT_MOD.JSON"),Data("base.pap"));
+ File.WriteAllText(Path.Combine(dir,"group_studio.json"),Data("studio.pap"));
+ File.WriteAllText(Path.Combine(dir,"notes.json"),Data("ignored.pap"));
+ var items=Catalog.Read(profile.root,[]).Single().Items;
+ Check(items.Select(x=>Path.GetFileName(x.File)).Order().SequenceEqual(new[]{"base.pap","studio.pap"}));return;}
+ if(mode=="tagOwners"){
+ var reading=new TagReading();Check(reading.Read(1,null)=="Absent"&&reading.Read(1,null)=="Absent");
+ Check(reading.Read(1,"one")=="Appeared"&&reading.Read(2,"one")=="Present");
+ Check(reading.Read(2,"two")=="Changed"&&reading.Read(2,null)=="Cleared");
+ Check(reading.Read(0,null)=="Select a player"&&reading.Read(2,"two")=="Present");return;}
+ // service scenarios
+ Character actor=default;actor.EmoteController.EmoteId=216;nint address=(nint)(&actor);
+ var type=typeof(Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter);
+ object player=ServiceDouble.Make(type,(m,a)=>m.Name=="get_Address"?address:throw new Exception(m.Name));
+ var table=(IObjectTable)ServiceDouble.Make(typeof(IObjectTable),(m,a)=>player);
+ using var p=WithServices(Path.Combine(root,"profile"),new(),table);
+ var clip=new ClipDouble{Duration=2};BindingDouble binding=default;binding.Animation.ptr=&clip;
+ var ctrl=new ControlDouble{LocalTime=.75f};ctrl.Binding.ptr=&binding;
+ var name=new AnimationName{Match=true};var pap=new PapDouble{AnimationCount=1,AnimationsPtr=&name};
+ var controller=new LoopController{CurrentWeight=1,PapResourceHandle=&pap,HavokAnimationControl=&ctrl};
+ LoopEntry* entries=stackalloc LoopEntry[2];entries[0].Value=entries[1].Value=&controller;
+ BodyDouble body=default;body.AnimationControllers=new ControllerList{Count=1,Entries=entries};
+ var skeleton=new SkeletonDouble{PartialSkeletonCount=1,PartialSkeletons=&body};
+ var model=new ModelDouble{IsVisible=true,Valid=true,Human=true,Skeleton=&skeleton};
+ p.testModel=&model;
+ p.live=216;p.visible=true;p.page=10;p.OpenSet(EditFixture());p.chosen=0;
+ var move=p.work.Moves[0];
+ if(mode=="frame"){
+ p.Tick(null);Check(p.live==216,p.message);p.BeginPose(move);p.Tick(null);Check(p.poseMatched,p.poseNote);
+ p.ReleasePose();p.visible=false;p.Tick(null);Check(!p.hearing);
+ p.labPhase=10;p.Tick(null);Check(p.blocked==216);p.labPhase=0;
+ ((ServiceDouble)table).Handler=(m,a)=>throw new IOException("offline");p.Tick(null);Check(p.message=="offline",p.message);
+ ((ServiceDouble)table).Handler=(m,a)=>null;return;}
+ if(mode.StartsWith("pose")){
+ p.live=0;p.BeginPose(move);int sends=0;p.previewSend=id=>{sends++;return mode!="poseRejected"&&id==216;};
+ long now=p.poseStarted;p.PoseTick(0,address,now);
+ Check(sends==1);
+ if(mode=="poseRejected"){Check(p.poseBlock==null&&p.poseNote.Contains("declined"));return;}
+ p.poseSeen=now+100;p.PoseTick(0,address,now+100);Check(sends==1&&p.poseBlock==move);
+ if(mode=="poseTimeout"){p.testModel=null;p.poseSeen=now+16000;p.PoseTick(216,address,now+16000);Check(p.poseBlock==null&&p.poseNote.Contains("No matching"));return;}
+ p.PoseTick(216,address,now+101);Check(p.pose.Duration==2000&&p.poseMatched,p.poseNote);
+ p.PoseTick(0,address,now+102);Check(p.poseBlock==null);return;}
+ if(mode=="range"){
+ var run=TestRun();var cut=move with{Range=new DanceRange(500,1500)};
+ Check(p.PlayRange(run,cut,1200).StartsWith("Range")&&ctrl.LocalTime==1.2f);
+ run.SpeedBlocked=true;Check(p.PlayRange(run,cut,900)=="Waiting for dance"&&ctrl.LocalTime==1.2f);return;}
+ string expected="Waiting for matching loop";
+ switch(mode){
+ case "wrong":actor.EmoteController.EmoteId=42;expected="Waiting for model";break;
+ case "invisible":model.IsVisible=false;expected="Waiting for model";break;
+ case "object":model.Valid=false;expected="Waiting for model";break;
+ case "model":model.Human=false;expected="Human model required";break;
+ case "skeleton":model.Skeleton=null;expected="Waiting for skeleton";break;
+ case "empty":skeleton.PartialSkeletonCount=0;expected="Waiting for skeleton";break;
+ case "body":skeleton.PartialSkeletons=null;expected="Waiting for skeleton";break;
+ case "count":body.AnimationControllers.Count=65;expected="Unexpected controller count";break;
+ case "transition":body.AnimationControllers.Count=2;expected="Waiting for transition";break;
+ case "null":entries[0].Value=null;break;
+ case "intro":controller.IsInIntro=true;break;
+ case "weight":controller.CurrentWeight=.01f;break;
+ case "pap":controller.PapResourceHandle=null;break;
+ case "multi":pap.AnimationCount=2;break;
+ case "missing":pap.AnimationsPtr=null;break;
+ case "name":name.Match=false;break;
+ case "control":controller.HavokAnimationControl=null;break;
+ case "binding":ctrl.Binding.ptr=null;break;
+ case "clip":binding.Animation.ptr=null;break;
+ case "clock":
+ foreach(var duration in new[]{float.NaN,.49f,3601f}){clip.Duration=duration;Check(p.LoopClock(address,216,out _,out _,900,2000)=="Waiting for stable loop"&&ctrl.LocalTime==.75f);}
+ clip.Duration=2;foreach(var time in new[]{-1f,float.NaN,2f}){ctrl.LocalTime=time;Check(p.LoopClock(address,216,out _,out _,900,2000)=="Waiting for stable loop"&&time.Equals(ctrl.LocalTime));}
+ return;
+ case "sync":
+ ctrl.LocalTime=1.9999f;
+ foreach(var pair in new[]{(-1,2000),(500,1800),(2000,2000)})Check(p.LoopClock(address,216,out int at,out int len,pair.Item1,pair.Item2)==""&&at==1999&&len==2000&&ctrl.LocalTime==1.9999f);
+ Check(p.LoopClock(address,216,out _,out _,1250,2000)==""&&ctrl.LocalTime==1.25f);return;
+ default:throw new Exception(mode);
+ }
+ string result=p.LoopClock(address,216,out int position,out int length,1500,2000);
+ Check(result==expected&&position==0&&length==0&&ctrl.LocalTime==.75f,result);
+}

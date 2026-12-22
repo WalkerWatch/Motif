@@ -1,0 +1,168 @@
+// Integration-only adapters. Never dereference an actor address in these cases.
+static void RequirePerformance(bool ok,string reason){
+ if(!ok)throw new InvalidOperationException(reason);
+}
+public static void AudienceContract(){
+ var p=new Plugin("test"){comparedId=17,compareActor=42,followDance=true,alignDance=true,priorGap=200};
+ RequirePerformance(p.SamePerformer(17,42,8),"target");
+ RequirePerformance(!p.SamePerformer(18,42,8)&&!p.SamePerformer(17,43,8)&&!p.SamePerformer(17,42,42),"target changed or self");
+ p.compareActor=0;RequirePerformance(!p.SamePerformer(17,0,8),"unloaded actor");
+ p.StopComparison();
+ RequirePerformance(!p.followDance&&!p.alignDance&&p.priorGap==0&&p.comparedId==0&&p.compareActor==0,"clear comparison");
+ var m=new AirRoom.Sample(216,750,100,100,0,1000);
+ RequirePerformance(CanFollow(m,2200,216)&&!CanFollow(m,2201,216)&&!CanFollow(m,999,216),"sample age");
+ RequirePerformance(!CanFollow(null,1000,216)&&!CanFollow(m,1000,103)&&!CanFollow(m,1000,0)&&!CanFollow(m with{Flags=1},1000,216),"invalid sample");
+ foreach(int rate in new[]{249,250,750,1000,1859,2000,2001})
+ RequirePerformance(CanFollow(m with{Rate=rate},1000,216)==(rate>=250&&rate<=2000),"rate "+rate);
+ var old=new Applied(2,33,216,1,.75f);
+ RequirePerformance(WatchAction(1,null)==0&&WatchAction(.8f,null)==-1,"already owned");
+ RequirePerformance(WatchAction(.75f,old)==0&&WatchAction(1,old)==1&&WatchAction(1.1f,old)==-1&&WatchAction(float.NaN,old)==-1,"conflict");
+ RequirePerformance(CanRestore(old,216,33,.75f)&&!CanRestore(null,216,33,.75f)&&!CanRestore(old,103,33,.75f)&&!CanRestore(old,216,34,.75f)&&!CanRestore(old,216,33,1),"restore ownership");
+}
+long simulatedNow;
+int simulatedPosition,simulatedLength,writes,lastWrite;
+string simulatedError;
+string SimulatedClock(nint address,int id,out int at,out int length,int goal=-1,int expected=0){
+ at=simulatedPosition;length=simulatedLength;
+ if(goal>=0){writes++;lastWrite=goal;}
+ return simulatedError;
+}
+public static void PhaseContract(){
+ var p=new Plugin("test"){alignDance=true,simulatedPosition=950,simulatedLength=1000,simulatedError=""};
+ AirRoom.Sample Packet(long time,int loop=150)=>new(216,750,0,0,0,time,loop,1000);
+ void Feed(AirRoom.Sample m,long age=0){p.simulatedNow=m.Received+age;p.MatchLoop(m,0);}
+ var first=Packet(1000);Feed(first);Feed(first);
+ RequirePerformance(p.writes==0&&p.priorGap==200,"one packet cannot vote twice");
+ Feed(Packet(1100),100);
+ RequirePerformance(p.writes==1&&p.lastWrite==225&&p.corrections==1,"project 75 percent across loop");
+ Feed(Packet(1300));Feed(Packet(1400));
+ RequirePerformance(p.writes==1,"cooldown");
+ Feed(Packet(2900));RequirePerformance(p.priorGap==200&&p.writes==1,"discard stale vote");
+ Feed(Packet(3000) with{Flags=4});RequirePerformance(p.writes==1,"seek discontinuity");
+ Feed(Packet(3100) with{Emote=103});RequirePerformance(p.writes==1,"changed emote");
+ Feed(Packet(3200),401);RequirePerformance(p.priorGap==0,"too old for phase");
+ Feed(Packet(3300) with{Length=0});RequirePerformance(p.priorGap==0,"missing loop");
+ p.simulatedLength=500;Feed(Packet(3400));RequirePerformance(p.phaseNote.Contains("differ"),"incompatible mods");
+ p.simulatedError="unavailable";Feed(Packet(3500));RequirePerformance(p.phaseNote=="unavailable","read failed");
+ p.simulatedLength=1000;p.simulatedError="";p.simulatedPosition=0;
+ Feed(Packet(3600,140));Feed(Packet(3700,860));RequirePerformance(p.writes==1,"opposite votes");
+ Feed(Packet(3800,860));RequirePerformance(p.writes==2&&p.lastWrite==860,"negative gap correction");
+ p.ClearPhase();Feed(Packet(6000));Feed(Packet(6100));RequirePerformance(p.writes==2,"comparison only");
+}
+static Sequence TestRun(Intervention policy=Intervention.Stop,bool rehearsal=false,int from=0){
+ return new Sequence(Routine.New("test") with{Moves=[new(216,"A",0,2000),new(103,"B",2000,2000)]},from,rehearsal,policy,0);
+}
+public static void ConfirmationContract(){
+ foreach(var policy in Enum.GetValues<Intervention>()){
+ var run=TestRun(policy);int sent=0;bool Send(ushort id){sent++;return true;}
+ run.Step(0,0,1,Send);run.Step(100,216,101,Send);run.Step(400,42,401,Send);
+ RequirePerformance(run.Suspended&&run.Stopped==(policy==Intervention.Stop)&&run.AutoRejoin==(policy==Intervention.Rejoin),"manual "+policy);
+ run.Step(1999,0,2000,Send);RequirePerformance(sent==1,"early replay");
+ run.Step(2000,0,2001,Send);RequirePerformance(sent==(policy==Intervention.Rejoin?2:1),"next boundary "+policy);
+ }
+ foreach(var mode in new[]{"throw","decline","timeout","manual"}){
+ var run=TestRun(Intervention.Rejoin);var log=new List<string>();run.Trace=log.Add;
+ run.Step(0,0,100,_=>mode=="throw"?throw new IOException():mode!="decline");
+ if(mode=="timeout"){
+ run.Step(500,0,3099,_=>false);RequirePerformance(run.Waiting,"early timeout");
+ run.Step(501,0,3100,_=>false);
+ }else if(mode=="manual")run.Step(20,42,120,_=>false);
+ RequirePerformance(run.Suspended&&!run.Waiting&&run.AutoRejoin==(mode=="manual")&&log.Count>=2,"failed request "+mode);
+ }
+}
+public static void RejoinContract(){
+ foreach(var (at,id,accepted) in new[]{(2250,0,true),(2251,0,false),(2000,77,false),(4000,0,false)}){
+ var run=TestRun(Intervention.Rejoin);var sent=new List<int>();
+ bool Send(ushort emote){sent.Add(emote);return true;}
+ run.Step(0,0,0,Send);run.Step(10,216,10,Send);run.Step(20,77,20,Send);
+ run.Step(at,id,at,Send);run.Step(at+1,0,at+1,Send);
+ RequirePerformance(sent.Count==(accepted?2:1)&&!run.AutoRejoin,"single rejoin "+at);
+ }
+ var preview=TestRun(Intervention.Pause,true,1500);
+ preview.Step(1500,0,1,_=>throw new Exception());
+ RequirePerformance(!preview.Suspended&&preview.Expected==216&&preview.Cues[0].Length==500,"seek clips cue");
+ preview.Resume(4000,0);preview.Step(4000,0,2,_=>false);
+ RequirePerformance(preview.Current==-1&&preview.Next==preview.Cues.Length,"resume at end");
+}
+public static void IdleContract(){
+ foreach(var (slot,start,limit) in new[]{(false,100,300),(true,100,900),(true,1510,300)}){
+ var run=TestRun();run.SlotStartup=slot;int sent=0;
+ bool Send(ushort id){sent++;return true;}
+ run.Step(0,0,0,Send);run.Step(10,216,10,Send);
+ run.Step(100,0,start,Send);run.Step(200,0,start+limit-1,Send);
+ RequirePerformance(!run.Stopped,"grace");
+ run.Step(300,0,start+limit,Send);RequirePerformance(run.Stopped&&sent==1,"cancel without resending");
+ }
+ var handoff=TestRun();var sentIds=new List<int>();
+ bool Push(ushort id){sentIds.Add(id);return true;}
+ handoff.Step(0,0,0,Push);handoff.Step(10,216,10,Push);
+ handoff.Step(1800,0,1800,Push);handoff.Step(1850,216,1850,Push);
+ handoff.Step(1999,0,1999,Push);handoff.Step(2000,0,2000,Push);
+ RequirePerformance(sentIds.SequenceEqual(new[]{216,103})&&!handoff.Stopped,"brief idle at transition");
+}
+public static void SeekContract(){
+ var p=new Plugin("test"){visible=true,page=10,live=0};
+ var r=TestRun(Intervention.Pause,true);
+ p.work=r.Timeline with{DanceOnly=true};
+ p.StartSet(r,0);
+ RequirePerformance(p.hearing&&p.silentClock&&p.sequence==r,"silent start");
+ p.SequenceTick();RequirePerformance(r.Expected==216&&!r.Waiting,"rehearsal first cue");
+ r.SpeedBlocked=true;r.Interrupt("manual");p.ToggleSetPause();
+ p.JumpSet(2400);
+ var next=p.sequence;
+ RequirePerformance(next!=null&&next!=r&&next.Rehearsal&&next.Suspended&&next.SpeedBlocked&&p.paused&&p.head==2400,"paused seek");
+ p.SilenceTick(p.silentSince+500);RequirePerformance(p.head==2400,"pause holds clock");
+ p.ResumeSetCues(next);p.SequenceTick();
+ RequirePerformance(!p.paused&&next.Expected==103&&!next.Waiting,"resume destination");
+ p.SilenceTick(p.silentSince+p.work.Length);
+ RequirePerformance(!p.hearing&&!p.silentClock&&p.sequence==null&&p.feedback=="Rehearsal complete.","stop at end");
+}
+public static void BeatContract(){
+ var room=Guid.NewGuid();var leader=Guid.NewGuid();
+ var f=new Follower(room,leader);
+ var beat=new Beat(1,room,leader,1,100,200,3000,false);
+ RequirePerformance(f.Position(0)==-1&&!f.Receive(null,100),"waiting");
+ foreach(var bad in new[]{beat with{Version=0},beat with{Room=Guid.Empty},beat with{Leader=Guid.Empty},beat with{Number=0},beat with{Sent=-1},beat with{Sent=101},beat with{At=-1},beat with{End=0},beat with{At=3001}})
+ RequirePerformance(!f.Receive(bad,100)&&f.Last==null,"invalid frame");
+ RequirePerformance(!f.Receive(beat,1600)&&f.Receive(beat,1599),"freshness boundary");
+ RequirePerformance(f.Position(99)==-1&&f.Position(1599)==1699&&f.Position(1600)==-1,"clock projection");
+ RequirePerformance(!f.Receive(beat,1599)&&!f.Receive(beat with{Number=2,Sent=99},1500)&&!f.Receive(beat with{Number=2,End=4000},1599),"replay or changed end");
+ RequirePerformance(f.Receive(beat with{Number=2,Sent=1600,At=2700,Paused=true},1600)&&f.Position(2000)==2700,"paused follower");
+ RequirePerformance(f.Receive(beat with{Number=3,Sent=2100,At=2900},2100)&&f.Position(2500)==3000,"clamped to end");
+ var delayed=new Follower(room,leader);var link=new DelayLink(delayed,60);
+ for(int i=1;i<=33;i++)link.Send(beat with{Number=i,Sent=i});
+ link.Pump(61);RequirePerformance(delayed.Last==null,"oldest evicted");link.Pump(62);RequirePerformance(delayed.Last.Number==2,"first retained");link.Pump(100);RequirePerformance(delayed.Last.Number==33,"newest arrived");
+}
+
+public static void BoundaryContract(){
+ var room=Guid.NewGuid();var leader=Guid.NewGuid();var f=new Follower(room,leader);
+ var conductor=new Conductor(room,leader,[new DelayLink(f,0)]);
+ conductor.Tick(100,500,5000,true);conductor.Tick(110,500,5000,true);
+ RequirePerformance(f.Last.Number==1,"no duplicate pause");
+ conductor.Tick(120,610,5000,true);RequirePerformance(f.Last.Number==2&&f.Last.At==610,"paused seek broadcast");
+ var plan=Routine.New("boundary") with{Moves=[new(77,"past",-500,500),new(216,"start",500,1000)]};
+ var run=new Sequence(plan,0,false,Intervention.Stop,42);
+ RequirePerformance(run.Cues.Length==1,"expired block omitted");
+ run.Step(100,0,100,_=>false);
+ RequirePerformance(!run.Suspended&&run.Current==-1,"idle before first cue");
+ run.Step(1600,77,1600,_=>false);
+ RequirePerformance(run.Stopped,"manual during lead-in");
+ var late=TestRun();late.Step(5000,0,5000,_=>false);
+ RequirePerformance(late.Current==-1&&!late.Suspended,"expired cues never sent");
+ foreach(int id in new[]{0,65536}){
+ bool rejected=false;
+ try{_ =new Sequence(plan with{Moves=[new(id,"bad",0,1000)]},0,false,Intervention.Stop,0);}
+ catch(InvalidOperationException e){rejected=e.Message.Contains("Invalid emote ID");}
+ RequirePerformance(rejected,"out of bounds ID");
+ }
+}
+public static void DisconnectContract(){
+ // Only the terminal flags are read here. A real AirRoom constructor opens a socket.
+ foreach(bool failed in new[]{true,false}){
+ var room=(AirRoom)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AirRoom));
+ room.Done=!failed;room.Failed=failed;
+ var p=new Plugin("test"){followDance=true,alignDance=true,comparedId=17,compareActor=42,remoteOverride=true,nextTagCheck=123};
+ p.WatchTick(room);
+ RequirePerformance(!p.followDance&&!p.alignDance&&p.comparedId==0&&p.compareActor==0&&!p.remoteOverride&&p.nextTagCheck==0,"disconnect reset");
+ }
+}

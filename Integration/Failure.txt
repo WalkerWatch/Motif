@@ -1,0 +1,85 @@
+// Muted WASAPI playback with generated audio, no game or user files.
+static Plugin RunningFixture(string root){
+ var p=MediaLibrary(root);p.visible=true;p.page=10;p.muted=true;p.work=EditFixture();
+ FixtureWave(p.home,"a.wav",5000);FixtureWave(p.home,"b.wav",5000);
+ return p;
+}
+public static void DeviceLost(string root,bool hold){
+ var p=RunningFixture(root);
+ try{
+ p.PreviewSet(1000);RequirePerformance(p.hearing,"device setup "+p.feedback);
+ p.sequence=TestRun();p.live=216;
+ if(hold)p.ToggleSetPause();
+ p.output.Stop();p.AudioTick();
+ RequirePerformance(!p.hearing&&!p.paused&&p.sequence==null&&p.output==null,"early device stop advanced or stayed paused");
+ RequirePerformance(p.feedback.Contains("Audio stopped")&&p.head==1000&&p.blocked==216,"retain position and explain failure");
+ p.PreviewSet(p.head);RequirePerformance(p.hearing&&p.audioStart==0&&p.fault==null,"manual restart");
+ }finally{p.Stop();}
+}
+public static void TrackFailure(string root){
+ var p=RunningFixture(root);
+ try{
+ var path=Path.Combine(p.home,"b.wav");File.Delete(path);
+ p.StartSet(TestRun(),0);RequirePerformance(!p.hearing&&p.feedback.Contains("missing"),"preflight");
+ p.PreviewSet(4700);RequirePerformance(p.hearing,p.feedback);p.sequence=TestRun();
+ RequirePerformance(SpinWait.SpinUntil(()=>p.output.PlaybackState==PlaybackState.Stopped,4000),"natural end");
+ p.AudioTick();RequirePerformance(!p.hearing&&p.sequence==null&&p.feedback.Contains("Missing"),"missing next track");
+ FixtureWave(p.home,"b.wav",5000);
+ using(File.Open(path,FileMode.Open,FileAccess.ReadWrite,FileShare.None)){
+ p.PreviewSet(5000);RequirePerformance(!p.hearing&&p.output==null&&p.feedback.Contains("Cannot preview"),"exclusive lock");
+ }
+ p.PreviewSet(5000);RequirePerformance(p.hearing&&p.audioStart==5000,"retry after unlock");
+ }finally{p.Stop();}
+}
+public static void RedirectFailure(string root){
+ var p=MediaLibrary(root);var api=new JournalApi();var journal=Path.Combine(root,"ticket");
+ p.lab=new RedirectSession(api,journal);var file=Path.Combine(root,"temp.pap");File.WriteAllText(file,"fixture");
+ p.lab.Apply(Guid.NewGuid(),new(){{"chara/human/c0101/animation/a0001/bt_common/emote/dance16_loop.pap",file}});
+ p.slotFile=file;p.labPhase=1;api.Removal=9;p.RestoreLab("Interrupted.");
+ RequirePerformance(p.lab.Applied&&File.Exists(journal)&&File.Exists(file),"lost recovery data");
+ api.Removal=0;p.LabTick(p.nextRetry-1,true);RequirePerformance(p.lab.Applied,"early retry");
+ p.LabTick(p.nextRetry,true);
+ RequirePerformance(!p.lab.Applied&&!File.Exists(journal)&&!File.Exists(file)&&p.slotFile==null,"retry did not release temporary slot");
+}
+public static void ManualFailure(string root){
+ var p=MediaLibrary(root);p.page=10;p.visible=true;p.work=EditFixture();p.StartSilence(400);
+ var run=p.sequence=TestRun();run.Step(0,0,1,_=>true);run.Step(100,216,101,_=>true);
+ p.live=42;p.SequenceTick();
+ RequirePerformance(!p.hearing&&p.sequence==null&&p.blocked==42&&p.feedback.Contains("Movement changed"),"unexpected emote");
+}
+public static void NaturalJoin(string root){
+ var p=RunningFixture(root);
+ try{
+ p.PreviewSet(4700);RequirePerformance(p.hearing,p.feedback);
+ var first=p.score;var run=p.sequence=TestRun();
+ RequirePerformance(SpinWait.SpinUntil(()=>p.output.PlaybackState==PlaybackState.Stopped,4000),"join timeout");
+ p.AudioTick();first.Error="late device notification";
+ RequirePerformance(p.hearing&&p.sequence==run&&p.audioStart==5000&&p.fault==null,"false alarm at join");
+ p.score.Error="device unavailable";p.output.Stop();p.AudioTick();
+ RequirePerformance(!p.hearing&&p.feedback.Contains("device unavailable"),"lost device message");
+ }finally{p.Stop();}
+}
+// Called only by the serialized local relay suite. Rejoining is explicit.
+public static void RelayRecovery(string url,string key,string root){
+ var p=RunningFixture(root);var viewer=new Plugin(root){muted=true};
+ var room=p.cast=new AirRoom(url,key,true,true);
+ void Wait(Func<bool> done,string step)=>RequirePerformance(SpinWait.SpinUntil(done,6000),step+" "+room.Status);
+ try{
+ Wait(()=>room.Ready||room.Done,"host");RequirePerformance(room.Ready,room.Status);
+ p.permission=p.broadcast=true;
+ var run=new Sequence(p.work,0,false,Intervention.Stop,0);p.StartSet(run,0);
+ RequirePerformance(p.hearing&&p.feed!=null,p.feedback);
+ void Join(){
+ var listener=viewer.air=new AirRoom(url,room.Code,false);
+ Wait(()=>listener.Buffer.BufferedBytes>=22050||listener.Done,"listen");
+ viewer.LiveTick();RequirePerformance(viewer.speaker!=null&&viewer.Listening,viewer.airNote);
+ }
+ Join();viewer.followDance=true;viewer.speaker.Stop();viewer.LiveTick();
+ RequirePerformance(!viewer.Listening&&!viewer.followDance&&viewer.speaker==null&&viewer.airGain==null,"audience cleanup");
+ Join();
+ // Lose only the publisher's next file. The performer's first track is still running.
+ File.Delete(Path.Combine(p.home,"b.wav"));p.feed.Update(5100,false,true);
+ Wait(()=>room.Done,"broadcast error");p.CastTick();
+ RequirePerformance(room.Failed&&p.cast==null&&p.feed==null&&!p.broadcast&&!p.permission&&p.hearing&&p.sequence==run&&p.output.PlaybackState==PlaybackState.Playing&&p.castNote.Contains("continues"),"broadcast loss stopped local performance");
+ }finally{viewer.LeaveLive();p.EndCast();p.Stop();room.Leave();}
+}

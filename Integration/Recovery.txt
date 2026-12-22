@@ -1,0 +1,97 @@
+// Extra test adapter compiled only in the integration harness.
+sealed class JournalApi : IRedirect {
+ public int Removal, Adds, Reply;
+ public string Original="base.pap";
+ public bool ThrowResolve;
+ public string Tag;
+ public Guid Id;
+ public (Guid,string,string) Context()=>throw new NotSupportedException();
+ public int Add(Guid id,string tag,Dictionary<string,string> paths){Adds++;Tag=tag;Id=id;return Reply;}
+ public int Remove(Guid id,string tag){
+ if(id!=Id||tag!=Tag)throw new IOException("wrong ticket");
+ return Removal;
+ }
+ public string Resolve(string path)=>ThrowResolve?throw new IOException():Original;
+}
+public static void JournalCases(string root){
+ void AssertCase(bool ok,string label){if(!ok)throw new Exception(label);Console.WriteLine("PASS "+label);}
+ void Reject<T>(Action action,string label) where T:Exception{
+ try{action();}catch(T){AssertCase(true,label);return;}throw new Exception(label);
+ }
+ var file=Path.Combine(root,"source.pap");File.WriteAllText(file,"test");
+ var path=Path.Combine(root,"ticket");
+ var id=Guid.NewGuid();
+ const string slot="chara/human/c0101/animation/a0001/bt_common/emote/dance16_loop.pap";
+ var map=new Dictionary<string,string>{{slot,file}};
+ var api=new JournalApi();
+ var session=new RedirectSession(api,path);
+ session.Load();
+ AssertCase(!session.Applied&&session.Restore()&&!session.Matches(null),"empty journal");
+ foreach(var json in new[]{"null","{}",JsonSerializer.Serialize(new LabTicket(id,Guid.Empty))}){
+ File.WriteAllText(path,json);
+ Reject<IOException>(()=>session.Load(),"invalid journal");
+ }
+ File.WriteAllText(path,"{");
+ Reject<JsonException>(()=>session.Load(),"truncated journal");
+ File.Delete(path);
+ Reject<IOException>(()=>session.Apply(Guid.Empty,map),"no collection");
+ Reject<IOException>(()=>session.Apply(id,new()),"empty map");
+ Reject<IOException>(()=>session.Apply(id,new(){{"invalid",file}}),"unknown slot");
+ Reject<IOException>(()=>session.Apply(id,new(){{slot,file+".missing"}}),"missing target");
+ api.Original=" ";
+ Reject<IOException>(()=>session.Apply(id,map),"unknown original");
+ AssertCase(api.Adds==0&&!File.Exists(path),"invalid requests never applied");
+ api.Original=null;
+ AssertCase(session.Matches(new(){{slot,null}}),"both resolutions unavailable");
+ api.Original="base.pap";api.Reply=8;
+ Reject<InvalidOperationException>(()=>session.Apply(id,map),"rejected redirect");
+ AssertCase(session.Restore()&&!File.Exists(path),"rollback refusal");
+ api.Reply=0;
+ session.Apply(id,map);
+ Reject<InvalidOperationException>(()=>session.Apply(id,map),"double application");
+ var reload=new RedirectSession(api,path);reload.Load();
+ api.Removal=9;
+ AssertCase(!reload.Restore()&&File.Exists(path)&&reload.Applied,"refusal keeps journal");
+ api.Removal=2;
+ AssertCase(reload.Restore()&&!File.Exists(path)&&!reload.Applied,"retry after restart");
+ foreach(var code in new[]{0,1,2}){
+ var s=new RedirectSession(api,path);api.Original="base.pap";api.Removal=code;api.ThrowResolve=false;
+ s.Apply(id,map);
+ if(code==1)api.Original="changed.pap";
+ if(code==2)api.ThrowResolve=true;
+ var expected=code==0?"Original paths verified.":code==1?"Redirect removed. Original paths could not be confirmed.":"Redirect removed. Path verification unavailable.";
+ AssertCase(s.Restore()&&s.Status==expected&&!File.Exists(path),"restore status "+code);
+ }
+}
+public static unsafe void PageCases(string d,string root){
+ ImGui.InitApi(new HexaGen.Runtime.NativeLibraryContext(Path.Combine(d,"cimgui.dll")));
+ ImGui.CreateContext();
+ try {
+ var io=ImGui.GetIO();io.DisplaySize=new V(1600,1000);io.DeltaTime=1f/60;io.Fonts.AddFontDefault();io.Fonts.Build();
+ var p=MakeBee(root);var set=PairFixture(p);p.OpenSet(set);
+ p.OpenCut(0);p.picked=p.beeOptions[0];
+ var list=Playlist.Empty("Session") with{Items=[set.Audio[0].Song]};
+ p.pendingPair=RoutePair(set,p.beeOptions);
+ foreach(int width in new[]{560,1150}){
+ foreach(Action draw in new Action[]{p.Browse,p.MappingSteps,p.CutPanel,p.PairPanel,p.Wave,()=>p.PlaylistDetail(list)}){
+ ImGui.NewFrame();ImGui.SetNextWindowSize(new V(width,740));ImGui.Begin("Coverage");
+ draw();ImGui.End();ImGui.Render();
+ if(ImGui.GetDrawData().TotalVtxCount<=0)throw new Exception("No geometry generated");
+ }
+ }
+ } finally {ImGui.DestroyContext();}
+}
+
+public static void MediaCases(string root){
+ var folder=Directory.CreateDirectory(Path.Combine(root,"songs")).FullName;
+ var cache=Directory.CreateDirectory(Path.Combine(root,"cache")).FullName;
+ var file=Path.Combine(folder,"Long.wav");
+ using(var writer=new NAudio.Wave.WaveFileWriter(file,new NAudio.Wave.WaveFormat(44100,16,2))){
+ var second=OriginalPCM(0);
+ for(int i=0;i<96;i++)writer.Write(second,0,Math.Min(second.Length,176400));
+ }
+ RenderOriginal(1,Path.Combine(folder,"Short.wav"));
+ SortTest(folder,cache);
+ StudioCheck(file);
+ AudioSmoke(file);
+}

@@ -1,0 +1,205 @@
+// Mono/stereo PCM at 8000 Hz. Each millisecond contains eight identical frames.
+// Channels use opposite signs to expose accidental cross-channel processing.
+static string FixtureWave(string root,string name="fixture.wav",int ms=200,int channels=1,int level=1){
+ var path=Path.Combine(root,name);
+ Directory.CreateDirectory(Path.GetDirectoryName(path));
+ using var writer=new WaveFileWriter(path,new WaveFormat(8000,16,channels));
+ for(int i=0;i<ms*8;i++)for(int ch=0;ch<channels;ch++)
+ writer.WriteSample((ch==1?-1:1)*(level+i/8%4)/8f);
+ return path;
+}
+static void MediaCheck(bool ok,string message){if(!ok)throw new Exception(message);}
+static void NearSample(float actual,float expected){
+ if(!float.IsFinite(actual)||Math.Abs(actual-expected)>.0001f)throw new Exception($"sample {actual}, expected {expected}");
+}
+static void ExpectIO(Action action){
+ try{action();}catch(IOException){return;}throw new Exception("Expected an IO rejection");
+}
+public static void SectionContract(string root){
+ var file=FixtureWave(root);
+ var mix=new Mix(7,"mono",file,.006f,.001f,200,false,4);
+ var b=Enumerable.Repeat(-1f,80).ToArray();
+ using var score=new Score(mix,false,.001);
+ MediaCheck(score.Read(b,2,60)==40&&score.Read(b,2,10)==0,"non-looping end");
+ for(int i=0;i<40;i++)NearSample(b[i+2],(2+(1+i/8)%3)/8f);
+ MediaCheck(b[1]==-1&&b[42]==-1,"outside destination");
+ score.Loop=true;
+ MediaCheck(score.Read(b,0,65)==65,"cycle restart");
+ for(int i=0;i<65;i++)NearSample(b[i],(2+i/8%3)/8f);
+ using var tail=new Score(mix,false,10);
+ MediaCheck(tail.Read(b,0,10)==1,"seek clamped to last frame");
+}
+public static void StereoContract(string root){
+ var file=FixtureWave(root,channels:2);
+ var mix=new Mix(7,"stereo",file,.008f,0,200){Gain=.5f,FadeIn=.002f,FadeOut=.002f};
+ using var score=new Score(mix,false){Master=.5f};
+ float[] b=new float[128];
+ MediaCheck(score.Read(b,0,1)==0&&score.Read(b,0,33)==32,"whole frames only");
+ score.Master=0;MediaCheck(score.Read(b,32,32)==32,"muted frames");
+ score.Master=1;MediaCheck(score.Read(b,64,64)==64,"resumed");
+ for(int i=0;i<64;i++){
+ float gain=i<16?.25f:i<32?0:.5f;
+ float value=(1+i/8%4)/8f*gain*Math.Min(1f,i/16f)*Math.Min(1f,(64-i)/16f);
+ NearSample(b[2*i],value);NearSample(b[2*i+1],-value);
+ }
+}
+public static void AudioErrorContract(string root){
+ var file=FixtureWave(root,ms:100);
+ MediaCheck(Sound.Length(file)==100,"minimum duration");
+ ExpectIO(()=>Sound.Length(FixtureWave(root,"tiny.wav",99)));
+ ExpectIO(()=>Sound.Length(Path.Combine(root,"missing.wav")));
+ ExpectIO(()=>Sound.Length(FixtureWave(root,"other.dat")));
+ var mix=new Mix(1,"bad",file,1,0,100);
+ foreach(var bad in new[]{mix with{Start=-1},mix with{Start=.2f},mix with{Duration=0},mix with{Audio=FixtureWave(root,"multi.wav",channels:3)}}){
+ ExpectIO(()=>{using var unused=new Score(bad,false);});
+ using var exclusive=File.Open(bad.Audio,FileMode.Open,FileAccess.ReadWrite,FileShare.None);
+ }
+}
+static Plugin MediaLibrary(string root){
+ var p=new Plugin(Directory.CreateDirectory(Path.Combine(root,"Music")).FullName);
+ p.prefsPath=Path.Combine(root,"browser.json");p.ReadBook();p.ReadSets();return p;
+}
+static void ImportAndWait(Plugin p,params string[] paths){
+ p.Import(paths.ToList());var job=p.import;p.Import([]);MediaCheck(job==p.import,"overlapping import");
+ job.GetAwaiter().GetResult();p.FinishImport();p.indexing?.GetAwaiter().GetResult();p.FinishImport();
+}
+public static void ImportContract(string root){
+ var p=MediaLibrary(root);var a=FixtureWave(root,"a/song.wav");var b=FixtureWave(root,"b/song.wav",level:2);
+ ImportAndWait(p,a,b,a,Path.Combine(root,"missing.wav"));
+ MediaCheck(p.tracks.Length==2&&p.message=="Imported 2   /   Reused 1   /   Failed 1",p.message);
+ MediaCheck(p.tracks.Select(Hash).Order().SequenceEqual(new[]{Hash(a),Hash(b)}.Order()),"same name different audio");
+ ImportAndWait(p,p.tracks[0]);
+ MediaCheck(p.message.Contains("Reused 1")&&p.tracks.Length==2,p.message);
+}
+public static void DuplicateContract(string root){
+ var p=MediaLibrary(root);var file=FixtureWave(root);
+ File.Copy(file,Path.Combine(p.home,"unrelated.bin"));
+ ImportAndWait(p,file);
+ MediaCheck(p.tracks.Length==1&&p.message.Contains("Imported 1"),"non-audio file claimed duplicate: "+p.message);
+}
+public static void RestoreTrackContract(string root){
+ var p=MediaLibrary(root);var file=FixtureWave(root);ImportAndWait(p,file);
+ var path=p.tracks.Single();p.prefs.Removed.Add(path.ToUpperInvariant());p.Tracks();
+ MediaCheck(p.tracks.Length==0,"hidden");
+ ImportAndWait(p,file);
+ MediaCheck(p.tracks.Length==1&&p.tracks[0]==path&&p.prefs.Removed.Count==0,"restore casing");
+ MediaCheck(JsonSerializer.Deserialize<Preferences>(File.ReadAllText(p.prefsPath)).Removed.Count==0,"restore persisted");
+}
+public static void CatalogContract(string root){
+ var p=MediaLibrary(root);var r=EditFixture();
+ var first=new SetCatalog(1,[r]);first.Write(p.setsPath);
+ (first with{Sets=[r with{Name="next"}]}).Write(p.setsPath);
+ var backup=p.setsPath+".bak";var saved=Hash(backup);
+ File.WriteAllText(p.setsPath,"{");p.ReadSets();
+ MediaCheck(p.setError!=""&&p.SetUses("unlinked")>0&&Hash(backup)==saved,"protect damaged catalog");
+ File.Delete(p.setsPath);p.ReadSets();MediaCheck(p.setError!=""&&p.SetUses("unlinked")>0,"missing catalog stays locked");
+ File.Copy(backup,p.setsPath,true);p.ReadSets();
+ MediaCheck(p.setError==""&&p.catalog.Sets.Single().Name==r.Name&&p.SetUses("unlinked")==0,"stale lock after repair");
+ MediaCheck(p.SetUses(Path.Combine(p.home,"a.wav"))==1,"saved link");
+ ExpectIO(()=>(first with{Sets=[r,r]}).Write(p.setsPath));
+ MediaCheck(Hash(p.setsPath)==saved&&Hash(backup)==saved,"invalid save preserved both files");
+}
+public static void BookContract(string root){
+ var p=MediaLibrary(root);var a=Playlist.Empty("test");
+ p.Commit(a);p.Commit(a with{Name="second"});
+ var backup=p.listPath+".bak";File.WriteAllText(p.listPath,"broken");p.ReadBook();
+ ExpectIO(()=>p.Commit(a,true));
+ MediaCheck(File.ReadAllText(p.listPath)=="broken","unreadable playlist overwritten");
+ File.Delete(p.listPath);p.ReadBook();ExpectIO(()=>p.Commit(a));
+ File.Copy(backup,p.listPath,true);p.ReadBook();p.Commit(a with{Name="restored"});
+ MediaCheck(Book.Read(p.listPath).Lists.Single().Name=="restored","playlist restored");
+ p.Commit(a,true);MediaCheck(Book.Read(p.listPath).Lists.Length==0,"playlist removed");
+}
+public static void PathContract(string root){
+ var p=MediaLibrary(root);
+ foreach(var name in new[]{"../sibling.wav",Path.Combine(root,"outside.wav"),"a:b.wav","a\0.wav","../Music2/sibling.wav"})
+ MediaCheck(p.Resolve(new(Guid.NewGuid(),name))==null,"invalid path accepted");
+ MediaCheck(p.Resolve(new(Guid.NewGuid(),"a/b.wav"))==Path.Combine(p.home,"a","b.wav"),"nested relative reference");
+}
+public static void DeleteContract(string root){
+ var p=MediaLibrary(root);var original=FixtureWave(root);
+ var copy=Store(p.home,original,out _);
+ void Protected(string path,List<Mix> links){
+ bool denied=false;try{Management.DeleteCopy(p.home,path,links);}catch(Exception){denied=true;}
+ MediaCheck(denied&&File.Exists(path),"protected file removed");
+ }
+ Protected(original,[]);Protected(copy,[new(1,"used",copy.ToUpperInvariant(),1,0,200)]);
+ Protected(FixtureWave(Path.GetDirectoryName(copy),"file.dat"),[]);
+ Protected(FixtureWave(Path.Combine(root,Guid.NewGuid().ToString("N"))),[]);
+ Management.DeleteCopy(p.home,copy,[]);
+ MediaCheck(!File.Exists(copy)&&File.Exists(original),"remove only managed copy");
+}
+public static void MigrationContract(string root){
+ var old=Directory.CreateDirectory(Path.Combine(root,"Encore")).FullName;var dest=Path.Combine(root,"Motif");
+ var source=FixtureWave(old,"Music/album/track.wav");var hash=Hash(source);
+ File.WriteAllText(Path.Combine(old,"Music","skip.txt"),"skip");
+ File.WriteAllText(Path.Combine(old,"assignments.json"),JsonSerializer.Serialize(new[]{new Mix(1,"legacy",source,1,0,200)}));
+ File.WriteAllText(Path.Combine(old,"browser.json"),"{}");
+ MediaCheck(Legacy.Import(dest)&&!Legacy.Import(dest),"migration once");
+ var mapped=JsonSerializer.Deserialize<Mix[]>(File.ReadAllText(Path.Combine(dest,"assignments.json"))).Single();
+ MediaCheck(mapped.Audio==Path.Combine(dest,"Music","album","track.wav")&&Hash(mapped.Audio)==hash&&Hash(source)==hash,"remap without source edits");
+ MediaCheck(!File.Exists(Path.Combine(dest,"Music","skip.txt")),"skip non-audio");
+}
+public static void MigrationGuardContract(string root){
+ var dest=Path.Combine(root,"Motif");
+ MediaCheck(!Legacy.Import(dest),"missing source");
+ var old=Directory.CreateDirectory(Path.Combine(root,"Encore","Music")).Parent.FullName;
+ MediaCheck(!Legacy.Import(dest),"missing settings");
+ var file=Path.Combine(old,"assignments.json");
+ foreach(var json in new[]{"null","[null]",JsonSerializer.Serialize(new[]{new Mix(1,"bad","relative.wav",1,0,100)}),JsonSerializer.Serialize(new[]{new Mix(1,"bad",Path.Combine(root,"outside.wav"),1,0,100)})}){
+ File.WriteAllText(file,json);MediaCheck(!Legacy.Import(dest)&&!Directory.Exists(dest),"unsafe migration");
+ }
+ File.Delete(file);File.WriteAllText(Path.Combine(old,"browser.json"),"{}");
+ var source=FixtureWave(dest,"Music/existing.wav");var hash=Hash(source);
+ MediaCheck(!Legacy.Import(dest)&&Hash(source)==hash,"populated destination");
+}
+public static void QueueErrorContract(string root){
+ var p=MediaLibrary(root);
+ var pl=Playlist.Empty("offline");
+ p.StartQueue(pl);MediaCheck(p.queue==null&&p.message.Contains("Add tracks"),"empty queue");
+ File.WriteAllText(Path.Combine(p.home,"broken.wav"),"not audio");
+ pl=pl with{Items=[new(Guid.NewGuid(),"broken.wav"),new(Guid.NewGuid(),"gone.wav"),new(Guid.NewGuid(),"../outside.wav")]};
+ p.repeatMode=1;p.StartQueue(pl);
+ MediaCheck(p.queue==null&&p.message.Contains("No playable"),"repeat must terminate");
+ p.repeatMode=0;p.RunQueue(new PlayQueue(pl,0,false),-1);
+ MediaCheck(p.queue==null&&p.message.Contains("No playable"),"reverse end");
+ MediaCheck(p.ListTime(pl).Contains("3 pending"),"missing count");
+ p.tags[p.Resolve(pl.Items[0])]=new Tag("title","","",3600000,"");
+ MediaCheck(p.ListTime(pl).Contains("1:00:00")&&p.ListTime(pl).Contains("2 pending"),"hour duration and missing");
+}
+public static void FloatContract(string root){
+ var file=Path.Combine(root,"float.WAV");
+ using(var w=new WaveFileWriter(file,WaveFormat.CreateIeeeFloatWaveFormat(8000,1)))
+ for(int i=0;i<800;i++)w.WriteSample(.75f);
+ var mix=new Mix(42,"tone",file,.1f,0,100);
+ foreach(float gain in new[]{-1f,2f}){
+ using var score=new Score(mix with{Gain=gain},false,-1);
+ float[] b=new float[800];
+ MediaCheck(score.Read(b,0,b.Length)==800,"float frames");
+ foreach(var v in b)NearSample(v,gain<0?0:.75f);
+ }
+}
+public static unsafe void LibraryPages(string d,string root){
+ var p=MediaLibrary(root);var file=FixtureWave(root);
+ ImportAndWait(p,file);var track=p.tracks.Single();
+ var pl=Playlist.Empty("Playlist") with{Items=[new(Guid.NewGuid(),Path.GetRelativePath(p.home,track))]};
+ p.Commit(pl);p.page=4;
+ ImGui.InitApi(new HexaGen.Runtime.NativeLibraryContext(Path.Combine(d,"cimgui.dll")));
+ ImGui.CreateContext();
+ try{
+ var io=ImGui.GetIO();io.DisplaySize=new V(1600,1000);io.DeltaTime=1f/60;io.Fonts.AddFontDefault();io.Fonts.Build();
+ void Render(Action draw){
+ ImGui.NewFrame();ImGui.SetNextWindowPos(new V(10,10));ImGui.SetNextWindowSize(new V(950,700));ImGui.Begin("Media");
+ draw();ImGui.End();ImGui.Render();
+ if(ImGui.GetDrawData().TotalVtxCount<=0)throw new Exception("empty media panel");
+ }
+ Render(()=>p.Library(false));p.removing=track;Render(()=>p.Library(false));
+ p.adding=true;p.addTarget=pl.Id;Render(()=>p.Library(false));p.adding=false;
+ p.page=1;Render(()=>p.Library(true));p.page=8;p.deleteCard=pl.Id;Render(p.Playlists);
+ p.prefs.Removed.Add(track);
+ Render(()=>{ImGui.SetNextItemOpen(true);p.ManageRemoved();});
+ p.bookError="locked";Render(p.Playlists);
+ p.setError="locked";Render(p.SetPage);
+ MediaCheck(File.Exists(track)&&p.ListUses(track)==1&&p.book.Lists.Length==1,"render mutated library");
+ }finally{ImGui.DestroyContext();}
+}

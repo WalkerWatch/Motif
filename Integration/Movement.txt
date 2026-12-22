@@ -1,0 +1,157 @@
+// No Penumbra installation required. The scanner reads manifests, not actual animations.
+static Plugin MovementFixture(string temp){
+ var p=MediaLibrary(temp);p.root=Directory.CreateDirectory(Path.Combine(temp,"mods")).FullName;
+ p.mixes.Clear();p.LoadLinks();p.gameMotions=new(StringComparer.OrdinalIgnoreCase){
+ ["hum_loop"]=[401],["hum_start"]=[401],["wave"]=[42],["ambiguous"]=[401,216]};
+ return p;
+}
+static string WritePack(Plugin p,string key,object manifest){
+ string dir=Directory.CreateDirectory(Path.Combine(p.root,key)).FullName;
+ File.WriteAllText(Path.Combine(dir,"meta.json"),JsonSerializer.Serialize(manifest));
+ return dir;
+}
+static Plugin MappedFixture(string temp){
+ var p=MovementFixture(temp);
+ WritePack(p,"Venue",new{Name="Night",Files=new Dictionary<string,string>{
+ ["chara/human/c0101/hum_start.pap"]="intro.pap",
+ ["chara/human/c0101/hum_loop.pap"]="loop.pap",
+ ["chara/human/c0201/hum_loop.pap"]="LOOP.PAP",
+ ["chara/human/c0101/wave.pap"]="wave.pap",
+ ["chara/human/c0101/ambiguous.pap"]="other.pap"}});
+ p.packs=Catalog.Read(p.root,[]);return p;
+}
+public static void CompactContract(string temp){
+ var p=MappedFixture(temp);
+ var rows=p.LibraryItems();MediaCheck(rows.Count==4,"merge race targets");
+ var loop=rows.Single(x=>x.Source.Motion=="hum_loop");
+ MediaCheck(loop.Source.Paths.Length==2&&loop.Source.Races.Contains("c0201"),"keep both races");
+ MediaCheck(p.BrowserItems().Count==3&&p.BrowserItems().Contains(loop),"prefer loop");
+ MediaCheck(p.Choices().Single().Id==401,"Hum visible in Set picker");
+ p.FilterSetAnimations(true);
+ MediaCheck(p.Choices().Length==2,"all identified including wave");
+ var intro=rows.Single(x=>x.Source.Motion=="hum_start");
+ MediaCheck(p.WriteLink(intro.Key,new(401,"Custom intro",2,true))&&p.BrowserItems().Count==4,"saved intro visible");
+ p.allFiles=true;MediaCheck(p.BrowserItems().Count==4,"expanded variants");
+}
+public static void ClassifyContract(){
+ foreach(var name in new[]{"Hum","hum_loop","wave, HUMMING","Humming_start"})MediaCheck(HumMotion(name),name);
+ foreach(var name in new[]{"human","thumb","hummingbird","humble",""})MediaCheck(!HumMotion(name),name);
+ var p=new Plugin("test"){standard=[new(501,"Chant","General","/hum"),new(502,"Hum","General","/other"),new(503,"Jump","Dance","/jump"),new(504,"Bow","General","/bow")]};
+ MediaCheck(p.IsDanceId(501)&&p.IsDanceId(502)&&p.IsDanceId(503)&&!p.IsDanceId(504)&&!p.IsDanceId(0),"standard classification");
+}
+public static void MappingContract(string temp){
+ var p=MappedFixture(temp);var x=p.LibraryItems().Single(v=>v.Source.Motion=="ambiguous");
+ MediaCheck(p.EffectiveId(x)==0,"no ambiguous guess");
+ p.PickMovement(x);p.mapId=0;p.origin="Unmapped";p.markDance=true;
+ MediaCheck(p.SaveMapping()&&p.DanceMatch(x)&&!p.InSetBrowser(x),"mark does not assign");
+ p.mapId=103;p.aliasText="  Finale  ";p.loopTime=12.5f;
+ MediaCheck(p.SaveMapping()&&p.InSetBrowser(x)&&p.DisplayMovement(x)=="Finale","explicit ID");
+ p.libQuery="finale";MediaCheck(p.FilterLibrary().Single().Key==x.Key,"alias search");
+ var saved=Hash(p.linkPath);
+ foreach(float seconds in new[]{-1f,float.NaN,float.PositiveInfinity,3601f}){
+ p.loopTime=seconds;MediaCheck(!p.SaveMapping()&&Hash(p.linkPath)==saved,"invalid duration");
+ }
+ var q=MappedFixture(temp);var item=q.ItemByKey(x.Key);
+ MediaCheck(q.EffectiveId(item)==103&&q.links[x.Key].Seconds==12.5f,"persist mapping");
+ MediaCheck(q.WriteLink(x.Key,null)&&q.EffectiveId(item)==0&&!q.DanceMatch(item),"forget assignment");
+}
+public static void ScanContract(string temp){
+ var p=MovementFixture(temp);
+ var dir=WritePack(p,"Options",new{Name="Night##One"});
+ File.WriteAllText(Path.Combine(dir,"group_01.json"),JsonSerializer.Serialize(new{PageNames=new Dictionary<string,string>{{"1","Stage"}},Groups=new[]{new{Name="Style",Page=1,Options=new[]{new{Name="Step",Files=new Dictionary<string,string>{{"dance.pap","a.pap"},{"escape.pap","../other.pap"},{"wrong.pap","a.txt"},{"note.txt","a.pap"}}}}}}}));
+ var bad=WritePack(p,"Broken",new{});File.WriteAllText(Path.Combine(bad,"meta.json"),"{");
+ p.packs=Catalog.Read(p.root,[]);
+ var item=p.LibraryItems().Single();
+ MediaCheck(item.Source.Group=="Stage / Style"&&item.Source.Name=="Night# #One"&&item.Source.Likely,"nested group");
+ MediaCheck(p.packs.Single(x=>x.Key=="Broken").Error!="","isolate corrupt pack");
+ p.prefs.Exclusions.Add(new("Options","Stage / Style","Step"));p.InvalidateLibrary();
+ MediaCheck(p.LibraryItems().Count==0,"hidden option");
+ p.prefs.Exclusions.Clear();p.prefs.Hidden.Add("OPTIONS");p.InvalidateLibrary();
+ MediaCheck(p.LibraryItems().Count==0&&Catalog.Read(p.root,["options"]).Single(x=>x.Key=="Options").Hidden,"hidden pack");
+}
+public static void VariantContract(string temp){
+ var p=MovementFixture(temp);var dir=WritePack(p,"Mixed",new{Name="Variants"});
+ File.WriteAllText(Path.Combine(dir,"GROUP_001.JSON"),JsonSerializer.Serialize(new{Name="Alternates",Options=new[]{new{Name="A",Files=new Dictionary<string,string>{{"chara/human/c0101/hum_loop.pap","a.pap"}}}}}));
+ p.packs=Catalog.Read(p.root,[]);MediaCheck(p.LibraryItems().Count==1,"uppercase group manifest skipped");
+}
+public static void BrokenRowContract(string temp){
+ var p=MovementFixture(temp);
+ WritePack(p,"Partial",new{Name="Partial",Files=new Dictionary<string,string>{{"wave.pap","bad\0path.pap"},{"hum_loop.pap","valid.pap"}}});
+ p.packs=Catalog.Read(p.root,[]);MediaCheck(p.LibraryItems().Count==1,"invalid path hid valid movement");
+}
+public static void PriorContract(string temp){
+ var p=MovementFixture(temp);
+ WritePack(p,"Legacy",new{Name="Classic",Files=new Dictionary<string,string>{{"dance01_custom.pap","a.pap"}}});
+ p.packs=Catalog.Read(p.root,[]);var x=p.LibraryItems().Single();
+ var m=new Mix(103,MovementName(x.Source),"unused",1,0,1000);
+ p.mixes=[m,m with{Id=42,Disabled=true}];MediaCheck(p.EffectiveId(x)==103,"one active performance");
+ p.mixes.Add(m with{Id=216});p.RefreshChoices();MediaCheck(p.EffectiveId(x)==0,"conflicting assignments");
+}
+public static string MovementBenchmark(string temp){
+ var p=MovementFixture(temp);
+ for(int i=0;i<100;i++)WritePack(p,"P"+i,new{Name="Venue "+i,Options=Enumerable.Range(0,100).Select(n=>new{Name="Choice "+n,Files=new Dictionary<string,string>{{"chara/human/c0101/dance_custom.pap",n+".pap"}}})});
+ p.mixes=Enumerable.Range(0,1000).Select(i=>new Mix(103,"Other "+i,"unused",1,0,1000)).ToList();
+ var clock=System.Diagnostics.Stopwatch.StartNew();
+ p.packs=Catalog.Read(p.root,[]);long scan=clock.ElapsedMilliseconds;
+ var rows=p.LibraryItems();long listed=clock.ElapsedMilliseconds;
+ var tree=p.TreeRows();long filtered=clock.ElapsedMilliseconds;
+ MediaCheck(rows.Count==10000&&tree.Count==100,"all entries indexed");
+ for(int i=0;i<1000;i++)MediaCheck(ReferenceEquals(tree,p.TreeRows()),"cached tree");
+ long cached=clock.ElapsedMilliseconds;
+ p.libQuery="Choice 99";MediaCheck(p.FilterLibrary().Length==100,"search results");
+ return $"scan {scan} ms | index {listed-scan} ms | first tree {filtered-listed} ms | 1000 cached {cached-filtered} ms | search {clock.ElapsedMilliseconds-cached} ms";
+}
+public static void LinkLockContract(string temp){
+ var p=MappedFixture(temp);var x=p.LibraryItems()[0];
+ var v=new MovementLink(103,"original",1,true);
+ MediaCheck(p.WriteLink(x.Key,v)&&p.WriteLink(x.Key,v with{Alias="updated"}),"save and update");
+ var backup=p.linkPath+".bak";var hash=Hash(backup);
+ foreach(var invalid in new[]{"null","{","{\"id\":null}",JsonSerializer.Serialize(new Dictionary<string,MovementLink>{{x.Key,v with{Id=70000}}})}){
+ File.WriteAllText(p.linkPath,invalid);
+ var locked=MediaLibrary(temp);locked.LoadLinks();
+ MediaCheck(locked.linkError!=""&&!locked.WriteLink(x.Key,null)&&File.ReadAllText(p.linkPath)==invalid&&Hash(backup)==hash,"damaged data must remain intact");
+ }
+ File.Copy(backup,p.linkPath,true);var restored=MediaLibrary(temp);restored.LoadLinks();
+ MediaCheck(restored.links[x.Key]==v,"backup reload");
+}
+public static void HideContract(string temp){
+ var p=MappedFixture(temp);var x=p.LibraryItems().First();
+ p.WriteLink(x.Key,new(216,"Alias",10,true));
+ p.HideBranch(new(x.PackKey,x.Source.Group));p.FilterSetAnimations(true);
+ MediaCheck(p.LibraryItems().Count==0&&p.Choices().Length==0,"hidden group leaked into Sets");
+ p.prefs.Exclusions.Clear();p.InvalidateLibrary();
+ MediaCheck(p.ItemByKey(x.Key)!=null&&p.links[x.Key].Alias=="Alias","restored mapping");
+ p.HideBranch(new(x.PackKey));
+ MediaCheck(p.LibraryItems().Count==0&&JsonSerializer.Deserialize<Preferences>(File.ReadAllText(p.prefsPath)).Hidden.Contains(x.PackKey),"hidden pack persisted");
+}
+public static void PriorCacheContract(string temp){
+ var p=MovementFixture(temp);
+ var d=new Dance("Song","file",1,"group","option","unknown","",false);
+ var m=new Mix(103,MovementName(d),"track",2,0,2000);
+ p.mixes=[m,m,m with{Id=0},m with{Id=65536},m with{Id=42,Name=m.Name.ToLowerInvariant()}];
+ MediaCheck(p.EffectiveId("test",d)==103,"ignore invalid IDs, distinct case, same-ID duplicates");
+ p.mixes.Add(m with{Id=216});p.mixes.Add(m);p.RefreshChoices();
+ MediaCheck(p.EffectiveId("test",d)==0,"conflict remains ambiguous");
+ p.mixes.Clear();p.RefreshChoices();MediaCheck(p.EffectiveId("test",d)==0,"cleared assignments");
+}
+public static unsafe void MovementPages(string d,string root){
+ var p=MappedFixture(root);p.page=11;
+ p.standard=[new(401,"Hum","General","/hum"),new(42,"Wave","General","/wave")];
+ p.standardIndex=p.standard.ToDictionary(e=>e.Id);
+ ImGui.InitApi(new HexaGen.Runtime.NativeLibraryContext(Path.Combine(d,"cimgui.dll")));
+ ImGui.CreateContext();
+ try{
+ var io=ImGui.GetIO();io.DisplaySize=new V(1600,1000);io.DeltaTime=1f/60;io.Fonts.AddFontDefault();io.Fonts.Build();
+ void Render(Action draw){
+ ImGui.NewFrame();ImGui.SetNextWindowPos(new V(10,10));ImGui.SetNextWindowSize(new V(950,700));ImGui.Begin("Movements");
+ draw();ImGui.End();ImGui.Render();MediaCheck(ImGui.GetDrawData().TotalVtxCount>0,"movement page geometry");
+ }
+ Render(p.MovementPage);p.showOther=true;p.Branches.All(true);p.lines=null;Render(p.MovementPage);
+ p.libQuery="Hum";Render(p.MovementPage);
+ p.PickMovement(p.LibraryItems().First());Render(p.MovementPage);
+ p.picked=null;p.standardLibrary=true;Render(p.MovementPage);
+ p.standardFind="absent";Render(()=>p.StandardPage(true));
+ p.standardFind="";Render(()=>p.StandardPage(true));
+ Render(p.QuickMovements);p.standardQuick=true;Render(p.QuickMovements);
+ }finally{ImGui.DestroyContext();}
+}

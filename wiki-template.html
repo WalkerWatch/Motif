@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Motif · User guide</title>
+<style>
+*{box-sizing:border-box}html{scroll-padding-top:24px}body{margin:0;color:#eeedf6;background:#17171f;font:16px/1.67 "Segoe UI",system-ui,sans-serif}
+.shell{max-width:1210px;margin:auto;display:grid;grid-template-columns:275px minmax(0,1fr);gap:5vw;padding:0 3vw}
+aside{position:sticky;top:0;height:100vh;overflow:auto;padding:32px 12px 30px 0;scrollbar-width:thin;scrollbar-color:#424052 transparent}
+.brand{font-size:30px;letter-spacing:-1px;font-weight:750;color:#faf9ff}.brand span,small{color:#74decf}
+nav a{display:flex;gap:12px;text-decoration:none;font-size:14px;color:#cecbdc;padding:6px 10px;border-radius:7px}
+nav a:hover,nav a:focus,nav a.active{background:#353049;color:white}small{font:12px/2 monospace}
+a{color:#cdb5ff;text-underline-offset:3px}input{font:inherit;width:100%;color:inherit;border:1px solid #57556d;background:#232330;border-radius:9px;padding:9px 12px}
+label{display:block;margin:18px 0 6px;font-size:13px;font-weight:600}#count{display:block;color:#83e7d5;font-size:13px;margin:6px 0 15px}
+main{padding-bottom:40vh;min-width:0}section{padding:30px 0;border-bottom:1px solid #3a3949}
+h1,h2,h3{line-height:1.2;text-wrap:balance}h1{font-size:clamp(33px,5vw,58px);letter-spacing:-.04em;margin:20px 0 12px}
+h1+p{color:#80e4d3}h2{font-size:31px;letter-spacing:-.025em;color:#d8c3ff}h3{margin:36px 0 12px;font-size:21px;color:#83e7d5}
+p,li,td{color:#d5d4e2;overflow-wrap:anywhere}strong{color:#fff}li{margin-bottom:10px;padding-left:6px}li::marker{color:#bea1fa;font-weight:bold}ol,ul{padding-left:24px}
+.table{overflow:auto;border-radius:12px;border:1px solid #434050;margin:22px 0}table{border-collapse:collapse;width:100%;font-size:15px}
+td,th{text-align:left;vertical-align:top;padding:12px 15px}td{border-top:1px solid #393748}th{background:#39324f}tr:nth-child(even){background:#21212d}
+blockquote{margin:18px 0;background:#232d34;border-left:4px solid #7de5d3;padding:1px 20px;border-radius:0 10px 10px 0}
+code{font: .94em Consolas,monospace;color:#a8eee1;background:#272a36;padding:2px 4px;border-radius:4px}
+#top{position:fixed;bottom:16px;right:18px;background:#ceb3ff;color:#211a31;text-decoration:none;border-radius:20px;padding:6px 15px}
+[hidden]{display:none!important}#none{padding:50px 0}
+@media(max-width:800px){.shell{display:block;padding:0 5vw}aside{position:static;height:auto;padding:15px 0}nav{max-height:185px;overflow:auto}section{padding:18px 0}td,th{padding:9px}h2{font-size:26px}}
+@media print{.shell{display:block}aside,#top,#none{display:none}main{padding:0}section[hidden]{display:block!important}*{color:#141421!important;background:white!important}body{font:11pt/1.4 system-ui}h2,h3{break-after:avoid}tr,blockquote{break-inside:avoid}.table{overflow:visible}section{border:none}}
+</style>
+<body id="start"><div class="shell"><aside><div class="brand"><span>♫</span> motif.</div>
+<label for="q">Find a chapter or phrase</label><input type="search" id="q" placeholder="Try Hum, speed or volume"><output id="count" aria-live="polite">Browse all chapters</output>
+<nav aria-label="Chapters"><a href="#guide"><small>00</small>Start here</a>%%NAV%%</nav></aside>
+<main><div id="none" hidden>No matching chapters. Try a shorter phrase or clear the search.</div><section id="guide">%%BODY%%</section></main></div><a id="top" href="#start">↑ Top</a>
+<script>
+const q=document.querySelector('#q'),chapters=[...document.querySelectorAll('main section')],links=[...document.querySelectorAll('nav a')];
+const corpus=chapters.map(s=>s.textContent.toLowerCase().replace(/\s+/g,' '));
+function filter(){
+ const words=q.value.toLowerCase().trim().split(/\s+/);let n=0;
+ chapters.forEach((s,i)=>{const ok=words.every(w=>corpus[i].includes(w));s.hidden=links[i].hidden=!ok;if(ok)n++});
+ document.querySelector('#none').hidden=n>0;
+ document.querySelector('#count').textContent=q.value.trim()?n+' matching sections':'Browse all chapters';
+}
+q.addEventListener('input',()=>{filter();window.scrollTo(0,0)});
+q.addEventListener('keydown',e=>{if(e.key==='Enter'){const a=links.find(x=>!x.hidden);if(a)a.click()}});
+document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;
+ const target=document.getElementById(a.hash.slice(1));if(target?.closest('section[hidden]')){q.value='';filter()}});
+function active(){const section=document.getElementById(location.hash.slice(1))?.closest('section');links.forEach((l,i)=>l.classList.toggle('active',chapters[i]===section))}
+window.addEventListener('hashchange',active);filter();active();
+</script></body></html>

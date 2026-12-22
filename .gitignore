@@ -1,0 +1,46 @@
+# Development output and local tooling
+**/bin/
+**/obj/
+**/TestResults/
+artifacts/
+dist/
+.cli/
+.vs/
+.vscode/
+node_modules/
+*.log
+*.trx
+*.pdb
+*.user
+*.zip
+*.tmp
+*.bak
+*.partial
+Motif.dll
+Motif-Coverage*.html
+*.env
+.env.*
+*.key
+*.pem
+# Local profiles and recordings
+Music/
+Backups/
+sets.json
+assignments.json
+playlists.json
+movements.json
+browser.json
+*.wav
+*.mp3
+*.flac
+*.ogg
+*.m4a
+*.pap
+*.pmp
+*.dmp
+*.invalid-backup
+# Generated feed belongs in the distribution repository
+/repo.json
+# Disposable test folders created beside scripts
+/????????-????-????-????-????????????/
+/imgui.ini

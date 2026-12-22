@@ -1,0 +1,147 @@
+// Only substitute the external service interfaces. Run the shipped constructor and disposal.
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+public class ServiceDouble:System.Reflection.DispatchProxy{
+ public Func<System.Reflection.MethodInfo,object[],object> Handler;
+ protected override object Invoke(System.Reflection.MethodInfo method,object[] args)=>Handler(method,args);
+ public static object Make(Type type,Func<System.Reflection.MethodInfo,object[],object> handler){
+ var service=Create(type,typeof(ServiceDouble));((ServiceDouble)service).Handler=handler;return service;
+ }
+}
+static Plugin WithServices(string root,List<string> calls,IObjectTable table=null,Func<System.Reflection.MethodInfo,object[],object> hook=null,IPluginLog log=null,Action<CommandInfo> register=null){
+ Directory.CreateDirectory(root);
+ object ui=null;
+ object Handle(System.Reflection.MethodInfo method,object[] args){
+ calls.Add(method.Name);
+ if(hook!=null&&method.Name is "GetIpcSubscriber" or "get_InstalledPlugins" or "ProcessCommand")return hook(method,args);
+ if(method.Name=="GetPluginConfigDirectory")return root;
+ if(method.Name=="get_UiBuilder")return ui??=ServiceDouble.Make(method.ReturnType,Handle);
+ if(method.Name=="AddHandler")register?.Invoke((CommandInfo)args[1]);
+ if(method.Name is "AddHandler" or "RemoveHandler")MediaCheck((string)args[0]=="/motif","command");
+ return method.ReturnType==typeof(void)||!method.ReturnType.IsValueType?null:Activator.CreateInstance(method.ReturnType);
+ }
+ T Fake<T>()=>(T)ServiceDouble.Make(typeof(T),Handle);
+ return new Plugin(Fake<IDalamudPluginInterface>(),Fake<ICommandManager>(),table??Fake<IObjectTable>(),Fake<IFramework>(),null,null,log);
+}
+public static void Lifecycle(string root){
+ var folder=Path.Combine(root,"Motif");var seed=BackupFixture(folder);var calls=new List<string>();
+ var p=WithServices(folder,calls);
+ try{
+ MediaCheck(p.catalog.Sets.Single().Id==seed.work.Id&&p.links["dance"].Id==216&&p.mixes.Count==1,"loaded profile");
+ MediaCheck(Directory.GetFiles(Vault.Folder(folder),"Motif-Auto-*.zip").Length==1,"upgrade archive");
+ p.hearing=true;p.live=216;p.Tick(null);
+ MediaCheck(!p.hearing&&p.live==0,"player unavailable");
+ }finally{p.Dispose();p.Dispose();}
+ foreach(var name in new[]{"AddHandler","RemoveHandler","add_Draw","remove_Draw","add_OpenMainUi","remove_OpenMainUi","add_Update","remove_Update"})
+ MediaCheck(calls.Count(c=>c==name)==1,"registration "+name);
+}
+public static unsafe void ArtistPages(string d,string root){
+ ImGui.InitApi(new HexaGen.Runtime.NativeLibraryContext(Path.Combine(d,"cimgui.dll")));
+ ImGui.CreateContext();
+ try{
+ var io=ImGui.GetIO();io.DisplaySize=new V(1800,1500);io.DeltaTime=1f/60;io.Fonts.AddFontDefault();io.Fonts.Build();
+ int width=1150;
+ void Render(Action draw){
+ ImGui.NewFrame();ImGui.SetNextWindowPos(new V(10,10));ImGui.SetNextWindowSize(new V(width,1300));ImGui.Begin("Artist");
+ 
+ draw();
+ ImGui.End();ImGui.Render();MediaCheck(ImGui.GetDrawData().TotalVtxCount>0,"empty "+draw.Method.Name);
+ }
+ var p=MappedFixture(root);p.visible=true;p.muted=true;p.all=true;
+ p.standard=[new(401,"Hum","General","/hum"),new(42,"Wave","General","/wave")];p.standardIndex=p.standard.ToDictionary(e=>e.Id);
+ var a=FixtureWave(p.home,"a.wav",5000);var b=FixtureWave(p.home,"b.wav",5000);
+ p.tracks=[a,b];p.mixes.Add(new Mix(216,"First",a,5,0,5000));p.recent=p.mixes[0];
+ p.book=new Book(1,[Playlist.Empty("Queue") with{Items=[new(Guid.NewGuid(),"a.wav"),new(Guid.NewGuid(),"b.wav")]}]);
+ var r=EditFixture();p.catalog=new SetCatalog(1,[r]);
+ foreach(int w in new[]{860,1250}){
+ width=w;
+ foreach(int page in new[]{6,3,4,8,10,11,12,13}){p.page=page;Render(p.Content);}
+ Render(p.Panel);Render(p.Player);Render(()=>p.OrderRows(p.book.Lists[0]));Render(()=>p.PlaylistDetail(p.book.Lists[0]));
+ }
+ p.page=0;Render(p.Browse);MediaCheck(p.cached.Count==1,"pack count");
+ p.cached[0].Pick();Render(p.Browse);
+ MediaCheck(p.cached.Count>0&&p.pack=="Venue","pack drilldown");
+ p.search="no match";Render(p.Browse);MediaCheck(p.cached.Count==0,"search");
+ p.Reset();p.search="hum";Render(p.Browse);MediaCheck(p.cached.Count==1,"matching group");
+ p.page=10;p.OpenSet(r);p.chosen=1;p.head=3500;
+ foreach(bool guided in new[]{true,false}){
+ p.prefs.GuidedSets=guided;
+ foreach(int step in new[]{0,1,2}){p.guideStep=step;p.rack=step==0;Render(()=>p.EditorBody(false));}
+ }
+ p.chosen=1;p.tempoIndex=0;p.tempoTask=Task.FromResult(new TempoGuess(120,250));Render(p.TempoPanel);
+ Render(()=>{ImGui.OpenPopup("beatSetup");p.ChoreoTools(true);});
+ Render(()=>{ImGui.OpenPopup("divideMove");p.ChoreoTools(false);});
+ Render(()=>{ImGui.OpenPopup("slotSource");p.RelinkBlock(r.Moves[0]);});
+ MediaCheck(p.work==r,"opening tools mutated choreography");
+ p.work=r with{Speeds=[new(1000,75,500,true)]};p.EditSpeed(0,1000);var untouched=p.work;Render(p.SpeedInspector);MediaCheck(p.work==untouched&&p.keyPercent==75,"speed key changed on inspection");p.speedEdit=false;p.chosen=0;
+ Render(p.InspectBlock);Render(()=>p.RelinkBlock(r.Moves[0]));Render(p.MovementShelf);
+ Render(()=>p.RackList(true));Render(()=>p.RackList(false));Render(p.GuidedPicker);
+ Render(()=>p.ChoreoTools(false));Render(()=>p.ChoreoTools(true));
+ p.OpenCut(0);Render(p.CutPanel);p.cutIndex=-1;
+ p.OpenSet(Routine.New("Silent") with{DanceOnly=true});p.guideStep=1;p.prefs.GuidedSets=true;Render(()=>p.EditorBody(false));
+ p.OpenSet(Routine.New("Blank"));Render(()=>p.EditorBody(false));
+ p.OpenSet(null);p.page=12;Render(p.LivePage);
+ var lab=MakeBee(Directory.CreateDirectory(Path.Combine(root,"lab")).FullName);
+ lab.beeView=false;Render(lab.MovementLab);Render(lab.SyncCheck);Render(lab.RatePage);
+ foreach(int phase in new[]{0,2,4}){lab.labPhase=phase;Render(lab.BeeLab);}
+ foreach(int phase in new[]{0,10,12,13}){lab.labPhase=phase;Render(lab.SlotsPage);}
+ }finally{ImGui.DestroyContext();}
+}
+// Minimal metadata packets. The .bin suffix keeps native audio decoding out of parser checks.
+public static void MetadataContract(string root,string format){
+ byte[] BE(int n){var bytes=new byte[4];BinaryPrimitives.WriteInt32BigEndian(bytes,n);return bytes;}
+ byte[] TextBytes(string s)=>Encoding.UTF8.GetBytes(s);
+ byte[] Field(string s){var bytes=TextBytes(s);return [..BitConverter.GetBytes(bytes.Length),..bytes];}
+ byte[] BoxData(string name,byte[] data)=>[..BE(data.Length+8),..Encoding.Latin1.GetBytes(name),..data];
+ byte[] Item(string name,byte[] data)=>BoxData(name,BoxData("data",[0,0,0,1,0,0,0,0,..data]));
+ byte[] Frame(string name,byte[] data)=>[..TextBytes(name),..BE(data.Length),0,0,..data];
+ byte[] Info(string name,string s){var bytes=TextBytes(s);return [..TextBytes(name),..Field(s),..new byte[bytes.Length%2]];}
+ byte[] art=[137,80,78,71,13,10,26,10,0,1,2,3];
+ byte[] comments=[..Field("Motif"),4,0,0,0,..Field("TITLE=Night"),..Field("ALBUMARTIST=Artist"),..Field("ALBUM=Stage"),..Field("TRACKNUMBER=7/12")];
+ byte[] file;
+ switch(format){
+ case "ID3v3":case "ID3v4":
+ byte[] frames=[..Frame("TIT2",[3,..TextBytes("Night")]),..Frame("TPE1",[1,255,254,..Encoding.Unicode.GetBytes("Artist")]),..Frame("TALB",[2,..Encoding.BigEndianUnicode.GetBytes("Stage")]),..Frame("TRCK",[0,..TextBytes("7/12")]),..Frame("APIC",[0,..TextBytes("image/png"),0,3,0,..art])];
+ MediaCheck(frames.Length<128,"synchsafe test length");
+ file=[73,68,51,(byte)(format=="ID3v3"?3:4),0,0,0,0,0,(byte)frames.Length,..frames];break;
+ case "RIFF":
+ byte[] info=[..TextBytes("INFO"),..Info("INAM","Night"),..Info("IART","Artist"),..Info("IPRD","Stage"),..Info("ITRK","7/12")];
+ file=[..TextBytes("RIFF"),..BitConverter.GetBytes(info.Length+12),..TextBytes("WAVELIST"),..BitConverter.GetBytes(info.Length),..info];break;
+ case "MP4":
+ byte[] items=[..Item("\u00a9nam",TextBytes("Night")),..Item("\u00a9ART",TextBytes("Artist")),..Item("\u00a9alb",TextBytes("Stage")),..Item("trkn",[0,0,0,7]),..Item("covr",art)];
+ file=BoxData("moov",BoxData("udta",BoxData("meta",[0,0,0,0,..BoxData("ilst",items)])));break;
+ case "FLAC":file=[..TextBytes("fLaC"),132,0,0,(byte)comments.Length,..comments];break;
+ default:
+ byte[] packet=[..TextBytes(format=="Opus"?"OpusTags":"\u0003vorbis"),..comments];
+ file=[..TextBytes("OggS"),..new byte[22],1,(byte)packet.Length,..packet];break;
+ }
+ var path=Path.Combine(root,"fallback.bin");File.WriteAllBytes(path,file);
+ var tag=Tag.Read(path,root);
+ MediaCheck(tag.Title=="Night"&&tag.Artist=="Artist"&&tag.Album=="Stage"&&tag.Number==7,format+" "+tag);
+ if(format is "MP4" or "ID3v3" or "ID3v4")MediaCheck(File.ReadAllBytes(tag.Art).SequenceEqual(art),"embedded cover");
+ File.WriteAllBytes(path,file[..9]);MediaCheck(Tag.Read(path,root).Title=="fallback","truncated metadata");
+}
+public static void ShuffleContract(string root){
+ var p=MediaLibrary(root);string[] tracks=["A","B","C","D"];
+ MediaCheck(p.LibraryChoice(tracks,"A",-1)=="D"&&p.LibraryChoice(tracks,"missing",1)=="A","wrap");
+ p.free=p.freeShuffle=true;string current="C";var seen=new HashSet<string>{current};
+ for(int i=0;i<3;i++){current=p.LibraryChoice(tracks,current,1);MediaCheck(seen.Add(current),"early repeat");}
+ MediaCheck(p.LibraryChoice(tracks,current,1)!=current,"repeat on reshuffle");
+ MediaCheck(p.LibraryChoice(["X","Y"],current,1) is "X" or "Y","old filter leaked");
+ MediaCheck(p.LibraryChoice(["Z"],"Z",-1)=="Z","single");
+}
+public static void SwitchOutcome(string outcome,string expected){
+ var cue=new Transition();int calls=0;
+ bool Send(ushort id){calls++;MediaCheck(id==174,"wrong destination");return outcome=="error"?throw new IOException():outcome!="decline";}
+ cue.Arm(216,174,10,2);
+ cue.Step(216,12,true,50,Send);
+ MediaCheck(cue.Active&&!cue.Waiting&&calls==0,"paused cue");
+ cue.Step(216,11,false,150,Send);
+ bool cancelled=outcome is "loop" or "late" or "changed";
+ cue.Step(outcome=="changed"?42:216,outcome=="loop"?9:outcome=="late"?13:12,false,200,Send);
+ if(cue.Waiting){
+ cue.Step(0,12.1f,false,3199,Send);MediaCheck(cue.Waiting,"premature timeout");
+ cue.Step(outcome=="observed"?174:outcome=="interrupted"?42:0,12.2f,false,3200,Send);
+ }
+ cue.Step(216,12.4f,false,3300,Send);
+ MediaCheck(calls==(cancelled?0:1)&&!cue.Active&&!cue.Waiting&&cue.Result.Contains(expected),"switch "+outcome+" "+cue.Result);
+}

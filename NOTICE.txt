@@ -1,0 +1,14 @@
+Motif and Motif Relay
+Copyright (c) 2026 Cilian
+SPDX-License-Identifier: AGPL-3.0-only
+
+The Motif plugin and relay source code, build scripts and tests are free software.
+You may redistribute and modify them under the GNU Affero General Public License,
+version 3 only, as published by the Free Software Foundation. See LICENSE.
+
+This software comes without any warranty, including implied warranties of
+merchantability or fitness for a particular purpose.
+
+Matching source and build instructions are in Motif-Source-v0.7.4.6.zip.
+See THIRD-PARTY-NOTICES.txt and NAudio-LICENSE.txt for third-party components.
+No separate trademark or third-party music rights are granted.

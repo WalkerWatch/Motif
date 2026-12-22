@@ -1,0 +1,1918 @@
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+sealed class TestDialogs {
+ public Action<bool,string> Single;
+ public Action<bool,List<string>> Multiple;
+ public void OpenFolderDialog(string title,Action<bool,string> done,string start,bool modal)=>Single=done;
+ public void OpenFileDialog(string title,string filter,Action<bool,string> done)=>Single=done;
+ public void OpenFileDialog(string title,string filter,Action<bool,List<string>> done,int count,string start,bool modal)=>Multiple=done;
+}
+record WorldName(string Text){public string ExtractText()=>Text;}
+record WorldRow(bool IsPublic,WorldName Name);
+WorldRow[] fixtureWorlds;
+EventHandler<StoppedEventArgs> testStopped;
+string copiedCode;
+bool clipSchedule;
+bool BeginSchedulePopup(string label){
+ bool shown=ImGui.BeginPopup(label);
+ if(!shown||!clipSchedule)return shown;
+ ImGui.EndPopup();return false;
+}
+void CopyTestCode(string code)=>copiedCode=code;
+bool ObserveMini(string title,ref bool open,ImGuiWindowFlags flags){
+ bool draw=ImGui.Begin(title,ref open,flags);
+ closePoint=ImGui.GetWindowPos()+new V(ImGui.GetWindowSize().X-15,12);return draw;}
+V closePoint;
+void ObservePanel(){
+ var top=ImGui.GetWindowPos();
+ closePoint=top+new V(ImGui.GetWindowSize().X-15,12);Panel();
+}
+// Track the real widget bounds without injecting return values.
+[ThreadStatic] static List<(string Name,V Center)> widgets;
+static bool TrackControl(string key,bool changed){
+ widgets?.Add((key,(ImGui.GetItemRectMin()+ImGui.GetItemRectMax())*.5f));return changed;}
+static bool ObserveFloat(string key,ref float value,float min,float max,string format,ImGuiSliderFlags flags=0)
+ =>TrackControl("slider:"+key,ImGui.SliderFloat(key,ref value,min,max,format,flags));
+static bool ObserveInt(string key,ref int value,int min,int max,string format,ImGuiSliderFlags flags=0)
+ =>TrackControl("slider:"+key,ImGui.SliderInt(key,ref value,min,max,format,flags));
+static bool ObserveRadio(string key,bool active)=>TrackControl("radio:"+key,ImGui.RadioButton(key,active));
+[ThreadStatic] static uint searchColor;
+static bool ObserveSearch(string key,string hint,ref string value,int limit){
+ searchColor=ImGui.GetColorU32(ImGuiCol.FrameBg);
+ return TrackControl("query:"+key,ImGui.InputTextWithHint(key,hint,ref value,limit));}
+static bool ObserveSmall(string name){
+ bool hit=ImGui.SmallButton(name);widgets?.Add(("small:"+name,(ImGui.GetItemRectMin()+ImGui.GetItemRectMax())*.5f));return hit;
+}
+static bool ObserveButton(string name,V size=default){
+ bool result=ImGui.Button(name,size);
+ widgets?.Add((name,(ImGui.GetItemRectMin()+ImGui.GetItemRectMax())*.5f));
+ return result;
+}
+static bool ObserveCombo(string name,string caption,ImGuiComboFlags flags=ImGuiComboFlags.None){
+ bool open=ImGui.BeginCombo(name,caption,flags);
+ if(!open)widgets?.Add((name,(ImGui.GetItemRectMin()+ImGui.GetItemRectMax())*.5f));
+ return open;
+}
+static bool ObserveChoice(string name,bool selected=false,ImGuiSelectableFlags flags=ImGuiSelectableFlags.None,V size=default){
+ bool hit=ImGui.Selectable(name,selected,flags,size);
+ widgets?.Add((name,(ImGui.GetItemRectMin()+ImGui.GetItemRectMax())*.5f));
+ return hit;
+}
+record FixtureRef(uint RowId,bool IsValid,string Key=""){
+ public FixtureRef Value=>this;
+ public string Name=>Key;
+ public string Command=>Key;
+}
+static Dictionary<string,HashSet<int>> MotionIndex(IEnumerable<Lumina.Excel.Sheets.Emote> real){
+ var adapted=new List<FixtureEmote>();
+ foreach(var e in real){
+ var refs=new List<FixtureRef>();
+ foreach(var t in e.ActionTimeline)refs.Add(new(t.RowId,t.IsValid,t.RowId!=0&&t.IsValid?t.Value.Key.ToString():""));
+ adapted.Add(new(e.RowId,"",null,null,refs.ToArray()));}
+ return MotionIndex(adapted);
+}
+record FixtureEmote(uint RowId,string Name,FixtureRef EmoteCategory,FixtureRef TextCommand,params FixtureRef[] ActionTimeline);
+IEnumerable<FixtureEmote> testMotionRows;
+IEnumerable<FixtureEmote> MotionRows=>testMotionRows??fixtureRows;
+static FixtureEmote[] fixtureRows=>[
+ new(0,"Zero",null,null),new(65536,"Overflow",null,null),
+ new(33,"  ",null,null),new(42," Wave ",new(0,false),new(0,false),new FixtureRef(1,true,"emote/wave.pap")),
+ new(216,"Dance",new(1,true,"Dance"),new(1,true,"/dance"),new(0,true),new(1,false),new(2,true,"other/invalid"),new(3,true,"emote/"),new(4,true,"emote_sp\\wave.pap"),new(5,true,"emote/dance.pap")),
+ new(103,"Hum",new(1,false),new(1,false),new FixtureRef(6,true,"emote/HUM.pap"))];
+// Simulate a decoder that returns more audio than the container advertised.
+ sealed class LongTrack(int remaining):ISampleProvider{
+ public WaveFormat WaveFormat {get;}=WaveFormat.CreateIeeeFloatWaveFormat(250,1);
+ public int Read(float[] buffer,int offset,int count){
+ int n=Math.Min(remaining,count);Array.Fill(buffer,-.75f,offset,n);remaining-=n;return n;}
+ }
+sealed class UnsupportedEndpoint{
+ internal UnsupportedEndpoint(){}
+ internal UnsupportedEndpoint(string name){}
+ }
+public static unsafe void Journey(string root,string mode,string dll){
+ void Check(bool ok,string why="state"){MediaCheck(ok,mode+" "+why);}
+ if(mode is "waveAtLimit" or "waveOverLimit" or "wavePartialAtLimit" or "wavePartialOverLimit"){
+ bool over=mode.EndsWith("OverLimit");bool partialBucket=mode.Contains("Partial");
+ int samples=partialBucket?(over?1000001:999999):(over?500001:500000);
+ try{var peaks=Peaks.DecodeSamples(new LongTrack(samples),TimeSpan.FromSeconds(partialBucket?2000:1),CancellationToken.None);
+ Check(!over&&peaks.Values.Length==500000&&peaks.Values[^1]==.75f&&peaks.Peak==.75f);}
+ catch(IOException error){Check(over&&error.Message=="Track exceeds waveform size limit.");}
+ return;}
+ if(mode is "indexAtLimit" or "indexOverLimit"){
+ var manifest=new Vault.Manifest(1,"",DateTime.UnixEpoch,"Music",[]);
+ bool over=mode=="indexOverLimit";
+ int padding=(16<<20)-Vault.EncodeManifest(manifest).Length;
+ try{var bytes=Vault.EncodeManifest(manifest with{Version=new string('a',padding+(over?1:0))});
+ Check(!over&&bytes.Length==(16<<20));}
+ catch(IOException error){Check(over&&error.Message=="Backup index too large.");}
+ return;}
+ if(mode=="sheet"){
+ var rows=StandardRows(fixtureRows);var map=MotionIndex(fixtureRows);
+ Check(rows.Select(x=>x.Id).SequenceEqual(new[]{216,103,42})&&rows[0].Matches("/dance")&&rows[2].Name=="Wave","names");
+ Check(map.Count==3&&map["WAVE"].SetEquals([42,216])&&map["hum"].Single()==103,"mapping");return;}
+ var p=new Plugin(new DirectoryInfo(root));p.muted=p.visible=true;
+ var a=FixtureWave(p.home,"a.wav",5500);var b=FixtureWave(p.home,"b.wav",5500);
+ p.tracks=[a,b];p.standard=StandardRows(fixtureRows);p.standardIndex=p.standard.ToDictionary(x=>x.Id);
+ var mix=new Mix(216,"Dance",a,3,0,4500);p.mixes=[mix];
+ var pl=Playlist.Empty("Night") with{Items=[new(Guid.NewGuid(),"a.wav"),new(Guid.NewGuid(),"b.wav")]};
+ p.book=new Book(1,[pl]);
+ var r=EditFixture();p.catalog=new SetCatalog(1,[r]);
+ ImGui.InitApi(new HexaGen.Runtime.NativeLibraryContext(Path.Combine(dll,"cimgui.dll")));ImGui.CreateContext();
+ try{
+ var io=ImGui.GetIO();io.DisplaySize=new V(1800,1650);io.DeltaTime=1f/60;io.Fonts.AddFontDefault();io.Fonts.Build();
+ widgets=new();int width=1200;
+ void Frame(Action draw,V? at=null,int down=-1){
+ widgets.Clear();var pos=at??new V(-100,-100);io.AddMousePosEvent(pos.X,pos.Y);if(down>=0)io.AddMouseButtonEvent(0,down==1);
+ ImGui.NewFrame();ImGui.SetNextWindowPos(new V(10,10));ImGui.SetNextWindowSize(new V(width,1500));ImGui.Begin("Actions");
+ try{draw();}finally{ImGui.End();ImGui.Render();}}
+ V Locate(Action draw,string label,int index=0){
+ Frame(draw);Frame(draw);var matches=widgets.Where(x=>x.Name.StartsWith(label,StringComparison.Ordinal)).ToArray();
+ Check(matches.Length>index,"missing "+label+" in "+string.Join(",",widgets.Take(24).Select(x=>x.Name)));
+ return matches[index].Center;}
+ void Hit(Action draw,string label,int index=0){
+ var pt=Locate(draw,label,index);Frame(draw,pt);Frame(draw,pt,1);Frame(draw,pt,0);}
+ if(mode=="singleSetCard"){
+ var singleSet=r with{Moves=[r.Moves[0]],Speeds=[new(0,75)],Audio=[r.Audio[0]]};
+ Hit(()=>p.SetCard(singleSet,null),"Open set");Check(p.work==singleSet&&p.work.Speeds.Single().Percent==75);return;}
+ if(mode=="missingLabDuringPair"){
+ p.lab=null;Check(p.CanWriteRate(216,false));p.BeginPose(r.Moves[0]);Check(p.poseNote=="No local player.");
+ var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"pair")).FullName);
+ q.work=PairFixture(q);q.pendingPair=RoutePair(q.work,q.beeOptions);q.lab=null;q.pairLive=true;q.labPhase=14;
+ Check(!q.CanWriteRate(216,true));return;}
+ if(mode=="clearComparison"){
+ p.syncView=true;p.syncTags="fixture";p.publishOnce=true;p.RestoreLab("closed");
+ Check(!p.syncView&&!p.publishOnce&&p.syncTags=="");return;}
+ if(mode=="backupIndexWait"){
+ var ready=new TaskCompletionSource<bool>();p.indexing=ready.Task;bool waiting=p.BackupBusy;
+ ready.SetResult(true);Check(waiting&&!p.BackupBusy);return;}
+ if(mode=="pastLastCue"){
+ var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"pair")).FullName);
+ q.work=PairFixture(q);q.pendingPair=RoutePair(q.work,q.beeOptions);
+ // The last dance continues into the musical tail. Only an outdated route ends early.
+ q.pairFrom=q.work.Length-1;q.CheckPairTiming();
+ q.work=q.work with{Audio=[q.work.Audio[0] with{Ms=30000}]};q.pairFrom=26000;
+ try{q.CheckPairTiming();Check(false);}catch(IOException ex){Check(ex.Message.Contains("Return to start"),ex.Message);}return;}
+ if(mode=="hideWholePack"){
+ p.packs=MappedFixture(root).packs;p.all=true;p.root="";
+ Hit(p.Browse,"small:Hide##0");Check(p.prefs.Hidden.Count==1&&p.prefs.Exclusions.Count==0);return;}
+ if(mode=="autoMiniPerformance"){
+ p.prefs.AutoMini=true;p.OpenSet(r with{Audio=[],DanceOnly=true});
+ var plan=new Sequence(p.work,0,false,Intervention.Stop,0);p.StartSet(plan,0);
+ Check(p.hearing&&plan.OpenMini&&p.sequence==plan,p.feedback);p.JumpSet(p.work.Length);
+ Check(!p.hearing&&p.sequence==null);return;}
+ if(mode=="bridgeThrottle"){
+ var run=p.sequence=new Sequence(r with{Speeds=[new(0,75)]},0,false,Intervention.Stop,0){Expected=216,Compatible=true};
+ p.page=10;p.hearing=true;p.live=216;p.head=1100;p.bridge=new Bridge{Last=100,Due=long.MaxValue};
+ var writes=new List<int>();p.testPose=writes.Add;p.BridgeTick();Check(writes.Count==0);
+ p.bridge.Due=0;p.BridgeTick();Check(writes.SequenceEqual(new[]{75}));
+ p.paused=true;p.BridgeTick();Check(writes.SequenceEqual(new[]{75,100}));p.bridge=null;return;}
+ if(mode=="queueLostNext"){
+ var changed=pl with{Items=[pl.Items[0],new(Guid.NewGuid(),"../missing.wav")]};p.queue=new PlayQueue(changed,0,false);
+ p.playing=mix;p.repeatMode=0;Frame(()=>p.PlaylistDetail(changed));Check(p.queue.Index==0&&p.playing==mix);return;}
+ if(mode=="coldLoopCache"){
+ p.measured=null;var missing=Path.Combine(root,"absent.pap");
+ Check(p.Measure(missing,0)==-1);p.readLoop.GetAwaiter().GetResult();
+ Check(p.Measure(missing,0)==0&&p.Measure(missing,1.5f)==1.5f);return;}
+ if(mode=="idlePlaylistReady"){
+ p.page=8;p.OpenList(pl);p.shuffle=false;Frame(p.Player);
+ Check(p.IdlePlaylist==pl&&p.queue==null&&p.playing==null);return;}
+ if(mode=="blankFirstSlot"){
+ var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"pair")).FullName);
+ q.beeA=q.beeB=null;Action second=()=>q.BeePicker(true);Hit(second,"B");Frame(second);
+ Check(!widgets.Any(x=>x.Name.Contains("###choice"))&&q.beeB==null);return;}
+ if(mode=="legacyMappingPaths"){
+ var q=MappedFixture(root);var item=q.LibraryItems().First();q.PickMovement(item);
+ q.picked=item with{Source=item.Source with{Paths=null}};
+ Hit(q.MappingSteps,"Advanced details");Frame(q.MappingSteps);Check(q.picked.Key==item.Key);return;}
+ if(mode=="loggedOutGreeting"){
+ using var q=WithServices(Path.Combine(root,"logout"),new());
+ q.visible=true;q.page=6;Frame(q.Home);Check(q.page==6&&!q.hearing);return;}
+ if(mode=="castWithoutTable"){
+ using var cancel=new CancellationTokenSource();
+ var stub=(AirRoom)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AirRoom));
+ typeof(AirRoom).GetField("cancel",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).SetValue(stub,cancel);
+ p.cast=stub;stub.WithPosition=stub.WithSync=stub.Ready=true;p.hearing=true;p.live=216;
+ p.sequence=new Sequence(r,0,false,Intervention.Stop,0){Expected=216};
+ p.feed=new SetFeed([],10000,0);p.CastTick();Check(p.cast==stub&&p.hearing);p.EndCast();return;}
+ if(mode=="uploadClock"){
+ Check(AirRoom.UploadDelay(800,4)==200&&AirRoom.UploadDelay(1000,4)==0);
+ Check(AirRoom.UploadDelay(2200,4)==0);
+ try{AirRoom.UploadDelay(2201,4);Check(false);}catch(IOException e){Check(e.Message.Contains("Upload fell behind"));}return;}
+ if(mode=="shortOriginal"){
+ var dir=Directory.CreateDirectory(Path.Combine(root,"copies")).FullName;
+ var keep=FixtureWave(dir,"keep.wav",400);var bytes=File.ReadAllBytes(keep);
+ try{StoreOriginal(dir,a,6000,out _);Check(false);}catch(IOException e){Check(e.Message=="Invalid demo duration.");}
+ Check(Directory.GetFiles(dir,"*",SearchOption.AllDirectories).Single()==keep&&bytes.SequenceEqual(File.ReadAllBytes(keep)));
+ Check(File.Exists(StoreOriginal(dir,a,5500,out bool reused))&&!reused);return;}
+ if(mode=="treeLabels"){
+ Dance Source(string group,string option)=>new("Demo",Path.Combine(root,group+option+".pap"),1,group,option,"spin","c0101",true);
+ p.packs=[new Pack("one","Solo",[Source("Solo","Base")]),new Pack("two","Duo",[Source("Left","Slow"),Source("Right","Fast")])];
+ p.allFiles=p.showOther=p.all=true;p.Branches.All(true);Frame(p.DrawBranches);
+ var leaves=p.TreeRows().Where(x=>x.Item!=null).ToArray();Check(leaves.Length==3&&leaves.Count(x=>x.Path.Group!=null)==2);return;}
+ if(mode=="studioSideInspector"){
+ p.OpenSet(r);p.prefs.GuidedSets=false;p.rack=false;p.chosen=-1;width=810;
+ Frame(p.LayoutEditor);Check(p.chosen==-1&&p.work==r);p.chosen=0;Frame(p.LayoutEditor);Check(p.work==r);return;}
+ if(mode=="missingSelection"){
+ p.page=-1;Frame(p.Content);Check(!p.hearing&&p.playing==null);return;}
+ if(mode=="labStoppedPreview"){
+ p.page=9;p.beeView=false;p.live=216;p.destinationId=103;p.preview=true;p.playing=null;
+ Frame(p.MovementLab);Check(!p.transition.Active);return;}
+ if(mode=="studioUnavailableMix"){
+ p.OpenSet(r);p.prefs.GuidedSets=false;p.rack=false;p.chosen=-1;
+ p.mixes=[mix,mix with{Id=0,Name="No emote"},mix with{Disabled=true,Name="Disabled"}];
+ Action editor=()=>p.EditorBody(false);Hit(editor,"+ Movement");Frame(editor);
+ Check(widgets.Any(x=>x.Name.Contains("Dance  /  216"))&&!widgets.Any(x=>x.Name.Contains("No emote")||x.Name.Contains("Disabled  /")));return;}
+ if(mode=="coverAvailable"){
+ var field=typeof(Plugin).GetField("textures",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance);
+ int requests=0;field.SetValue(p,ServiceDouble.Make(typeof(ITextureProvider),(m,args)=>
+ ServiceDouble.Make(m.ReturnType,(method,values)=>ServiceDouble.Make(method.ReturnType,(prop,parameters)=>{
+ if(prop.Name=="get_Width"){requests++;return 256;}if(prop.Name=="get_Height")return 128;
+ return prop.ReturnType.IsValueType?Activator.CreateInstance(prop.ReturnType):null;}))));
+ p.tags[a]=new Tag("Single","","",5000,"cover.jpg");Frame(()=>p.Art(90,60,a));Check(requests==1);return;}
+ if(mode=="editorLimits"){
+ foreach(float value in new[]{float.NaN,float.NegativeInfinity,float.PositiveInfinity})Check(EditorValue(value,.25f,3600)==.25f);
+ Check(EditorValue(2,0,1)==1&&EditorValue(-1,0,1)==0&&EditorValue(.7f,0,1)==.7f&&EditorValue(2,1,0)==1);return;}
+ if(mode=="audioCtor"){
+ var ctor=EndpointConstructor(typeof(NAudio.CoreAudioApi.MMDevice));Check(ctor.GetParameters().Single().ParameterType.Name=="IMMDevice");
+ try{EndpointConstructor(typeof(UnsupportedEndpoint));Check(false);}catch(InvalidOperationException){ }return;}
+ if(mode=="coldStandardList"){
+ typeof(Plugin).GetField("sheets",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).SetValue(p,ServiceDouble.Make(typeof(IDataManager),(m,args)=>throw new Exception(m.Name)));
+ p.standard=null;Check(p.Standards().Length==3&&p.GameLabel(103).Contains("#103"));return;}
+ if(mode=="idleShuffle"){
+ p.OpenList(pl);p.page=8;p.shuffle=true;Frame(p.Player);Check(p.IdlePlaylist==pl&&p.playing==null);return;}
+ if(mode=="soloOption"){
+ p.packs=[new Pack("Solo","Motion",[new Dance("Motion",a,1,"Group","Slow","spin","c0101",true)])];
+ p.showOther=p.all=p.allFiles=true;Frame(p.DrawBranches);Check(p.TreeRows().Single().Item.Source.Option=="Slow");return;}
+ if(mode=="phraseBeforeRamp"){
+ var set=r with{Speeds=[new(0,100,500),new(1000,75),new(9000,130)]};
+ var repeated=RepeatPhrase(set,0,1,1,true);Check(repeated.Speeds.Select(k=>k.At).SequenceEqual(new[]{0,1000,2000,9000}));return;}
+ if(mode=="filteredVariants"){
+ p.packs=[new Pack("P","Variants",[new Dance("Motion",a,1,"Group","Slow","one","c0101",true),new Dance("Motion",b,1,"Group","Fast","two","c0101",true)])];
+ p.pack="P";p.search="Slow";p.all=true;Hit(p.Browse,"Slow ");Check(p.option=="Slow");return;}
+ if(mode=="homePerformer"){
+ int names=0;var self=ServiceDouble.Make(typeof(Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter),(m,args)=>{
+ if(m.Name!="get_Name")throw new Exception(m.Name);names++;return (Dalamud.Game.Text.SeStringHandling.SeString)"Guest Tester";});
+ var players=(IObjectTable)ServiceDouble.Make(typeof(IObjectTable),(m,args)=>self);
+ using var q=WithServices(Path.Combine(root,"signedIn"),new(),players);
+ q.page=6;Frame(q.Home);Check(names>0&&q.page==6);return;}
+ if(mode=="rangeCollision"){
+ var original=r with{Speeds=[new(0,100)]};p.OpenSet(original);p.chosen=0;p.speedRipple=false;
+ p.fitDance=true;p.danceStart=0;p.danceEnd=5000;
+ Hit(()=>p.RangeEditor(original.Moves[0],5000,false),"Apply range");
+ Check(p.work==original&&p.work.Moves[0].Range==null&&p.feedback!="",p.feedback);return;}
+ if(mode=="cancelledGesture"){
+ p.Edit(mix);p.StartStudio();
+ Action draw=()=>{var before=p.State();ObserveButton("Drag");p.Changed(before);};
+ var pt=Locate(draw,"Drag");Frame(draw,pt);Frame(draw,pt,1);
+ p.gesture=null;Frame(draw,pt,0);Check(p.gesture==null&&p.undo.Count==0);return;}
+ if(mode=="invalidEmoteRange"){
+ foreach(var id in new[]{0,65536}){
+ try{_ = new Sequence(r with{Moves=[new(id,"invalid",0,1000)]},0,false,Intervention.Stop,0);Check(false);}
+ catch(InvalidOperationException error){Check(error.Message.Contains("Invalid emote ID"));}}
+ return;}
+ if(mode=="unrelatedPairSource"){
+ var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"restore")).FullName);
+ q.work=PairFixture(q);q.packs=[new Pack("Unrelated","Unrelated",[new Dance("Other",a,1,"Group","Base","unmatched","c0101",true)])];
+ q.OpenPair(0);Check(q.feedback.Contains("Missing or ambiguous")&&!q.PairMode,q.feedback);return;}
+ if(mode=="libraryRootGuards"){
+ foreach(var ext in new[]{"WAV","Mp3","FLAC","ogg","M4a"})Check(Management.AudioFile("demo."+ext));
+ Check(!Management.AudioFile("song.wav.bak")&&!Management.AudioFile("song"));
+ var volume=Path.GetPathRoot(root);
+ foreach(var file in new[]{volume,Path.Combine(volume,"demo.wav")}){
+ try{Management.ValidateCopy(p.home,file);Check(false);}catch(Exception e)when(e.Message.Contains("Only standard")){}}
+ return;}
+ if(mode=="unrecognizedBackup"){
+ var stage=Path.Combine(root,"stage.tmp");File.WriteAllText(stage,"{}");
+ var saved=Path.Combine(root,"sets.json");File.WriteAllText(saved,"original");
+ try{Vault.Prepare(stage,"future.json",p.home,root);Check(false);}catch(InvalidDataException e){Check(e.Message.Contains("Unsupported backup"));}
+ Check(File.ReadAllText(stage)=="{}"&&File.ReadAllText(saved)=="original"&&File.Exists(a));return;}
+ if(mode=="shortRangeInPlan"){
+ foreach(var invalid in new[]{new DanceRange(0,249),new DanceRange(0,3600001)}){
+ var move=r.Moves[0] with{Range=invalid};
+ try{_ = new Sequence(r with{Moves=[move]},0,false,Intervention.Stop,0);Check(false);}
+ catch(InvalidOperationException e){Check(e.Message.Contains("Check animation range for "+move.Name));}}
+ return;}
+ if(mode=="floatingPoseActive"){
+ p.OpenSet(r);p.page=10;p.chosen=0;p.rack=false;p.floatingBlock=p.poseBlock=r.Moves[0];p.miniStudio=true;
+ Frame(p.Draw);Frame(p.Draw);Check(p.poseDrawn&&p.poseBlock==r.Moves[0]);
+ p.CloseFloat();Check(p.poseBlock==null&&p.work==r);return;}
+ if(mode=="filteredOtherGroup"){
+ p.packs=[new Pack("P","Variants",[new Dance("Demo",a,1,"Other","Base","one","c0101",true),new Dance("Demo",b,1,"Dance","Slow","two","c0101",true)])];
+ p.pack="P";p.group="Dance";p.search="Slow";p.all=true;
+ Hit(p.Browse,"Slow  /");Check(p.dance?.File==b);return;}
+ if(mode=="phaseWrap"){
+ var clicks=new double[250];clicks[0]=clicks[50]=clicks[100]=1;
+ Check(Downbeat(clicks,0,0,10,0,0,4)==null);
+ Check(Downbeat(clicks,120,49.5,10,0,0,4)==new TempoGuess(120,0));
+ Check(Downbeat(clicks,120,49,10,0,0,1)==new TempoGuess(120,490));return;}
+ if(mode=="roomLostBeforeFeed"){
+ p.OpenSet(r);p.PreviewSet(0);Check(p.hearing);
+ p.AttachSetFeed(0);Check(p.hearing&&p.feed==null&&p.cast==null);return;}
+ if(mode=="sharedVersion"){
+ Check(Version.Parse(p.PluginVersion)==typeof(Plugin).Assembly.GetName().Version);
+ Frame(p.AboutPage);Check(ImGui.GetDrawData().TotalVtxCount>0);return;}
+ if(mode=="clippedSchedule"){
+ p.EditBooking(r.Id);p.club="Unfinished";p.clipSchedule=true;Frame(p.BookingPopup);
+ Check(!widgets.Any(x=>x.Name=="Save booking")&&p.catalog.Bookings.Length==0);
+ p.clipSchedule=false;Frame(p.BookingPopup);Check(p.club=="Unfinished"&&widgets.Any(x=>x.Name=="Save booking"));
+ Hit(p.BookingPopup,"Cancel");Check(p.catalog.Bookings.Length==0);return;}
+ if(mode=="noticeDismiss"){
+ p.page=8;p.message="Volume 75%";var dismissAt=Locate(p.Content,"small:x");Frame(p.Content,dismissAt-new V(40,0));Check(p.message=="Volume 75%");
+ Hit(p.Content,"small:x");Check(p.message=="");return;}
+ if(mode=="rackManage"){
+ p.OpenSet(r);p.mapShelf=true;p.standardRack=false;p.rack=true;
+ Hit(p.RackBody,"Manage movements");Check(p.page==11&&p.returnToSet&&p.work==r);return;}
+ if(mode=="rateOwnership"){
+ p.lab=new RedirectSession(new JournalApi(),Path.Combine(root,"ticket"));
+ Check(p.CanWriteRate(216,false));var pap=Path.Combine(root,"dance.pap");File.WriteAllText(pap,"fixture");
+ p.lab.Apply(Guid.NewGuid(),new(){{"chara/human/c0101/animation/a0001/bt_common/emote/dance16_loop.pap",pap}});
+ Check(!p.CanWriteRate(216,false));p.RestoreLab("Done");Check(p.CanWriteRate(216,false));return;}
+ // Explicit groups keep future scenario names from silently running another test.
+ if(mode is "mixCopy" or "mixDisable" or "mixEdit" or "mixRemove"){
+ Hit(p.Performances,mode.Substring(3));
+ if(mode=="mixCopy")Check(p.mixes.Count==2&&p.mixes.Last().Disabled);
+ if(mode=="mixDisable"){Check(p.mixes.Single().Disabled);Hit(p.Performances,"Enable");Check(!p.mixes.Single().Disabled);}
+ if(mode=="mixRemove"){Check(p.pending==mix);Hit(p.Performances,"Cancel");Check(p.pending==null);Hit(p.Performances,"Remove");Hit(p.Performances,"Confirm removal");Check(p.mixes.Count==0&&File.Exists(a));}
+ if(mode=="mixEdit"){
+ Check(p.edit==mix&&p.page==7);Hit(p.Editor,"Full track");Check(p.end==p.Total);
+ p.cue=10;Hit(p.Editor,"From cue");Check(p.message.Contains("cue"));Hit(p.Editor,"Change track");Check(p.page==1);}
+ return;}
+ if(mode is "listDrag" or "listUp" or "listDown" or "listRemove"){
+ p.OpenList(pl);Action order=()=>p.OrderRows(p.book.Lists.Single());
+ if(mode=="listDrag"){
+ var from=Locate(order,"01##");var to=Locate(order,"02##");
+ Frame(order,from);Frame(order,from,1);Frame(order,to);Frame(order,to,0);}
+ else if(mode=="listRemove"){Hit(order,"Remove");Check(p.removeRow==0);return;}
+ else Hit(order,mode=="listUp"?"Up":"Down",mode=="listUp"?1:0);
+ Check(p.book.Lists.Single().Items[0]==pl.Items[1]);return;}
+ if(mode=="select"){
+ Hit(p.SelectionTools,"+  Add");Hit(p.SelectionTools,"Select visible");Hit(p.SelectionTools,"Select visible");Check(p.picks.Count==2);
+ Hit(p.SelectionTools,"Clear");Check(p.picks.Count==0);Hit(p.SelectionTools,"Cancel");Check(!p.adding);return;}
+ if(mode is "create0" or "create1" or "create2" or "createKeep" or "createDiscard" or "createSave"){
+ p.packs=MappedFixture(root).packs;
+ if(mode.Length>7){p.OpenSet(r);p.workName="Changed";p.askNewSet=true;}
+ Action create=()=>{if(!ImGui.IsPopupOpen("new"))ImGui.OpenPopup("new");if(ImGui.BeginPopup("new")){p.CreateMenu();ImGui.EndPopup();}};
+ Hit(create,mode.Length==7?"##create"+mode[6]:mode.Substring(6));
+ Check(p.page==(mode switch{"create1"=>0,"create2"=>8,_=>10}),"page "+p.page);
+ if(mode=="createKeep")Check(p.workName=="Changed");return;}
+ if(mode is "guideManage" or "guideCollapse" or "guideAdd"){
+ p.OpenSet(r);p.guideSource=0;p.packs=MappedFixture(root).packs;p.chosen=0;p.live=216;
+ if(mode=="guideAdd"){Hit(p.GuidedPicker,"+ Current");Check(p.work.Moves.Length==4);return;}
+ Hit(p.GuidedPicker,"Options");p.blockSec=float.NaN;Hit(p.GuidedPicker,mode=="guideManage"?"Manage movements":"Collapse all");
+ Check(p.blockSec==8&&(mode=="guideManage"?p.page==11:p.work==r));return;}
+ if(mode is "bookClear" or "bookRemove"){
+ p.EditBooking(r.Id);p.worldNames=["Alpha"];p.server="Alpha";p.district="Mist";p.ward="1";p.plot="61";p.club="Test";
+ Hit(p.BookingPopup,"Save booking");Check(p.catalog.Bookings.Length==0&&p.bookingIssue!="","incomplete");
+ if(mode=="bookClear"){Hit(p.BookingPopup,"Clear address");Check(!p.HasAddress);Hit(p.BookingPopup,"Cancel");Check(p.catalog.Bookings.Length==0);return;}
+ p.plot="60";Hit(p.BookingPopup,"Save booking");Check(p.catalog.Bookings.Single().Housing.Plot==60);
+ Frame(p.Agenda);p.worldNames=[];Frame(p.Agenda);Hit(p.Agenda,"Edit");Hit(p.BookingPopup,"Remove...");
+ Hit(p.BookingPopup,"Keep booking");Check(p.catalog.Bookings.Length==1);Hit(p.BookingPopup,"Remove...");Hit(p.BookingPopup,"Remove booking");
+ Check(p.catalog.Bookings.Length==0&&p.catalog.Sets.Single()==r);return;}
+ if(mode=="calendar"){
+ p.calendarDay=new DateOnly(2024,1,1);Hit(p.CalendarGrid,">##month");Hit(p.CalendarGrid,"29##day");Check(p.calendarDay==new DateOnly(2024,2,29));
+ Hit(p.CalendarGrid,"<");Check(p.calendarDay.Month==1);Hit(p.CalendarGrid,"Today");Check(p.calendarDay==DateOnly.FromDateTime(DateTime.Now));return;}
+ if(mode is "visitSave" or "visitKeep" or "visitCancel"){
+ var other=r with{Id=Guid.NewGuid(),Name="Second"};p.catalog=new SetCatalog(1,[r,other]);
+ p.OpenSet(r);p.workName="Edited";p.pendingOpen=other.Id;width=600;
+ Hit(p.ScheduleHome,mode.Substring(5));Check(p.pendingOpen==Guid.Empty&&p.work.Id==(mode=="visitSave"?other.Id:r.Id));return;}
+ if(mode is "draft"){
+ p.OpenSet(r);p.workName="Edited";p.page=10;
+ Hit(p.SetPage,"< Sets");Check(p.confirmExit);Hit(p.SetPage,"Cancel");Check(!p.confirmExit&&p.workName=="Edited");
+ Hit(p.SetPage,"< Sets");Hit(p.SetPage,"Discard");Check(p.work==null&&p.catalog.Sets.Single()==r);return;}
+ if(mode is "delete"){
+ p.listDelete=r.Id;p.listIssue="Waiting";Hit(p.SetPage,"Cancel##keep");Check(p.listDelete==Guid.Empty);
+ p.listDelete=r.Id;Hit(p.SetPage,"Confirm delete##list");Check(p.catalog.Sets.Length==0&&File.Exists(a));return;}
+ if(mode=="run"){
+ foreach(var rule in Enum.GetValues<Intervention>())foreach(int t in new[]{0,2500,10000}){
+ p.OpenSet(r with{Moves=[r.Moves[0] with{Range=new DanceRange(0,500)}]});p.intervention=rule;p.head=t;
+ p.broadcast=t>0;p.shareTiming=p.sharePosition=t==2500;Frame(p.ShowRun);
+ Check(!p.hearing&&p.sequence==null&&p.cast==null);}
+ return;}
+ if(mode is "browse" or "browseSaved" or "browseUnknown"){
+ var q=MappedFixture(root);q.all=true;q.search="Night";Frame(q.Browse);
+ q.cached.First().Pick();Frame(q.Browse);
+ foreach(var d in q.packs[0].Items){
+ if(mode=="browseSaved")q.WriteLink(q.MovementKey(q.packs[0],d),new(216,"Saved",12,true));
+ if(mode=="browseUnknown")File.WriteAllBytes(d.File,[]);}Frame(q.Browse);
+ q.cached.First().Pick();Frame(q.Browse);
+ Check(mode=="browseSaved"?q.seconds==12:q.seconds==0&&q.message.Contains(mode=="browse"?"Cannot read":"Unknown"),"duration "+q.message);
+ Check(q.dance!=null);Hit(q.Browse,"< Packs");Check(q.pack=="");Hit(q.Browse,"Standard emotes");Check(q.wizardGame);
+ Hit(q.Browse,"Mod packs");Check(!q.wizardGame);return;}
+ if(mode is "skipBack" or "skipForward" or "skipUnknown"){
+ p.page=8;p.OpenList(pl);p.shuffle=false;p.recent=mode=="skipUnknown"?null:mix;
+ p.Skip(mode=="skipBack"?-1:1);Check(p.queue!=null&&p.queue.Index==(mode=="skipUnknown"?0:1));
+ p.Skip(1);Check(p.queue!=null);p.Stop();return;}
+ if(mode=="audio"){
+ p.mixes=[mix];p.Advance(216);Check(p.playing==mix);p.Advance(0);Check(p.playing==null);
+ p.PlayFile(a);p.free=true;p.output.Stop();p.Advance(0);Check(p.playing==null&&p.message.Contains("early"),"unexpected stop");
+ p.PlayFile(a);p.free=true;p.output.Stop();p.score.Completed=true;p.Advance(0);Check(p.playing?.Audio==b,"next");
+ p.DismissTrack(b);Check(p.playing==null&&p.recent==null);return;}
+ if(mode is "blockEnd" or "blockLink" or "blockRemove" or "blockCopy" or "blockLoop" or "blockAt" or "blockLength"){
+ p.OpenSet(r);p.chosen=0;
+ if(mode=="blockEnd"){p.work=r with{Moves=[new(216,"final",9000,2000)]};Hit(p.InspectBlock,"End at music");Check(p.work.SilentMs==0&&p.work.Moves[0].Length==1000);return;}
+ if(mode=="blockLink"){
+ var seed=MakeBee(Directory.CreateDirectory(Path.Combine(root,"links")).FullName);
+ p.packs=[new("Pack","Pack",seed.beeOptions.Select(x=>x.Source).ToList())];
+ p.gameMotions=new(){["dance16_loop"]=[216]};p.InvalidateLibrary();
+ foreach(var item in p.LibraryItems().ToList())p.WriteLink(item.Key,new(216,"Alias",1,true));
+ Hit(p.InspectBlock,"Link dance");var name=widgets.First(x=>x.Name.Contains("###link")).Name;Hit(p.InspectBlock,name);
+ Check(!string.IsNullOrEmpty(p.work.Moves[0].SourceKey));return;}
+ if(mode=="blockRemove"||mode=="blockCopy"){Hit(p.InspectBlock,mode=="blockRemove"?"Remove block":"Copy block");Check(p.work.Moves.Length==(mode=="blockRemove"?2:4));}
+ else{
+ Hit(p.InspectBlock,"Edit timing");
+ if(mode=="blockLoop")p.editLoop=800;else if(mode=="blockAt")p.editAt=850;else p.editLength=700;
+ Hit(p.InspectBlock,"Apply timing");var m=p.work.Moves[0];Check(mode=="blockLoop"?m.Length==800:mode=="blockAt"?m.At==850:m.Length==700);}
+ p.Travel(false);Check(p.work==r,"undo");return;}
+ if(mode is "toolSplit" or "toolGrid" or "toolRepeat"){
+ p.OpenSet(r);p.chosen=0;Action tool=()=>p.ChoreoTools(false);
+ if(mode=="toolGrid"){
+ tool=()=>p.ChoreoTools(true);Hit(tool,"120");p.gridTempo=0;Frame(tool);p.gridTempo=145;Hit(tool,"Apply grid");Check(p.work.Grid.Bpm==145);Hit(tool,"145");Hit(tool,"Remove grid");Check(p.work.Grid==null);return;}
+ if(mode=="toolSplit"){
+ Hit(tool,"Split block");p.splitOffset=-20;Hit(tool,"Split and select");Check(p.work==r&&p.toolIssue!="");
+ p.splitOffset=501;Hit(tool,"Nearest beat");Hit(tool,"Split and select");Check(p.work.Moves.Length==4&&p.head==1500);}
+ else{Hit(tool,"Repeat phrase");p.phraseCopies=-1;Hit(tool,"Add copies");Check(p.work==r&&p.toolIssue!="");p.phraseCopies=1;Hit(tool,"Add copies");Check(p.work.Moves.Length==4);}
+ return;}
+ if(mode is "rateKeys"){
+ p.OpenSet(r);p.EditSpeed(-1,1500);p.keySmooth=p.keyLocal=true;p.rampSeconds=0;
+ Hit(p.SpeedInspector,"Add key");Check(p.work==r&&p.feedback.Contains("positive"));p.rampSeconds=.6f;
+ Hit(p.SpeedInspector,"150%");Hit(p.SpeedInspector,"Add key");Check(p.work.Speeds.Single().Percent==150);
+ p.EditSpeed(0,1500);Hit(p.SpeedInspector,"75%");Hit(p.SpeedInspector,"Apply");Check(p.work.Speeds.Single().Percent==75);
+ p.EditSpeed(0,1500);Hit(p.SpeedInspector,"Remove key");Check(p.work.Speeds.Length==0);return;}
+ if(mode is "rangeFit" or "rangeFixed"){
+ p.OpenSet(r);p.chosen=0;p.danceStart=200;p.danceEnd=800;p.fitDance=mode=="rangeFit";
+ Action editor=()=>p.RangeEditor(p.work.Moves[0],1000,false);
+ Hit(editor,"Apply range");Check(p.work.Moves[0].Range?.SpanMs==600);
+ Hit(editor,"Clear range");Check(p.work.Moves[0].Range==null);return;}
+ if(mode=="pose"){
+ p.OpenSet(r);p.chosen=0;p.poseBlock=r.Moves[0];p.pose.Duration=1000;p.pose.Position=300;
+ Action pose=()=>p.PosePanel(r.Moves[0]);Hit(pose,"Set In");Hit(pose,"+ 1/30");Check(p.pose.Position>300);
+ Hit(pose,"- 1/30");p.pose.Position=900;Hit(pose,"Set Out");Check(p.danceEnd==900);
+ Hit(pose,"Loop selection");Check(p.pose.Playing);Hit(pose,"##poseRate");Hit(pose,"50%");Check(p.pose.Rate==50);
+ Hit(pose,"Hold pose");Hit(pose,"Full loop");Check(!p.pose.Playing&&p.danceEnd==1000);
+ Hit(pose,"Release pose");Check(p.poseBlock==null);return;}
+ if(mode is "playlistCard" or "playlistCopy" or "playlistName" or "playlistAdd" or "playlistRemove"){
+ p.page=8;
+ if(mode=="playlistCard"){
+ Hit(p.Playlists,"Fav");Check(p.book.Lists.Single().Favorite);Hit(p.Playlists,"Delete");Hit(p.Playlists,"Cancel");
+ Hit(p.Playlists,"Delete");Hit(p.Playlists,"Confirm delete");Check(p.book.Lists.Length==0&&File.Exists(a));return;}
+ Hit(p.Playlists,"Open");Check(p.Selected==pl);
+ if(mode=="playlistCopy"){Hit(p.Playlists,"Duplicate");Check(p.book.Lists.Length==2&&p.Selected.Id!=pl.Id);
+ Hit(p.Playlists,"Delete");Hit(p.Playlists,"Cancel");Hit(p.Playlists,"Delete");Hit(p.Playlists,"Confirm delete");Check(p.book.Lists.Single()==pl);return;}
+ if(mode=="playlistName"){
+ Hit(p.Playlists,"Rename");Hit(p.Playlists,"Cancel");Hit(p.Playlists,"Rename");p.renameText="Dawn";Hit(p.Playlists,"Save name");Check(p.Selected.Name=="Dawn");
+ Hit(p.Playlists,"Fav");Check(p.Selected.Favorite);Hit(p.Playlists,"<  Playlists");Check(p.Selected==null);return;}
+ if(mode=="playlistAdd"){Hit(p.Playlists,"+ Tracks");Check(p.adding&&p.addTarget==pl.Id);return;}
+ Hit(p.Playlists,"Repeat:");Hit(p.Playlists,"Remove");Hit(p.Playlists,"Cancel");Hit(p.Playlists,"Remove");Hit(p.Playlists,"Confirm removal");Check(p.Selected.Items.Single()==pl.Items[1]);return;}
+ if(mode is "playerQueue" or "playerLive" or "playerFree"){
+ if(mode=="playerQueue"){p.OpenList(pl);Hit(p.Player,"Play");Check(p.queue!=null);
+ Hit(p.Player,"Loop:");Hit(p.Player,"Shuffle");Frame(p.Player);Hit(p.Player,"Stop");Check(p.queue==null);return;}
+ if(mode=="playerLive"){p.Advance(216);Frame(p.Player);Hit(p.Player,"Stop");Check(p.blocked==216);return;}
+ p.free=true;p.page=4;p.recent=mix with{Id=0};Hit(p.Player,"Loop:");Hit(p.Player,"Shuffle");Check(p.freeShuffle);
+ Hit(p.Player,"Play");Check(p.playing!=null);Hit(p.Player,"Pause");Check(p.paused);Hit(p.Player,"Resume");Check(!p.paused);
+ Hit(p.Player,">##next");Hit(p.Player,"<##prev");Hit(p.Player,"Stop");Check(p.playing==null);return;}
+ if(mode is "musicSort" or "musicUse" or "musicRemove"){
+ p.page=4;Action library=()=>p.Library(false);
+ if(mode=="musicSort"){
+ p.librarySearch="Motif Originals";Hit(library,"Show all music");Hit(library,"Sort");Hit(library,"Duration");Check(p.sort=="Duration");
+ Hit(library,"+  Add");Hit(library,"##destination");Hit(library,"Night");Hit(library,"Select visible");Hit(library,"Add selected");Check(p.Selected.Items.Length==4);return;}
+ if(mode=="musicUse"){
+ p.PickStandard(p.standard[0]);p.page=1;Hit(p.Content,"Use");Check(p.page==7&&p.length>0);return;}
+ Hit(library,"Fav");Check(p.prefs.Favorites.Count==1);Hit(library,"Remove");Hit(library,"Cancel");Check(p.removing==null);
+ Hit(library,"Remove");Hit(library,"Confirm removal");Check(p.prefs.Removed.Count==1&&File.Exists(a)&&File.Exists(b));return;}
+ if(mode=="fine"){
+ p.Edit(mix);p.dance=new Dance("Fine","local",3,"Group","Base","dance16","",true);
+ Action fine=()=>p.Fine(true);p.end=0;Frame(fine);p.end=2;p.assignmentsLocked=true;Frame(fine);p.assignmentsLocked=false;
+ Hit(fine,"Save performance");Check(p.page==3&&p.mixes.Single().End==2000);return;}
+ if(mode is "cutCancel" or "cutApply"){
+ p.OpenSet(r);p.OpenCut(0);Hit(p.CutPanel,"Fixed");p.cutIn=250;Hit(p.CutPanel,"Reset to full");Check(p.cutIn==0);
+ if(mode=="cutCancel"){Hit(p.CutPanel,"Preview cut");Hit(p.CutPanel,"Stop preview");Hit(p.CutPanel,"Cancel");Check(p.work==r&&p.playing==null);return;}
+ Hit(p.CutPanel,"Ripple");p.cutIn=250;Hit(p.CutPanel,"Apply trim");Check(p.work.Audio[0].InMs==250);return;}
+ if(mode is "cheerSources" or "cheerMixed" or "cheerLocked"){
+ Check(CheerHosts.Length==15&&Native(6)==null);
+ const string prefix="chara/human/c0101/animation/a0001/bt_common";
+ foreach(var h in CheerHosts){
+ var spare=CheerHosts.First(x=>x!=h);var path=prefix+LoopSuffix(h);
+ Check(SlotPath(path)&&!SlotPath(path.Replace("emote_sp","emote"))&&p.IsDanceId(h.Id)&&RangeBindings[h.Id]=="cbem_"+h.Motion+"_2lp",h.Name);
+ LibraryItem Option(Host host,string name)=>new(name,new Dance(name,name+".pap",5,"Dance","Base",host.Motion+"_loop","c0101",true){Paths=[prefix+LoopSuffix(host)]},name,name);
+ var opts=new[]{Option(h,"A"),Option(h,"B"),Option(Native(188),"C"),Option(Native(188),"D")};
+ var set=r with{Moves=[new(h.Id,"A",0,1000){SourceKey="A"},new(h.Id,"B",1000,1000){SourceKey="B"}]};
+ if(mode=="cheerMixed")set=set with{Moves=[..set.Moves,new(188,"C",2000,1000){SourceKey="C"},new(188,"D",3000,1000){SourceKey="D"}]};
+ p.OpenSet(set);Frame(p.ShowRun);Check(widgets.Any(x=>x.Name=="Emote Replacements"),h.Name);
+ if(mode=="cheerLocked"){
+ try{RoutePair(set,opts,id=>id==h.Id||id==174,k=>true);throw new Exception("used dance in Cheer slot");}
+ catch(InvalidOperationException ex){Check(ex.Message.Contains("Cheer"));}continue;}
+ var plan=RoutePair(set,opts,id=>id==h.Id||id==spare.Id||id==174||id==188,k=>SlotPath(k));
+ Check(plan.Routed.Moves[1].Id==spare.Id&&Dest(plan.Paths.Single(),plan.First)==path&&Dest(plan.Paths.Single(),plan.Used[0])==prefix+LoopSuffix(spare),h.Name);
+ if(mode=="cheerMixed"){
+ Check(plan.Routed.Moves[3].Id==174&&plan.Routed.Moves[2].Id==188);
+ try{RoutePair(set,opts,id=>id!=188,k=>true);Check(false);}
+ catch(InvalidOperationException ex){Check(ex.Message.StartsWith("Unlock ")&&ex.Message.Contains(Native(188).Name));}}
+ var data=SlotFixture();foreach(int offset in new[]{26,178}){
+ data.AsSpan(offset,24).Clear();System.Text.Encoding.ASCII.GetBytes(RangeBindings[h.Id]).CopyTo(data,offset);}
+ var copy=BindHost(data,spare.Motion,h.Motion);
+ Check(System.Text.Encoding.ASCII.GetString(copy,26,13)==RangeBindings[spare.Id],"binding");
+ }
+ return;}
+ if(mode=="standardSources"){
+ Check(StandardSources.Length==32&&p.IsDanceId(188)&&Native(188).Motion=="loop_emot20");
+ var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"standard")).FullName);
+ foreach(var h in StandardSources){
+ Check(RangeBindings[h.Id]=="cbem_"+h.Motion+"_2lp"&&!DanceHosts.Contains(h));
+ string path="chara/human/c0101/animation/a0001/bt_common/emote/"+h.Motion+"_loop.pap";
+ var opts=q.beeOptions.Select(x=>x with{Source=x.Source with{Paths=[path],Motion=h.Motion+"_loop"}}).ToArray();
+ var original=PairFixture(q);var set=original with{Moves=original.Moves.Select(x=>x with{Id=h.Id}).ToArray()};
+ p.OpenSet(set);Frame(p.ShowRun);Check(widgets.Any(x=>x.Name=="Emote Replacements"),h.Name);
+ var routed=RoutePair(set,opts,id=>id==h.Id||id==174,k=>k==path||k==path.Replace(h.Motion,"dance10"));
+ Check(routed.First==h&&routed.Used.Single().Id==174&&set.Moves.All(x=>x.Id==h.Id),h.Name);
+ }
+ return;}
+ if(mode=="standard"){
+ p.wizardGame=true;p.dance=null;Hit(p.Browse,"##emoteGroup");Hit(p.Browse,"Dance");Hit(p.Browse,"Dance   ");
+ Check(p.id==216&&p.dance!=null);Hit(p.Browse,"##emoteGroup");Hit(p.Browse,"All categories");Check(p.standardCategory=="");return;}
+ if(mode=="mapping"){
+ var q=MappedFixture(root);q.standard=p.standard;q.standardIndex=p.standardIndex;q.showOther=q.allFiles=true;
+ Hit(q.MovementPage,"Standard emotes");Hit(q.MovementPage,"Mod packs");Hit(q.MovementPage,"Expand all");Hit(q.MovementPage,"Collapse all");
+ var item=q.LibraryItems().First();q.PickMovement(item);q.live=216;Hit(q.MappingSteps,"Capture emote");Check(q.mapId==216);
+ Hit(q.MappingSteps,"Reset to defaults");Hit(q.MappingSteps,"Use automatic");Hit(q.MappingSteps,"Use detected");Hit(q.MappingSteps,"Cancel");Check(q.picked==null);return;}
+ if(mode=="labMenu"){
+ var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"lab")).FullName);q.beeView=false;q.mixes=[mix];q.live=103;
+ Hit(q.MovementLab,"##toDance");Hit(q.MovementLab,"Dance");Check(q.destinationId==216);Hit(q.MovementLab,"Capture current");Check(q.destinationId==103);
+ q.transition.Arm(103,216,0,5);Hit(q.MovementLab,"Cancel test");Check(!q.transition.Active);return;}
+ if(mode=="timing"){
+ p.OpenSet(r);p.chosen=1;Action timing=()=>p.TimingOptions(p.work.Moves[1],2000);
+ Hit(timing,"##durationMode");Hit(timing,"Fit to block");Check(Fitted(p.work.Moves[1]));
+ Hit(timing,"##durationMode");Hit(timing,"Fixed duration");Check(!Fitted(p.work.Moves[1]));
+ p.chosen=0;Action empty=()=>p.TimingOptions(p.work.Moves[0],0);Hit(empty,"##durationMode");Hit(empty,"Full animation");Check(p.feedback.Contains("loop"));return;}
+ if(mode=="location"){
+ p.worldNames=["Alpha","Beta"];Hit(p.AddressFields,"##world");Hit(p.AddressFields,"Beta");
+ Hit(p.AddressFields,"##district");Hit(p.AddressFields,"Mist");p.ward="30";p.plot="60";Check(p.Route(p.Destination())=="/li Beta mist 30 60");return;}
+ if(mode=="modeCombo"){
+ p.OpenSet(r);Hit(p.CompatibilitySetup,"##performanceMode");Hit(p.CompatibilitySetup,ModeLabels[1]);Check(p.RunMode==1);return;}
+ if(mode is "setNew" or "setFind" or "setMore" or "setRemove" or "setUndo" or "setSave"){
+ p.page=10;
+ if(mode=="setNew"){Hit(p.SetPage,"+  New set");Check(p.work!=null&&p.work.Moves.Length==0);return;}
+ if(mode=="setFind"){p.setQuery="nonsense";Hit(p.SetPage,"Show all sets");Hit(p.SetPage,"Schedule");Check(p.bookingSet==r.Id);return;}
+ Hit(p.SetPage,"Open set");Check(p.work==r);
+ if(mode=="setMore"){Hit(p.SetPage,"More");Hit(p.SetPage,"Duplicate");Check(p.catalog.Sets.Length==2);return;}
+ if(mode=="setRemove"){Hit(p.SetPage,"More");Hit(p.SetPage,"Delete saved");Hit(p.SetPage,"Confirm delete");Check(p.catalog.Sets.Length==0);return;}
+ if(mode=="setUndo"){p.chosen=0;p.AddFromLibrary(88,"Test",1000);Hit(p.SetPage,"Undo");Check(p.work==r);Hit(p.SetPage,"Redo");Check(p.work.Moves.Length==4);return;}
+ p.workName="Saved routine";Hit(p.SetPage,"Save *");Check(p.catalog.Sets.Single().Name=="Saved routine");return;}
+ if(mode is "studioTrim" or "studioPreview" or "studioTrack" or "studioTiming" or "studioRun" or "studioCurrent" or "studioMix"){
+ p.OpenSet(r);p.prefs.GuidedSets=false;p.page=10;p.head=2000;
+ Action studio=()=>p.EditorBody(false);
+ if(mode=="studioTrim"){Hit(studio,"Trim song");Check(p.cutIndex==0);return;}
+ if(mode=="studioPreview"){Hit(studio,"Play preview");Check(p.hearing);Hit(studio,"Return to start");Check(p.head==0&&!p.hearing);return;}
+ if(mode=="studioTrack"){Hit(studio,"Track Manager");Check(p.rack);Hit(studio,"Close manager");Check(!p.rack);return;}
+ if(mode=="studioTiming"){Hit(studio,"Timing");Hit(studio,"+ Marker");Check(p.work.Marks.Length==2);
+ Hit(studio,"Movements");Hit(studio,"Timing");Hit(studio,"+ Speed");Check(p.speedEdit);return;}
+ if(mode=="studioRun"){Hit(studio,"Run set");Hit(studio,"Rehearse");Check(p.sequence?.Rehearsal==true);p.EndSetAudio();return;}
+ p.chosen=0;p.live=42;Hit(studio,"+ Movement");Hit(studio,mode=="studioCurrent"?"Current emote":"Dance  /");
+ Check(p.work.Moves.Length==4);return;}
+ if(mode is "labPageSpeed" or "labPageEmote" or "labPageSame" or "labPageSync"){
+ var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"lab")).FullName);q.beeView=false;
+ Hit(q.MovementLab,mode.Substring(7));Check(q.rateView||q.slotView||q.beeView||q.syncView);
+ Hit(q.MovementLab,q.beeView?"Timed switch":"Back to Lab");
+ Check(!q.rateView&&!q.slotView&&!q.beeView&&!q.syncView);return;}
+ if(mode is "humLinked" or "humUnlinked" or "humRepeat" or "humBindings"){
+ const string path="chara/human/c0101/animation/a0001/bt_common/emote/loop_emot19_loop.pap";
+ Check(SlotPath(path)&&!SlotPath(path.Replace("_loop.pap","_start.pap"))&&!SlotPath("../"+path));
+ if(mode=="humBindings"){
+ var src=SlotFixture();
+ foreach(var i in new[]{26,178})"cbem_loop_emot19_2lp"u8.CopyTo(src.AsSpan(i));
+ var copy=BindHost(src,"dance10","loop_emot19");
+ Check(copy.SequenceEqual(BindHost(SlotFixture(),"dance10"))&&src.AsSpan(26,20).SequenceEqual("cbem_loop_emot19_2lp"u8),"binding size or original");
+ try{BindHost(SlotFixture(),"loop_emot19");throw new Exception("overlong binding accepted");}catch(IOException){}
+ return;}
+ var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"hum")).FullName);
+ var opts=q.beeOptions.Select(x=>x with{Source=x.Source with{Paths=[path],Motion="loop_emot19_loop"}}).ToArray();
+ var routine=PairFixture(q);
+ routine=routine with{Moves=routine.Moves.Select(x=>x with{Id=187,SourceKey=mode=="humRepeat"?q.beeA.Key:mode=="humUnlinked"?"":x.SourceKey}).ToArray()};
+ p.OpenSet(routine);Frame(p.ShowRun);
+ Check(widgets.Any(x=>x.Name=="Emote Replacements")== (mode!="humRepeat"),"Run set control");
+ if(mode!="humLinked"){
+ try{RoutePair(routine,opts);throw new Exception("routed without two links");}catch(InvalidOperationException ex){Check(ex.Message.Contains("Link"));}
+ return;}
+ var plan=RoutePair(routine,opts,i=>i==187||i==174,k=>k==path||k==path.Replace("loop_emot19","dance10"));
+ Check(plan.First.Id==187&&plan.Used.Single().Id==174&&plan.Routed.Moves.OrderBy(x=>x.At).Select(x=>x.Id).SequenceEqual(new[]{187,174,187})&&routine.Moves.All(x=>x.Id==187),"routing");
+ return;}
+ if(mode=="draw"){
+ void Window(){ImGui.NewFrame();p.Draw();ImGui.Render();}
+ p.backupJob=new TaskCompletionSource<string>().Task;Window();p.restoring=true;Window();
+ p.reloadNeeded=true;Window();p.backupJob=null;p.reloadNeeded=false;p.restoring=false;
+ foreach(int page in new[]{6,3,4,8,10,11}){p.page=page;p.message="";Window();Window();Check(p.message=="",p.message);}
+ p.visible=false;Window();Check(!p.hearing);return;}
+ if(mode=="backupHeader"){Hit(p.BackupSettings,"Backup & Restore");Frame(p.BackupSettings);Check(widgets.Any(x=>x.Name=="Back up now"));return;}
+ if(mode=="waveMenus"){
+ p.Edit(mix);p.marks=[1,2];Hit(p.Editor,"Editing tips");Frame(p.Editor);
+ Hit(p.Editor,"Snap");Hit(p.Editor,"Markers");Check(p.snap=="Markers");
+ Hit(p.Editor,"##markers");Hit(p.Editor,Stamp(2f));Check(p.cue==2);return;}
+ if(mode=="movementDetails"){
+ var q=MappedFixture(root);q.showOther=q.allFiles=true;var item=q.LibraryItems().First();
+ Hit(q.MovementPage,"##groups");Hit(q.MovementPage,item.Source.Group);Check(q.libGroup==item.Source.Group);
+ Hit(q.MovementPage,"##groups");Hit(q.MovementPage,"All categories");Check(q.libGroup=="");
+ q.PickMovement(item);Hit(q.MappingSteps,"Advanced details");Frame(q.MappingSteps);Check(q.picked==item);return;}
+ if(mode=="path"){
+ p.page=1;p.PickStandard(p.standard[0]);p.manual=a;Action library=()=>p.Library(true);
+ Hit(library,"Open by file path");Hit(library,"Use file");Check(p.page==7&&p.source==a);return;}
+ if(mode is "purgeStale" or "purgeUnused" or "purgeCancel"){
+ var unused=FixtureWave(p.home,Guid.NewGuid().ToString("N")+"/unused.wav",1000);p.prefs.Removed.Add(unused);
+ Action removed=()=>{ImGui.SetNextItemOpen(true);p.ManageRemoved();};Hit(removed,"Delete copy");
+ Check(p.purging==unused);
+ if(mode=="purgeCancel"){Hit(removed,"Cancel");Check(p.purging==null&&File.Exists(unused));return;}
+ if(mode=="purgeStale")File.WriteAllText(p.setsPath,"changed");
+ Hit(removed,"Permanently delete");Check(File.Exists(unused)==(mode=="purgeStale")&&p.prefs.Removed.Contains(unused)==File.Exists(unused));return;}
+ if(mode is "rackClickFile" or "rackClickDance" or "rackClickWait"){
+ p.OpenSet(r);p.chosen=0;MovementChoice choice=mode=="rackClickFile"?null:new(216,"Source","Alias",mode=="rackClickWait"?-1:1,Category:"Pop");
+ Action row=()=>p.RackRow(a,-1,choice);Hit(row,"+ Add");
+ Check(mode=="rackClickFile"?p.work.Audio.Length==3:mode=="rackClickWait"?p.feedback.Contains("Reading"):p.work.Moves.Length==4,p.feedback);return;}
+ if(mode is "trimViewMini" or "trimViewFull"){
+ p.OpenSet(r);p.chosen=0;Action trim=()=>p.TrimDance(r.Moves[0],1200);Hit(trim,"Trim dance");
+ Hit(trim,mode=="trimViewMini"?"Mini +":"Detach");Check(p.floatingBlock==r.Moves[0]&&p.miniStudio==(mode=="trimViewMini"));return;}
+ if(mode=="keySwitch"){
+ p.OpenSet(r with{Speeds=[new(0,75),new(4200,160,300,true)]});p.EditSpeed(0,0);
+ Hit(p.SpeedInspector,"##jumpSpeed");Hit(p.SpeedInspector,KeyLabel(p.work.Speeds[1]));Check(p.speedIndex==1&&p.keyPercent==160);
+ var plan=new Sequence(p.work,0,false,p.intervention,0){Expected=216};p.sequence=plan;p.live=216;
+ foreach(int time in new[]{0,1000,5000}){p.head=time;Frame(p.ShowSlotSpeed);p.setSpeed=true;Frame(p.ShowSlotSpeed);p.setSpeed=false;}
+ Check(!p.rateActive);return;}
+ if(mode=="runOptions"){
+ p.OpenSet(r);Hit(p.ShowRun,"##onManual");Hit(p.ShowRun,responses[1]);Check(p.intervention==(Intervention)1);
+ p.work=r with{Moves=[new(0,"unassigned",0,1000)]};Frame(p.ShowRun);Check(widgets.Any(x=>x.Name=="Back to editor"));return;}
+ if(mode=="markerLabel"){
+ p.OpenSet(r);p.zoomSet=1;p.windowStart=0;V pt=default;
+ Action timeline=()=>{pt=ImGui.GetCursorScreenPos()+new V((p.W-2*p.s)*.41f+15,165*p.s);p.SetTimeline();};Frame(timeline);
+ Frame(timeline,pt);Frame(timeline,pt,1);Frame(timeline,pt,0);Check(p.markIndex==0,$"head {p.head} marks {p.work.Marks.Length} hover {p.timelineHover}");return;}
+ if(mode=="changeCue"){
+ p.visible=true;p.page=9;p.live=216;p.free=true;p.PlayFile(a);
+ p.MovementTick();p.transition.Arm(216,103,0,60);p.MovementTick();Check(p.transition.Active);
+ p.free=false;p.MovementTick();Check(!p.transition.Active);return;}
+ if(mode=="preferences"){
+ var lab=p.prefs.ShowMovementLab;var mini=p.prefs.AutoMini;
+ Hit(p.LabPreference,"check:Show Movement");Hit(p.AutoMiniOption,"check:Open Mini");
+ Check(p.prefs.ShowMovementLab!=lab&&p.prefs.AutoMini!=mini);
+ p.prefsPath=Path.Combine(root,"missing","settings.json");
+ Hit(p.LabPreference,"check:Show Movement");Hit(p.AutoMiniOption,"check:Open Mini");
+ Check(p.prefs.ShowMovementLab!=lab&&p.prefs.AutoMini!=mini&&p.message.Contains("Could not save"));return;}
+ if(mode=="launch"){
+ p.visible=true;p.page=6;p.mixes.Clear();p.catalog=new SetCatalog(1,[]);Frame(p.Home);
+ Hit(p.Sidebar,"+  Create");Hit(p.Sidebar,"##create2");Check(p.page==8);
+ p.listName="New";Hit(p.Playlists,"+  Create playlist");Check(p.Selected?.Name=="New");return;}
+ if(mode=="chooser"){
+ p.OpenSet(r);p.guideSource=0;
+ Hit(p.GuidedPicker,"Standard emotes");Check(p.guideSource==1);Hit(p.GuidedPicker,"Performances");Check(p.guideSource==2);
+ Hit(p.GuidedPicker,"Mod packs");Check(p.guideSource==0);
+ width=1400;p.prefs.GuidedSets=false;p.chosen=-1;Frame(p.LayoutEditor);p.timingTools=true;Frame(p.LayoutEditor);
+ Check(p.work==r);return;}
+ if(mode=="levels"){
+ p.OpenSet(r);p.broadcast=p.permission=true;p.relayUrl="invalid";Hit(p.BroadcastSetup,"Create broadcast");Check(p.cast==null&&p.castNote!="");
+ using var feed=new SetFeed([],1000,0);p.feed=feed;V pt=default;Action level=()=>{pt=ImGui.GetCursorScreenPos()+new V(98,8);p.OutputLevel();};
+ Frame(level);Frame(level,pt);Frame(level,pt,1);Frame(level,pt,0);
+ Check(feed.Gain==p.broadcastLevel&&p.broadcastLevel<1&&p.broadcastLevel>0);p.feed=null;return;}
+ if(mode=="credit"){
+ p.tags[a]=new Tag("Opener","Artist","Release",4000,"");Check(p.TrackMatch(a,"opener RELEASE")&&!p.TrackMatch(a,"artist missing"));
+ p.tags[b]=new Tag("Other","","",3000,"");Check(p.TrackCredit(b)=="b.wav");
+ p.OpenSet(r);p.heldFile=a;Frame(p.RackBody);Check(!p.Carrying);return;}
+ if(mode=="bookingChange"){
+ var other=r with{Id=Guid.NewGuid(),Name="Second"};p.catalog=new SetCatalog(1,[r,other]);
+ p.EditBooking(r.Id);Hit(p.BookingPopup,"##bookSet");Hit(p.BookingPopup,"Second");Check(p.bookingSet==other.Id);return;}
+ if(mode=="idle"){
+ p.page=8;p.PlayIdle();Check(p.message.Contains("Choose"));p.page=4;p.PlayIdle();Check(p.playing!=null);
+ p.Stop();p.recent=null;p.tracks=[];p.PlayIdle();Check(p.page==4);return;}
+ if(mode=="picker"){
+ var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"bee")).FullName);q.labConsent=true;
+ Action second=()=>q.BeePicker(true);Hit(second,"B");Hit(second,widgets.First(x=>x.Name.Contains("###choice")).Name);
+ Check(!q.labConsent&&q.beeB!=null);return;}
+ if(mode=="showSlots"){
+ p.OpenSet(r);p.sequence=TestRun();Frame(p.SetTimelineReadOnly);Check(p.work==r&&!p.hearing);return;}
+ if(mode=="venue"){
+ using var q=WithServices(Path.Combine(root,"venue"),new());
+ Check(q.Worlds().Length==0);
+ typeof(Plugin).GetField("sheets",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).SetValue(q,ServiceDouble.Make(typeof(IDataManager),(m,args)=>throw new IOException("offline")));
+ Check(q.Worlds().Length==0);
+ IEnumerable<FixtureEmote> Offline(){yield return fixtureRows[0];throw new IOException("offline");}
+ q.testMotionRows=Offline();q.gameMotions=null;q.Candidates(new Dance("Song","file",1,"group","option","unknown","",false));Check(q.lookupNotice.Contains("unavailable"));
+ q.worldNames=["Alpha"];var addr=new Address("Alpha","Lavender Beds",30,60);
+ string sent=null;int result=1;
+ ((ServiceDouble)q.commands).Handler=(m,args)=>{
+ if(m.Name=="get_Commands"){
+ var map=(System.Collections.IDictionary)Activator.CreateInstance(typeof(Dictionary<,>).MakeGenericType(m.ReturnType.GetGenericArguments()));map.Add("/li",null);return Activator.CreateInstance(m.ReturnType,map);}
+ if(m.Name=="ProcessCommand"){sent=(string)args[0];return result<0?throw new IOException("offline"):result==1;}
+ return null;};
+ q.catalog=p.catalog;q.EditBooking(r.Id);q.server="Alpha";q.district="Lavender Beds";q.ward="30";q.plot="60";q.club="Test";
+ Hit(q.BookingPopup,"Save booking");Hit(q.Agenda,"Take me there");Check(sent=="/li Alpha lavender 30 60"&&q.scheduleNote.Contains("Sent"),q.scheduleNote);
+ result=0;q.GoToVenue(addr);Check(q.scheduleNote.Contains("did not accept"));
+ result=-1;q.GoToVenue(addr);Check(q.scheduleNote.Contains("offline"));return;}
+ if(mode=="follow"){
+ var type=typeof(Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter);
+ Character actor=default;nint ptr=(nint)(&actor);
+ var target=ServiceDouble.Make(type,(m,args)=>m.Name=="get_Address"?(object)ptr:51UL);
+ var self=ServiceDouble.Make(type,(m,args)=>m.Name=="get_Address"?(object)(nint)1:target);
+ var table=(IObjectTable)ServiceDouble.Make(typeof(IObjectTable),(m,args)=>m.Name=="get_LocalPlayer"?self:null);
+ using var q=WithServices(Path.Combine(root,"follow"),new(),table);
+ var room=(AirRoom)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AirRoom));
+ void Watch()=>q.CompareDance(room);
+ Hit(Watch,"Compare current target");Check(q.compareActor==ptr);
+ Hit(Watch,"Follow performer");Check(q.followDance);
+ room.WithPosition=true;q.priorGap=20;bool aligned=q.alignDance;Hit(Watch,"check:Correct loop drift");Check(q.priorGap==0&&aligned!=q.alignDance);
+ Hit(Watch,"Stop following");Check(!q.followDance);
+ Hit(Watch,"Stop comparing");Check(q.compareActor==0);
+ q.syncTime="12:00";q.syncTools="Tools";q.syncTags="Tags";Hit(q.SyncCheck,"Clear");Check(string.IsNullOrEmpty(q.syncTime));return;}
+ if(mode=="badmedia"){
+ foreach(var ext in new[]{".mp3",".ogg",".wav"}){
+ var path=Path.Combine(root,"bad"+ext);File.WriteAllBytes(path,File.ReadAllBytes(a));
+ if(ext==".wav"){var bytes=File.ReadAllBytes(path);bytes[20]=7;File.WriteAllBytes(path,bytes);}
+ else File.WriteAllBytes(path,new byte[256]);
+ bool failed=false;try{using var stream=Sound.Reader(path);}catch(Exception){failed=true;}
+ Check(ext==".wav"||failed,ext);File.Delete(path);Check(!File.Exists(path));}
+ p.OpenSet(r);p.OpenCut(0);File.WriteAllBytes(a,[1,2,3]);Hit(p.CutPanel,"Preview cut");Check(p.audition==null&&!string.IsNullOrEmpty(p.feedback),p.feedback);return;}
+ if(mode=="visibility"){
+ p.prefs.Hidden.Clear();Hit(p.Settings,"Hidden mod packs");Frame(p.Settings);Check(p.prefs.Hidden.Count==0);
+ p.page=9;p.prefs.ShowMovementLab=false;Frame(p.Content);Check(p.page==6);return;}
+ if(mode=="pairMissing"){
+ var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"pair")).FullName);
+ q.work=PairFixture(q);q.testUnlock=_=>true;q.hostExists=_=>true;q.library=q.beeOptions.ToList();foreach(var item in q.beeOptions)q.links[item.Key]=new(216,"",5,false);q.OpenPair(0);Check(q.pendingPair!=null,q.feedback);
+ Hit(q.PairPanel,"Rehearse without changes");Check(q.pendingPair==null&&q.sequence==null&&q.feedback.Contains("Restore missing audio"),q.feedback);return;}
+ if(mode=="noHeels"){
+ int requests=0;
+ using var q=WithServices(Path.Combine(root,"local"),new(),null,(m,args)=>{
+ if(m.Name!="get_InstalledPlugins")throw new Exception(m.Name);
+ requests++;return Array.CreateInstance(m.ReturnType.GetGenericArguments().Single(),0);});
+ q.OpenSet(r);q.compatChoice=q.compatConsent=true;requests=0;Frame(q.ShowRun);Check(requests>0&&q.sequence==null);return;}
+ if(mode=="demoSelect"){
+ var room=p.air=(AirRoom)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AirRoom));
+ typeof(AirRoom).GetField("Host").SetValue(room,true);
+ typeof(AirRoom).GetField("Start").SetValue(room,new TaskCompletionSource<int>());
+ room.Ready=true;room.Status="Ready";Hit(p.LivePage,"Demo");Hit(p.LivePage,Originals[1].Title);
+ Check(p.originalChoice==1&&!room.Start.Task.IsCompleted);Hit(p.LivePage,"Broadcast demo");Check(room.Start.Task.IsCompletedSuccessfully&&room.Start.Task.Result==1);p.air=null;return;}
+ if(mode=="fileChoice"){
+ p.PickStandard(p.standard[0]);p.page=1;Hit(p.Content,"Choose file");var choose=p.picker.Single;
+ choose(false,a);Check(p.page==1);choose(true,a+".gone");Check(p.page==1&&p.message!="");
+ choose(true,a);Check(p.page==7&&p.length>0);
+ Hit(()=>p.Library(false),"+  Import music");p.picker.Multiple(false,[a]);Check(p.import==null);
+ p.picker.Multiple(true,[a,b+".missing"]);var (paths,dup,failed)=p.import.GetAwaiter().GetResult();Check(paths.Count==1&&failed==1);return;}
+ if(mode=="folderChoice"){
+ var dir=Directory.CreateDirectory(Path.Combine(root,"exports")).FullName;
+ p.SavePrefs();Hit(p.BackupControls,"Export ZIP");p.picker.Single(false,dir);Check(p.backupJob==null);
+ p.picker.Single(true,dir);Check(p.backupJob.GetAwaiter().GetResult().StartsWith("Saved ")&&Directory.GetFiles(dir,"*.zip").Length==1);return;}
+ if(mode=="timeoutSlot"){
+ var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"timeout")).FullName);
+ q.visible=q.slotView=true;q.page=9;q.labPhase=13;q.slotStep=2;q.slotLimit=500;q.lastContextCheck=90;q.requestUntil=100;q.live=216;
+ q.SlotTick(99,true);Check(q.labPhase==13);q.SlotTick(100,true);Check(q.labPhase==0&&q.labInfo.Contains("174 was not observed"),q.labInfo);return;}
+ if(mode=="rackDrag"){
+ p.OpenSet(r);V pt=default;
+ foreach(int kind in new[]{0,1,2,3}){
+ Action row=()=>{pt=ImGui.GetCursorScreenPos()+new V(60,15);p.RackRow(a,kind==0?0:-1,kind>=2?new MovementChoice(216,"Dance","",kind==3?-1:4):null);};
+ Frame(row);Frame(row,pt);Frame(row,pt,1);Frame(row,pt+new V(40,0));
+ Check(kind switch{0=>p.heldIndex==0,1=>p.heldFile==a,2=>p.heldDance?.Id==216,_=>!p.Carrying},"drag "+kind);
+ Frame(p.RackBody,pt);Frame(p.RackBody,pt,0);Check(!p.Carrying,"release");}
+ p.zoomSet=10;p.windowStart=1600;
+ Action lane=()=>{pt=ImGui.GetCursorScreenPos()+new V(90,50*p.s);p.SetTimeline();};
+ Frame(lane);Frame(lane,pt,1);p.heldFile=a;Frame(lane,pt,0);
+ Check(p.feedback.Contains("Zoom out")&&p.work.Audio.Length==2,p.feedback);p.ReleaseItem();return;}
+ if(mode=="coverArt"){
+ var field=typeof(Plugin).GetField("textures",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance);
+ int requests=0;field.SetValue(p,ServiceDouble.Make(typeof(ITextureProvider),(m,args)=>{
+ requests++;return ServiceDouble.Make(m.ReturnType,(method,values)=>null);}));
+ p.tags[a]=new Tag("Single","","",5000,"cover.jpg");Frame(()=>p.Art(90,60,a));Check(requests==1&&ImGui.GetDrawData().TotalVtxCount>0);return;}
+ if(mode=="catalogPages"){
+ p.page=0;p.all=false;Hit(p.Browse,"Open Settings");Check(p.page==5);
+ p.page=0;
+ Dance Variant(string group,string option)=>new("Routine",Path.Combine(root,"absent.pap"),0,group,option,"spin",new string('c',45),true);
+ var variants=new List<Dance>{Variant("Morning","Slow"),Variant("Morning","Fast"),Variant("Evening","Base")};
+ p.packs=Enumerable.Range(0,32).Select(i=>new Pack("Key"+i,"Routine"+i,variants)).ToList();
+ Hit(p.Browse,"More >");Check(p.offset==30);Hit(p.Browse,"Previous");Check(p.offset==0);
+ Hit(p.Browse,"Routine0 ");Hit(p.Browse,"Morning ");Hit(p.Browse,"Slow ");Hit(p.Browse,"Slow  /");
+ Check(p.dance?.Option=="Slow","variant");Hit(p.Browse,"Variant details");
+ p.live=0;p.id=100;Hit(p.Browse,"Detect movement");Check(p.id==100&&p.message.Contains("kept"));
+ p.live=216;Hit(p.Browse,"Detect movement");Check(p.id==216&&p.message=="");
+ foreach(var test in new (int Id,float Seconds)[]{(0,5),(65536,5),(1,.249f),(2,3601)}){
+ p.id=test.Id;p.seconds=test.Seconds;Hit(p.Browse,"Next  >");Check(p.page==0&&p.message.Contains("valid loop"));}
+ Hit(p.Browse,"Options");Check(p.option==""&&p.group=="Morning");Hit(p.Browse,"Groups");Check(p.group=="");
+ Hit(p.Browse,"Evening ");Hit(p.Browse,"Base   (");Hit(p.Browse,"Base  /");p.id=65535;p.seconds=.25f;Hit(p.Browse,"Next  >");Check(p.page==1);return;}
+ if(mode=="catalogSearch"){
+ p.packs=[new("Key","Pack",[new Dance("Title",a,1,"Morning","Slow","spin","c0201",true),new Dance("Title",b,1,"Evening","Quick","wave","c1101",false)])];
+ p.all=false;foreach(string term in new[]{"Morning","Slow","spin","c0201","key","pack","missing"}){
+ p.search=term;Frame(p.Browse);Check(p.cached.Count==(term=="missing"?0:1),term);}
+ p.search="Quick";Hit(p.Browse,"check:All animations");Frame(p.Browse);Check(p.all&&p.cached.Count==1);
+ p.search="Quick";p.prefs.Exclusions.Add(new("Key","Evening"));p.cached=null;Frame(p.Browse);Check(p.cached.Count==0);return;}
+ if(mode=="returns"){
+ p.page=5;Frame(p.Content);Check(widgets.Any(x=>x.Name=="Save and scan"));
+ p.standard=[null];p.danceIds=null;Check(!p.IsDanceId(888)&&p.danceIds==null);
+ p.standard=[new(888,"Custom","Dance","/custom"),new(889,"Hum","","/other"),new(890,"Music","","/hum"),new(891,"Rain Dance","","/other"),new(892,"Other","","/dance")];
+ foreach(int id in new[]{888,889,890,891,892})Check(p.IsDanceId(id),id.ToString());
+ Check(!p.IsDanceId(893));return;}
+ if(mode=="mp3Silence"){
+ // MPEG-1 Layer III, 128 kbps, 44.1 kHz. Zero side information encodes silence.
+ var path=Path.Combine(root,"silence.mp3");var frames=new byte[417*24];
+ for(int i=0;i<frames.Length;i+=417){frames[i]=0xff;frames[i+1]=0xfb;frames[i+2]=0x90;frames[i+3]=0;}
+ File.WriteAllBytes(path,frames);using var stream=Sound.Reader(path);var buf=new byte[4096];
+ Check(stream.WaveFormat.SampleRate==44100&&stream.Read(buf,0,buf.Length)>0&&buf.All(x=>x==0),stream.GetType().Name);return;}
+ if(mode is "branchUIFav" or "branchUISelect" or "branchUIGroup" or "branchUIOption" or "branchUIPack" or "branchUILeaf"){
+ var q=MappedFixture(Directory.CreateDirectory(Path.Combine(root,"tree")).FullName);
+ q.showOther=q.allFiles=q.all=true;q.Branches.All(true);
+ q.libQuery="NoSuchEntry";Frame(q.DrawBranches);Check(q.TreeRows().Count==0);
+ q.libQuery="";Frame(q.DrawBranches);
+ int first=q.TreeRows().FindIndex(x=>x.Item!=null);var item=q.TreeRows()[first].Item;
+ if(mode=="branchUIFav"){
+ Hit(q.DrawBranches,"Fav");Check(q.links[item.Key].Star);Hit(q.DrawBranches,"Fav *");Check(!q.links[item.Key].Star);
+ Hit(q.DrawBranches,"Set ID");Check(q.picked!=null&&q.EffectiveId(q.picked)==0);
+ Hit(q.DrawBranches,"Edit");Check(q.EffectiveId(q.picked)>0);return;}
+ if(mode=="branchUISelect"){
+ V pt=default;Action tree=()=>{pt=ImGui.GetCursorScreenPos()+new V(140,(44*first+13)*q.s);q.DrawBranches();};
+ Frame(tree);Frame(tree,pt);Frame(tree,pt,1);Frame(tree,pt,0);Check(q.picked?.Key==item.Key);return;}
+ int idx=mode=="branchUIGroup"?1:mode=="branchUIOption"?2:first;
+ Hit(q.DrawBranches,"Hide",idx);Hit(q.DrawBranches,mode=="branchUIGroup"?"Group -":mode=="branchUIPack"?"Pack -":"Option -");
+ Check(q.libraryNotice.Contains("Hidden")&&q.TreeRows().Count==0,q.libraryNotice);return;}
+ if(mode=="waveTools"){
+ p.Edit(mix);p.StartStudio();p.cue=2;Hit(p.Wave,"+##zoom");Check(p.span<p.Total);Hit(p.Wave,"-##zoom");Check(p.span==p.Total);
+ Hit(p.Wave,"small:Set start");Check(p.start==2);p.cue=3;Hit(p.Wave,"small:Set end");Check(p.end==3);
+ p.cue=2;Hit(p.Wave,"small:Set end");Check(p.end==3);p.cue=3;Hit(p.Wave,"small:Set start");Check(p.start==2);
+ Hit(p.Wave,"Selection");Check(p.span<1.2f);Hit(p.Wave,"Fit");Check(p.span==p.Total);
+ p.cue=2.5f;Hit(p.Wave,"+ Marker");Check(p.marks.Single()==2.5f);
+ Hit(p.Wave,"Undo");Check(p.marks.Length==0);Hit(p.Wave,"Redo");Check(p.marks.Single()==2.5f);
+ Hit(p.Wave,"Remove##mark");Check(p.marks.Length==0);
+ p.follow=p.studioListen=true;p.Window(0,1);p.cue=4;Frame(p.Wave);Check(p.viewFrom==3.5f);
+ p.cue=0;Frame(p.Wave);Check(p.viewFrom==0);p.studioListen=false;return;}
+ if(mode=="libraryTools"){
+ p.page=4;Action lib=()=>p.Library(false);p.tracks=[];Frame(lib);Hit(lib,"Refresh metadata");p.indexing?.GetAwaiter().GetResult();Check(p.tracks.Length==2);
+ Hit(lib,"check:Free play");Check(p.free);p.librarySearch="nothing matches";p.adding=true;Frame(lib);Check(!p.Visible().Any());p.adding=false;
+ p.manual=a;Hit(lib,"Open by file path");Hit(lib,"Import copy");Check(p.import!=null);p.import.GetAwaiter().GetResult();
+ p.page=1;p.Edit(mix);Action choose=()=>p.Library(true);Hit(choose,"<  Performances");Check(p.page==3);return;}
+ if(mode=="variantHide"){
+ p.packs=[new("Pack","Pack",[new Dance("Title",a,1,"First","Slow","spin","c0201",true),new Dance("Title",b,1,"First","Fast","wave","c1101",true),new Dance("Title",a,1,"Second","Only","step","c1101",true)])];
+ p.all=true;Hit(p.Browse,"Pack   ");Hit(p.Browse,"First   ");Hit(p.Browse,"small:Hide##0");Frame(p.Browse);
+ Check(p.prefs.Exclusions.Count==1&&p.cached.Count==1&&p.group=="First");Hit(p.Browse,"Groups");Hit(p.Browse,"small:Hide##0");Frame(p.Browse);
+ Check(p.prefs.Exclusions.Count==2&&p.group==""&&p.cached.Count==1);return;}
+ if(mode is "transportTrial" or "transportSilent" or "transportCancel" or "transportInvalid"){
+ bool rehearsal=mode=="transportTrial",silent=mode=="transportSilent";
+ p.OpenSet(silent?r with{Audio=[],DanceOnly=true}:r);p.page=10;p.prefs.ShowMovementLab=true;p.tryGroup=rehearsal;
+ Action run=()=>{if(!ImGui.IsPopupOpen("testRun"))ImGui.OpenPopup("testRun");
+ ImGui.SetNextWindowSize(new V(900,1100));if(ImGui.BeginPopup("testRun")){p.ShowRun();ImGui.EndPopup();}};
+ if(mode=="transportCancel"){Hit(run,"Cancel");Check(!p.hearing&&p.sequence==null);return;}
+ if(mode=="transportInvalid"){p.work=r with{Moves=[new(0,"unassigned",0,1000)]};Hit(run,"Back to editor");Check(!p.hearing&&p.sequence==null);return;}
+ Hit(run,rehearsal?"Rehearse":"Perform in game");var seq=p.sequence;
+ Check(p.hearing&&seq!=null&&seq.Rehearsal==rehearsal&&(seq.Trial!=null)==rehearsal,p.feedback);
+ p.MinimizeSet();Check(p.miniSet);Hit(p.MiniSetBody,"Pause");Check(p.paused);
+ seq.Suspended=true;seq.SpeedBlocked=true;Hit(p.MiniSetBody,"Music only");Check(!p.paused&&seq.Suspended);
+ Hit(p.MiniSetBody,"Pause");Hit(p.MiniSetBody,"Resume cues");Check(!p.paused&&!seq.Suspended);
+ if(silent){Hit(p.MiniSetBody,"Unmute");Check(!p.muted);Hit(p.MiniSetBody,"Mute");Check(p.muted);}
+ seq.Current=0;seq.Next=seq.Cues.Length;Hit(p.MiniSetBody,"Open studio");Check(!p.miniSet&&p.hearing);
+ p.MinimizeSet();Hit(p.MiniSetBody,"Stop");Check(!p.hearing&&p.sequence==null);
+ Hit(p.MiniSetBody,"Open studio");Check(!p.miniSet);return;}
+ if(mode is "landingSets" or "landingCreate" or "landingLibrary" or "landingRecent" or "landingEdit" or "landingPlay"){
+ p.page=6;p.mixes.Add(mix with{Disabled=true});width=330;Frame(p.Home);width=1200;
+ var (label,page)=mode switch{"landingSets"=>("Motif Sets",10),"landingCreate"=>("+  Create performance",0),"landingLibrary"=>("Library",4),"landingRecent"=>("View all",3),"landingEdit"=>("Edit",7),_=>("Play",6)};
+ p.packs=MappedFixture(Directory.CreateDirectory(Path.Combine(root,"home")).FullName).packs;
+ Hit(p.Home,label);Check(p.page==page&&(label!="Play"||p.playing!=null),label);return;}
+ if(mode=="armCue"){
+ p.page=9;p.prefs.ShowMovementLab=true;p.switchDelay=float.NaN;p.live=0;p.mixes.Add(mix with{Disabled=true});
+ Hit(p.MovementLab,"Capture current");Check(p.destinationId==0&&p.switchDelay==5);
+ Hit(p.MovementLab,"##toDance");Hit(p.MovementLab,"Dance");Check(p.destinationId==216);
+ p.live=216;Frame(p.MovementLab);p.live=103;Frame(p.MovementLab);
+ p.free=true;p.PlayFile(a);p.switchDelay=10;Frame(p.MovementLab);p.paused=true;Frame(p.MovementLab);
+ p.paused=false;p.switchDelay=1;Hit(p.MovementLab,"Arm switch");Check(p.transition.Active&&p.transition.Target==216);
+ Hit(p.MovementLab,"Cancel test");Check(!p.transition.Active);return;}
+ if(mode=="editMark"){
+ p.OpenSet(r);p.prefs.GuidedSets=false;p.page=10;p.head=4100;p.zoomSet=float.NaN;p.blockSec=float.NaN;
+ Action editor=()=>p.EditorBody(false);Hit(editor,"Timing");Hit(editor,"+ Marker");Check(p.work.Marks.Length==1&&p.feedback.Contains("already"));
+ p.head=2400;p.markerName="  Bridge  ";Hit(editor,"+ Marker");Check(p.work.Marks.First().Name=="Bridge");
+ p.markIndex=0;p.markerName=" ";Hit(editor,"Rename marker");Check(p.work.Marks.First().Name=="Bridge");
+ p.markerName="Break";Hit(editor,"Rename marker");Check(p.work.Marks.First().Name=="Break");
+ p.markIndex=0;Hit(editor,"Remove marker");Check(p.work.Marks.Single().At==4100);return;}
+ if(mode=="tagsExtra"){
+ var path=Path.Combine(root,"fallback.bin");
+ byte[] Utf(string value)=>Encoding.UTF8.GetBytes(value);
+ byte[] Field(string value){var bytes=Utf(value);return [..BitConverter.GetBytes(bytes.Length),..bytes];}
+ foreach(string alias in new[]{"album artist","aart","artist","©art","IART","ALBUMARTIST"}){
+ var fields=new[]{"TITLE= ","no equals","unknown=Other","©nam=One",alias+"=Singer","©alb=Album","ITRK=4/9"};
+ byte[] data=[..Field(""),..BitConverter.GetBytes(fields.Length),..fields.SelectMany(Field)];
+ File.WriteAllBytes(path,[..Utf("fLaC"),132,0,0,(byte)data.Length,..data]);
+ var tag=Tag.Read(path,root);Check(tag.Title=="One"&&tag.Artist=="Singer"&&tag.Album=="Album"&&tag.Number==4,alias);}
+ byte[] IdFrame(string name,byte[] data)=>[..Utf(name),0,0,0,(byte)data.Length,0,0,..data];
+ byte[] jpeg=[255,216,255,219,1,2,3,4,5,6,7,8];
+ byte[] payload=[..IdFrame("XXXX",[1]),..IdFrame("TALB",[3]),..IdFrame("TIT2",[1,254,255,0,65]),..IdFrame("APIC",[0,1]),..IdFrame("APIC",[1,65,0,3,0,1,0,0,..jpeg]),..new byte[10]];
+ File.WriteAllBytes(path,[73,68,51,4,0,0,0,0,0,(byte)payload.Length,..payload]);
+ var parsed=Tag.Read(path,root);Check(parsed.Title=="A"&&File.ReadAllBytes(parsed.Art).SequenceEqual(jpeg));
+ Check(Tag.Read(path,root).Art==parsed.Art);return;}
+ if(mode=="shelves"){
+ p.OpenSet(r);p.page=10;p.prefs.GuidedSets=false;p.rack=true;
+ p.trackFilter="unknown";Frame(p.RackBody);p.tracks=[];Frame(p.RackBody);p.tracks=[a,b];p.trackFilter="a";
+ p.mixes.Add(mix with{Disabled=true});Hit(p.RackBody,"Performances");Check(p.moveShelf&&!p.mapShelf);
+ p.moveFilter="missing";Frame(p.RackBody);Hit(p.RackBody,"Movements");Check(p.mapShelf&&!p.moveShelf);
+ Hit(p.RackBody,"Collapse");Hit(p.RackBody,"Standard emotes");Check(p.standardRack);
+ Hit(p.RackBody,"Mod packs");Check(!p.standardRack);Hit(p.RackBody,"Songs");Check(!p.moveShelf&&!p.mapShelf);
+ Hit(p.RackBody,"Done");Check(!p.rack);return;}
+ if(mode=="fullPlayer"){
+ p.OpenSet(r with{Audio=[],DanceOnly=true});p.page=10;p.PreviewSet(0);
+ Check(p.hearing&&p.silentClock);Hit(p.SetPlayer,"Pause");Check(p.paused);Hit(p.SetPlayer,"Resume");Check(!p.paused);
+ Hit(p.SetPlayer,"Unmute");Check(!p.muted);Hit(p.SetPlayer,"Mute");Check(p.muted);
+ var seq=p.sequence=new Sequence(p.work,0,true,Intervention.Stop,0);seq.Suspended=true;
+ Hit(p.SetPlayer,"Pause");Hit(p.SetPlayer,"Music only");Check(seq.Suspended&&!p.paused);
+ Hit(p.SetPlayer,"Resume cues");Check(!seq.Suspended);
+ Hit(p.SetPlayer,"Mini Player");Check(p.miniSet);p.RestoreSetWindow();
+ Hit(p.SetPlayer,"Stop");Check(!p.hearing&&p.sequence==null);return;}
+ if(mode=="queueCard"){
+ p.page=8;p.book=new Book(1,[pl,Playlist.Empty("Z")]);p.listQuery="missing";Frame(p.Playlists);p.listQuery="";
+ Hit(p.Playlists,"check:Favorites only");Check(p.favoriteLists);Hit(p.Playlists,"check:Favorites only");
+ Hit(p.Playlists,"Play");Check(p.queue?.ListId==pl.Id);
+ Hit(p.Playlists,"Delete");Hit(p.Playlists,"Cancel");Check(p.queue!=null&&p.book.Lists.Length==2);
+ Hit(p.Playlists,"Delete");Hit(p.Playlists,"Confirm delete");Check(p.queue==null&&p.book.Lists.Length==1&&File.Exists(a));
+ Hit(p.Playlists,"Open");Check(p.Selected?.Name=="Z");return;}
+ if(mode=="emptyShows"){
+ p.page=10;p.work=null;p.listDelete=r.Id;Hit(p.SetPage,"check:Upcoming shows only");Check(p.bookedOnly&&p.listDelete==Guid.Empty);
+ Hit(p.SetPage,"Show all sets");Check(!p.bookedOnly&&p.setQuery=="");
+ p.setError="retry";Hit(p.SetPage,"Retry loading sets");Check(p.setError.Contains("locked"),p.setError);File.WriteAllText(Path.Combine(root,"sets.json"),JsonSerializer.Serialize(p.catalog));Hit(p.SetPage,"Retry loading sets");Check(p.setError=="",p.setError);File.WriteAllText(Path.Combine(root,"playlists.json"),JsonSerializer.Serialize(p.book));p.bookError="retry";
+ Hit(p.Playlists,"Retry loading playlists");Check(p.bookError=="");return;}
+ if(mode=="reviewLoop"){
+ p.Edit(mix);p.edit=null;p.dance=new Dance("New",a,4,"Group","Base","dance","",true);
+ p.mixes.Insert(0,mix with{Disabled=true});p.seconds=7;Action review=()=>p.Fine(true);
+ Hit(review,"Preview loop");Check(p.playing!=null);p.Stop();p.seconds=.1f;Frame(review);
+ Check(!widgets.Any(x=>x.Name=="Preview loop"));Hit(review,"<  Back");Check(p.page==7);return;}
+ if(mode=="playlistStates"){
+ p.page=8;p.book=new Book(1,[pl,Playlist.Empty("Day")]);p.OpenList(pl);Action detail=()=>p.PlaylistDetail(pl);
+ Hit(detail,"Rename");p.renameText="day";Hit(detail,"Save name");Check(p.message.Contains("already")&&p.renameList);
+ Hit(detail,"Cancel");Hit(detail,"Play");Check(p.queue!=null);p.queue.Index=p.queue.Order.Length-1;
+ foreach(int repeat in new[]{0,1,2}){p.repeatMode=repeat;Frame(detail);Check(p.queue.ListId==pl.Id);}
+ p.Stop();Frame(()=>p.PlaylistDetail(p.book.Lists.Last()));return;}
+ if(mode=="restoreMod"){
+ var q=MappedFixture(Directory.CreateDirectory(Path.Combine(root,"restore")).FullName);
+ q.prefs.Hidden.Add("Venue");Hit(q.Settings,"Browse...");q.picker.Single(true,q.root);
+ Hit(q.Settings,"Hidden mod packs");Hit(q.Settings,"small:Restore##Venue");Check(q.scan!=null&&!q.prefs.Hidden.Contains("Venue"));
+ q.scan.GetAwaiter().GetResult();q.page=5;Frame(q.Panel);Check(q.scan==null&&q.packs.Count==1&&!q.packs[0].Hidden);
+ Hit(q.Settings,"Save and scan");Check(q.scan!=null);q.scan.GetAwaiter().GetResult();return;}
+ if(mode=="mapButtons"){
+ var q=MappedFixture(Directory.CreateDirectory(Path.Combine(root,"map")).FullName);var item=q.LibraryItems().First(x=>x.Source.Motion=="ambiguous");
+ q.PickMovement(item);Hit(q.MappingSteps,"Advanced details");Hit(q.MappingSteps,"Use automatic ID");Check(q.mapId==0);
+ q.live=216;Hit(q.MappingSteps,"Capture emote");Check(q.mapId==216);
+ Hit(q.MappingSteps,"Reset to defaults");Check(q.mapId==0&&!q.markDance);
+ q.live=103;Hit(q.MappingSteps,"Capture emote");q.loopTime=5;Hit(q.MappingSteps,"Save changes");Check(q.links[item.Key].Id==103);
+ q.PickMovement(item);Hit(q.MappingSteps,"Create performance");Check(q.id==103&&q.page==0&&q.seconds==5);
+ q.PickMovement(item);Hit(q.MappingSteps,"< Back");Check(q.picked==null);return;}
+ if(mode=="slotsControls"){
+ var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"slots")).FullName);q.visible=q.slotView=true;q.page=9;
+ q.slotHistory="Ready";q.slotCleanup="Restored";Hit(q.SlotsPage,"Check pair");Check(q.testCollection!=Guid.Empty,q.labInfo);
+ q.live=216;Frame(q.SlotsPage);q.labConsent=true;Frame(q.SlotsPage);q.live=0;
+ q.labPhase=12;q.slotReady=true;q.triggerBee=true;Hit(q.SlotsPage,"Start A");Check(q.labPhase==13);
+ Hit(q.SlotsPage,"Restore original");Check(q.labPhase==0);
+ foreach(var (step,live,logged,reason) in new[]{(0,0,false,"unavailable"),(0,103,true,"idle"),(1,103,true,"interrupted")}){
+ q.slotLimit=500;q.lastContextCheck=100;q.labPhase=13;q.labDue=0;q.requestUntil=0;q.slotStep=step;q.live=live;
+ q.SlotTick(100,logged);Check(q.labPhase==0&&q.labInfo.Contains(reason),q.labInfo);}
+ return;}
+ if(mode=="trackDetails"){
+ p.page=4;Action row=()=>p.TrackRow(a,false);
+ p.tags[a]=new Tag("Track","Artist","Album",5500,""){Number=3};Hit(row,"Fav");Check(p.prefs.Favorites.Contains(a));
+ Hit(row,"Fav +");Check(!p.prefs.Favorites.Contains(a));Hit(row,"Play");Check(p.playing!=null);p.Stop();
+ p.tags[a]=new Tag("Track","","",5500,"");Hit(row,"Remove");Hit(row,"Cancel");Check(p.removing==null);
+ var loose=FixtureWave(p.home,"loose.wav",500);Action single=()=>p.TrackRow(loose,false);Hit(single,"Remove");Hit(single,"Confirm removal");
+ p.indexing?.GetAwaiter().GetResult();Check(p.prefs.Removed.Contains(loose)&&File.Exists(loose));
+ Action hidden=()=>{ImGui.SetNextItemOpen(true);p.ManageRemoved();};Hit(hidden,"Restore");Check(p.tracks.Contains(loose)&&!p.prefs.Removed.Contains(loose));return;}
+ if(mode=="categoryRestore"){
+ p.prefs.Exclusions.Add(new("One","Group"));p.prefs.Exclusions.Add(new("Two","Group","Solo"));
+ Hit(p.ManageHidden,"Hidden categories");Hit(p.ManageHidden,"small:Restore##category0");Check(p.prefs.Exclusions.Single().Option=="Solo");
+ Hit(p.ManageHidden,"small:Restore##category0");Check(p.prefs.Exclusions.Count==0);return;}
+ if(mode=="pairConsent"){
+ var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"consent")).FullName);
+ q.work=PairFixture(q);q.testUnlock=_=>true;q.hostExists=_=>true;q.library=q.beeOptions.ToList();
+ foreach(var item in q.beeOptions)q.links[item.Key]=new(216,"",5,false);
+ q.OpenPair(0);Check(q.pendingPair!=null&&!q.PairChecked);
+ q.unlockCheck=()=>true;FixtureWave(q.home,"local.wav",25000);Hit(q.PairPanel,"Recheck");Check(q.PairChecked,q.pairMusic+q.pairTiming+q.pairHosts);
+ q.live=103;Hit(q.PairPanel,"check:This collection");Hit(q.PairPanel,"Prepare slots");Check(q.labPhase==0,"busy");
+ q.live=0;q.labPhase=12;q.slotReady=false;q.triggerBee=true;Hit(q.PairPanel,"Perform prepared");Check(!q.pairLive);
+ q.live=216;q.slotReady=true;Hit(q.PairPanel,"Perform prepared");Check(!q.pairLive);
+ Hit(q.PairPanel,"Back to editor");Check(q.pendingPair==null);return;}
+ if(mode=="slotFailures"){
+ var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"errors")).FullName);q.slotView=true;
+ foreach(var scenario in new[]{"noUnlock","decline","early","left","locked","pending"}){
+ q.labPhase=13;q.visible=true;q.slotLimit=1000;q.lastContextCheck=100;q.live=0;q.slotStep=0;q.requestUntil=0;q.labDue=0;q.slotView=true;
+ int requests=0;q.unlockCheck=()=>scenario!="noUnlock";q.requestSlot=_=>{requests++;return false;};
+ if(scenario=="early")q.labDue=500;if(scenario=="left")q.slotView=false;
+ if(scenario=="locked")q.visible=false;if(scenario=="pending")q.requestUntil=300;
+ q.VerifyPair();q.SlotTick(110,true);
+ Check(requests==(scenario=="decline"?1:0),scenario+" "+q.labInfo);
+ Check(q.labPhase==(scenario is "pending" or "early"?13:0),scenario);}
+ return;}
+ if(mode=="tempoReady"){
+ // Use a predecoded click track so worker scheduling cannot determine which UI path runs.
+ p.OpenSet(r with{Audio=[r.Audio[0],r.Audio[1] with{Ms=55000,InMs=400,SourceMs=60000}]});
+ p.tempoIndex=1;p.gridMeter=4;var samples=new float[15000];
+ for(int k=150;k<samples.Length;k+=125)samples[k]=(k-150)%500==0?1:.45f;
+ p.shapes[p.Resolve(p.work.Audio[1].Song)]=new Peaks(samples,.004f,1);
+ Frame(p.TempoPanel);Check(p.tempoTask!=null,"job scheduled");
+ var guess=p.tempoTask.GetAwaiter().GetResult();Check(guess!=null&&Math.Abs(guess.Bpm-120)<.12,"known tempo");
+ Hit(p.TempoPanel,"Use estimate");Check(Math.Abs(p.gridTempo-120)<.12&&Math.Abs(p.gridAnchor-5200)<15,"track offset");
+ Hit(p.TempoPanel,"Half BPM");Check(Math.Abs(p.gridTempo-60)<.1);
+ Hit(p.TempoPanel,"Double BPM");Check(Math.Abs(p.gridTempo-120)<.12);return;}
+ if(mode is "silentSaveCopy" or "silentSaveCancel"){
+ p.page=10;p.OpenSet(r);p.StoreSet();var before=Hash(p.setsPath);
+ p.ApplySet(r with{Moves=[new(216,"Encore",9000,2000)]});
+ Hit(p.SetPage,"More");Hit(p.SetPage,"Duplicate");Check(p.feedback.Contains("before duplicating")&&Hash(p.setsPath)==before);
+ Hit(p.SetPage,"Save *");Check(p.PendingWarning("editor")&&Hash(p.setsPath)==before);
+ Hit(p.SetPage,"Cancel##editor");Check(p.warnDraft==null&&Hash(p.setsPath)==before);
+ Hit(p.SetPage,"Save *");p.workName="Afterparty";Frame(p.SetPage);
+ Check(!widgets.Any(x=>x.Name.StartsWith("Save anyway"))&&Hash(p.setsPath)==before);
+ Hit(p.SetPage,"Save *");Hit(p.SetPage,"Save anyway##editor");
+ var saved=SetCatalog.Read(p.setsPath).Sets.Single();Check(saved.Id==r.Id&&saved.Name=="Afterparty"&&saved.SilentMs==1000);
+ Hit(p.SetPage,"More");Hit(p.SetPage,"Duplicate");Check(p.PendingWarning("duplicate"));
+ if(mode=="silentSaveCancel"){Hit(p.SetPage,"Cancel##duplicate");Check(SetCatalog.Read(p.setsPath).Sets.Length==1);return;}
+ Hit(p.SetPage,"Save anyway##duplicate");var both=SetCatalog.Read(p.setsPath).Sets;
+ Check(both.Length==2&&both.Select(x=>x.Id).Distinct().Count()==2&&both.All(x=>x.SilentMs==1000));return;}
+ if(mode=="scheduleFromEditor"){
+ p.page=10;p.OpenSet(r);Hit(p.SetPage,"More");Hit(p.SetPage,"Schedule...");Check(p.bookingSet==r.Id);
+ Hit(p.BookingPopup,"Cancel");Hit(p.SetPage,"< Sets");Check(p.work==null&&p.catalog.Sets.Single()==r);return;}
+ if(mode=="backupFlow"){
+ var dir=Directory.CreateDirectory(Path.Combine(root,"backup-ui")).FullName;
+ var q=BackupFixture(dir);q.indexing?.GetAwaiter().GetResult();q.OpenSet(null);q.edit=mix;
+ q.hearing=true;Frame(q.BackupControls);Check(!widgets.Any(x=>x.Name=="Back up now"));q.hearing=false;
+ Hit(q.BackupControls,"Back up now");q.backupJob.GetAwaiter().GetResult();q.PollBackup();
+ Hit(q.BackupControls,"Refresh");var file=q.recoveryPoints.First();Hit(q.BackupControls,"Review");Check(q.restorePreview!=null);
+ Hit(q.BackupControls,"Cancel restore");Check(q.restorePreview==null);
+ Hit(q.BackupControls,"Choose backup");q.picker.Single(false,file);Check(q.restorePreview==null);
+ q.picker.Single(true,file);Hit(q.BackupControls,"Confirm restore");q.backupJob.GetAwaiter().GetResult();q.PollBackup();
+ Check(q.reloadNeeded&&SetCatalog.Read(q.setsPath).Sets.Length==1,q.backupNote);return;}
+ if(mode is "performanceUIBack" or "performanceUISave"){
+ p.Edit(mix);p.seconds=0;Frame(p.Editor);Check(!widgets.Any(x=>x.Name=="Loop selection"));
+ p.seconds=6;p.cue=p.end;Hit(p.Editor,"From cue");Check(p.message.Contains("within"));
+ p.cue=1;Hit(p.Editor,"From cue");Check(p.studioListen&&p.selectionListen);p.EndListen();
+ Hit(p.Editor,"Loop selection");Check(p.selectionListen);p.EndListen();
+ Hit(p.Editor,"Preview dance");Check(!p.selectionListen&&p.playing!=null);p.EndListen();
+ if(mode=="performanceUIBack"){Hit(p.Editor,"< Back");Check(p.page==3);return;}
+ Hit(p.Editor,"Review  >");Check(p.page==2);p.assignmentsLocked=true;Frame(p.Content);Check(!widgets.Any(x=>x.Name=="Save performance"));
+ p.assignmentsLocked=false;Hit(p.Content,"Save performance");Check(p.page==3&&p.mixes.Single().Duration==6);return;}
+ if(mode=="layoutPaths"){
+ p.page=10;p.prefs.GuidedSets=true;p.OpenSet(r);Hit(p.LayoutEditor,"##guideStep2");Check(p.guideStep==2);
+ Hit(p.LayoutEditor,"##guideStep0");Check(p.guideStep==0);
+ p.OpenSet(Routine.New("Empty"));p.guideStep=2;Frame(p.LayoutEditor);Check(p.guideStep==0);
+ Hit(p.LayoutEditor,"Start without music");Check(p.work.NoSong);p.guideStep=2;Frame(p.LayoutEditor);Check(p.guideStep==1);
+ p.guideStep=0;Hit(p.LayoutEditor,"Continue without music");Check(p.guideStep==1);
+ p.OpenSet(r);p.prefs.GuidedSets=false;p.rack=false;width=800;p.chosen=0;Frame(p.LayoutEditor);
+ width=420;Hit(p.LayoutEditor,"Movement library");Check(p.work==r);width=1100;p.rack=true;Frame(p.LayoutEditor);return;}
+ if(mode=="editorPaths"){
+ p.OpenSet(r with{Audio=[],DanceOnly=true});p.page=10;p.prefs.GuidedSets=false;
+ Action editor=()=>p.EditorBody(false);p.head=p.work.Length;Hit(editor,"Preview timing");Check(p.hearing&&p.head==0);
+ Hit(editor,"Stop preview");Check(!p.hearing);Hit(editor,"Run set");p.broadcast=true;Frame(editor);p.broadcast=false;Hit(editor,"Cancel");Frame(editor);
+ p.PreviewSet(0);p.sequence=new Sequence(p.work,0,true,Intervention.Stop,0);Hit(editor,"Stop set");Check(!p.hearing);
+ p.speedEdit=true;Frame(editor);p.speedEdit=false;p.blockSec=float.NaN;p.mixes.Clear();p.live=0;Hit(editor,"+ Movement");Frame(editor);Check(p.blockSec==8);return;}
+ if(mode=="labUI"){
+ Frame(p.BeeLab);var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"beeui")).FullName);
+ q.beeOptions=null;q.library=new(){q.beeA,q.beeB};q.labResult="Restored";Hit(q.BeeLab,"Check pair");Check(q.testCollection!=Guid.Empty);
+ Hit(q.BeeLab,"check:I confirm");Hit(q.BeeLab,"Start 24");Check(q.labPhase!=0,q.labInfo);
+ q.labPhase=2;Frame(q.BeeLab);Hit(q.BeeLab,"Restore original");Check(q.labPhase==0);
+ using var noPlayer=WithServices(Path.Combine(root,"rate"),new());Hit(noPlayer.RatePage,"75%");Check(noPlayer.ratePercent==75);
+ Hit(noPlayer.RatePage,"Apply for");Check(!noPlayer.rateActive);noPlayer.rateTimeline=1;noPlayer.rateActive=true;Frame(noPlayer.RatePage);
+ noPlayer.matchedSlot=true;Hit(noPlayer.RatePage,"Restore speed");Check(!noPlayer.rateActive);return;}
+ if(mode=="loopSwitch"){
+ Action switches=()=>p.PlaybackModes(450);p.free=true;p.page=8;Frame(switches);p.page=4;
+ bool initial=p.repeat;Hit(switches,"Loop:");Check(initial!=p.repeat);p.PlayFile(a);
+ Hit(switches,"Loop:");Check(p.repeat==initial&&p.score.Loop==initial);
+ p.selectionListen=true;Hit(switches,"Loop:");Check(p.repeat==initial);p.selectionListen=false;p.preview=false;Frame(switches);
+ p.Stop();p.StartQueue(pl);int current=p.repeatMode;Hit(switches,"Loop:");Check(current!=p.repeatMode);p.paused=true;Frame(p.Player);return;}
+ if(mode is "airUIInvalid" or "airUIAudience" or "airUILeave" or "airUIFailure" or "airUIDrain" or "airUITail" or "airUIHost" or "airUICast" or "airUIOffline" or "airUICopyHost" or "airUICopySet" or "airUIWindow" or "airUIReady" or "airUIHidden" or "airUIUnreadable"){
+ using var stop=new CancellationTokenSource();
+ AirRoom Room(bool host=false){
+ var stub=(AirRoom)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AirRoom));
+ void Set(string field,object value)=>typeof(AirRoom).GetField(field,System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.Instance).SetValue(stub,value);
+ Set("cancel",stop);Set("Host",host);Set("Buffer",new BufferedWaveProvider(new WaveFormat(44100,16,1)));
+ Set("Start",new TaskCompletionSource<int>());stub.Index=1;stub.Status="Test";stub.Ready=true;return stub;}
+ p.OpenSet(r);p.page=12;
+ if(mode=="airUIOffline"){
+ p.air=null;p.cast=Room(true);p.CastTick();Check(p.cast!=null);
+ p.cast.Failed=true;p.CastTick();Check(p.broadcast&&p.cast==null&&p.castNote.Contains("unavailable"));return;}
+ if(mode=="airUIInvalid"){
+ p.relayUrl="invalid";Hit(p.LivePage,"Watch & Listen");Check(p.air==null&&p.airNote!="");Hit(p.LivePage,"Create demo");Check(p.air==null);
+ p.broadcast=p.permission=true;Hit(p.BroadcastSetup,"Create broadcast room");Check(p.cast==null&&p.castNote!="");return;}
+ var room=p.air=Room();
+ if(mode=="airUICopyHost"){
+ p.air=Room(true);p.air.Code="test-invite";Hit(p.LivePage,"Copy room code");Check(p.copiedCode=="test-invite");p.LeaveLive();return;}
+ if(mode=="airUIHidden"){
+ p.visible=false;Frame(p.Draw);Check(p.Listening);p.LeaveLive();return;}
+ if(mode=="airUIWindow"){
+ p.visible=false;p.prefs.LockMini=true;Frame(p.Player);CloseMiniWindow(p.AudienceWindow);Check(!p.Listening);return;}
+ if(mode=="airUIUnreadable"){
+ p.air=null;p.broadcast=p.permission=true;p.cast=Room(true);
+ File.WriteAllText(a,"not audio");p.StartSet(new Sequence(r,0,false,Intervention.Stop,0),0);
+ Check(!p.hearing&&p.cast==null&&p.feed==null,p.feedback);return;}
+ if(mode=="airUIReady"){
+ p.air=null;p.broadcast=true;p.cast=Room(true);p.permission=true;Frame(p.ShowRun);Check(widgets.Any(x=>x.Name=="Perform in game"));
+ p.cast.Done=true;p.StartSet(new Sequence(r,0,false,Intervention.Stop,0),0);Check(!p.hearing&&p.feedback.Contains("Prepare"));p.EndCast();return;}
+ if(mode=="airUICopySet"){
+ p.air=null;p.cast=Room(true);p.broadcast=true;p.cast.Code="test-set";Hit(p.BroadcastSetup,"Copy room code");Check(p.copiedCode=="test-set");
+ p.feed=new SetFeed([],1000,0);p.compatNote="Idle";p.copiedCode=null;Hit(p.CastBar,"Copy code");Check(p.copiedCode=="test-set");
+ Hit(p.CompatibilitySetup,"Close room");Check(p.cast==null&&p.feed==null);return;}
+ if(mode=="airUIAudience"){
+ Action bar=()=>p.AudienceBar(false);p.followDance=true;Hit(bar,"Stop following");Check(!p.followDance);
+ Hit(bar,"Mini player");Check(!p.visible);p.packs=MappedFixture(root).packs;Hit(()=>p.AudienceBar(true),"Open Motif");Check(p.visible);
+ room.SetFormat=true;Hit(bar,"Leave room");Frame(bar);Check(!p.Listening&&stop.IsCancellationRequested);return;}
+ if(mode=="airUILeave"){Hit(p.LivePage,"Leave room");Check(!p.Listening&&stop.IsCancellationRequested);return;}
+ if(mode=="airUIFailure"){p.compareActor=1;room.Failed=true;p.LiveTick();Check(p.airNote=="Test"&&p.air==null&&p.compareActor==0);return;}
+ if(mode=="airUIDrain"){
+ room.SetFormat=true;p.LiveTick();Check(p.speaker==null);room.Done=true;p.drainAt=long.MaxValue;p.LiveTick();Check(p.air!=null);
+ p.drainAt=0;p.LiveTick();Check(p.air==null&&p.airNote=="Test");return;}
+ if(mode=="airUITail"){
+ try{room.Buffer.AddSamples(new byte[2000],0,2000);p.LiveTick();Check(p.speaker==null);
+ room.Done=true;p.drainAt=long.MaxValue;p.LiveTick();Check(p.speaker!=null);p.speaker.Stop();p.LiveTick();Check(p.air==null&&p.airNote.Contains("stopped"));}
+ finally{p.LeaveLive();}return;}
+ if(mode=="airUIHost"){p.broadcast=true;Hit(p.BroadcastSetup,"Leave room");Check(!p.Listening);return;}
+ p.air=null;p.cast=Room(true);p.feed=new SetFeed([],1000,0);p.hearing=true;p.sequence=TestRun();p.sequence.Compatible=true;
+ p.bridge=new Bridge();Hit(p.CastBar,"Stop sharing");Check(!p.sequence.Compatible&&p.bridge==null);
+ Hit(p.CastBar,"End broadcast");Check(p.cast==null&&p.feed==null&&stop.IsCancellationRequested);return;}
+ if(mode=="panelStates"){
+ p.page=10;p.OpenSet(r with{Speeds=[new(0,75)]});p.hearing=true;p.workName=null;
+ var seq=p.sequence=new Sequence(p.work,0,false,Intervention.Rejoin,0);
+ seq.Step(1000,0,100,_=>true);Check(seq.Waiting);Frame(p.Panel);Frame(p.MiniSetBody);
+ seq.Interrupt("test");Check(seq.AutoRejoin);p.castNote="waiting";Frame(p.MiniSetBody);Frame(p.Panel);
+ seq.Interrupt("stop",true);seq.SpeedBlocked=true;seq.Next=seq.Cues.Length;Frame(p.Panel);
+ p.sequence=new Sequence(p.work,0,true,Intervention.Pause,0){Trial=new SyncTrial(p.work,true)};Frame(p.Panel);
+ p.sequence=null;p.playing=mix;Frame(p.MiniSetBody);p.playing=null;p.hearing=false;p.feedback="";Frame(p.MiniSetBody);Check(p.work.Moves.Length==3);return;}
+ if(mode=="rateSwitch"){
+ p.OpenSet(r);p.page=10;p.prefs.GuidedSets=false;Action draw=()=>p.EditorBody(false);
+ p.live=123;Hit(draw,"+ Movement");Hit(draw,"Current emote");Check(p.work.Moves.Any(x=>x.Id==123)||p.gapOffer!=null);return;}
+ if(mode=="gridUI"){
+ p.OpenSet(r with{Grid=null});p.head=500;Action grid=()=>p.ChoreoTools(true);Hit(grid,"Beat grid");p.head=720;Hit(grid,"Use playhead");
+ Hit(grid,"Apply grid");Check(p.work.Grid?.Origin==720);p.tempoTask?.GetAwaiter().GetResult();
+ Hit(grid,"120 BPM");Hit(grid,"Remove grid");Check(p.work.Grid==null);p.tempoTask?.GetAwaiter().GetResult();return;}
+ if(mode is "windowExitLostAudio" or "windowExitSet" or "windowExitQueue" or "windowExitPreview" or "windowExitFree" or "windowExitSong" or "windowExitDraft" or "windowExitPose"){
+ p.page=3;p.visible=true;p.free=false;
+ if(mode=="windowExitSet"){p.page=10;p.OpenSet(r with{Audio=[],DanceOnly=true});p.PreviewSet(0);}
+ if(mode=="windowExitQueue"){p.page=8;p.StartQueue(pl);}
+ if(mode=="windowExitPreview")p.Listen(mix);
+ if(mode=="windowExitFree"){p.free=true;p.PlayFile(a);}
+ if(mode=="windowExitLostAudio"){p.free=true;p.preview=true;p.playing=null;}
+ if(mode=="windowExitSong")p.PlayFile(a);
+ if(mode=="windowExitDraft"){p.page=10;p.OpenSet(r);}
+ if(mode=="windowExitPose"){p.poseBlock=r.Moves[0];p.pose.Playing=true;}
+ void Studio(V mouse,int button=-1){
+ io.AddMousePosEvent(mouse.X,mouse.Y);if(button>=0)io.AddMouseButtonEvent(0,button==1);
+ ImGui.NewFrame();ImGui.SetNextWindowPos(new V(50,50));ImGui.SetNextWindowSize(new V(1250,1050));p.Draw();ImGui.Render();}
+ Studio(new V(-10,-10));Studio(new V(-10,-10));var close=p.closePoint;Studio(close);Studio(close,1);Studio(close,0);
+ Check(p.message=="",p.message);
+ if(mode=="windowExitSet"){Check(p.visible&&p.miniSet&&p.hearing);return;}
+ if(mode=="windowExitLostAudio")Check(!p.preview);
+ Check(!p.visible,"window still visible "+close);Check(p.poseBlock==null);
+ Check((p.playing!=null)==(mode is "windowExitQueue" or "windowExitFree"),"audio policy");return;}
+ if(mode=="timelineGrid"){
+ p.OpenSet(r with{Marks=[new(300,"before"),new(5200,"middle"),new(9200,"after")]});
+ p.zoomSet=4;p.windowStart=4000;p.snapSet=false;V pt=default;
+ void Click(float fraction,int y){
+ Action timeline=()=>{pt=ImGui.GetCursorScreenPos()+new V((p.W-2*p.s)*fraction,y*p.s);p.SetTimeline();};
+ Frame(timeline);Frame(timeline,pt);Frame(timeline,pt,1);Frame(timeline,pt,0);}
+ Click(.72f,164);Check(p.markIndex==-1);Click(.22f,159);Check(p.markIndex==-1);
+ Click(.82f,110);Check(p.chosen==-1);Click(.6f,60);Click(.6f,60);Check(p.cutIndex==1,"double click");
+ p.OpenSet(r with{Audio=[new(new(Guid.NewGuid(),"not-found.wav"),3600000)],Grid=new(400,0,1)});width=360;
+ Frame(()=>p.SetTimeline());Check(p.work.Length==3600000);return;}
+ if(mode=="tempoEdges"){
+ p.OpenSet(r);foreach(int idx in new[]{-1,2}){p.tempoIndex=idx;Frame(p.TempoPanel);Check(p.tempoTask==null);}
+ p.tempoIndex=0;p.shapes[p.Resolve(r.Audio[0].Song)]=null;Frame(p.TempoPanel);Check(p.tempoTask==null);
+ p.tempoTask=Task.FromException<TempoGuess>(new IOException("bad waveform"));Frame(p.TempoPanel);Check(!widgets.Any(x=>x.Name=="Use estimate"));
+ p.tempoTask=Task.FromResult<TempoGuess>(null);Frame(p.TempoPanel);Check(!widgets.Any(x=>x.Name=="Use estimate"));return;}
+ if(mode=="rangeButtons"){
+ p.OpenSet(r);p.chosen=0;var block=r.Moves[0] with{Range=new DanceRange(150,800),LoopMs=1000,Timing=TimingMode.Fit};
+ Action trim=()=>p.TrimDance(block,1000);Hit(trim,"Trim dance");Check(p.danceStart==150&&p.danceEnd==800);
+ Hit(trim,"Cancel");block=block with{Range=null};Action unknown=()=>p.TrimDance(block,0);Hit(unknown,"Trim dance");Check(p.danceEnd==1000);Hit(unknown,"Cancel");
+ p.danceStart=0;p.danceEnd=1200;p.fitDance=false;Action editor=()=>p.RangeEditor(block,1000,false);Hit(editor,"Apply range");Check(p.work.Moves[0].Timing==TimingMode.Fit);
+ block=p.work.Moves[0];Hit(editor,"Clear range");Check(p.work.Moves[0].Range==null);return;}
+ if(mode=="shelfUI"){
+ p.page=11;p.returnToSet=true;Hit(p.MovementPage,"Back to Set");Check(p.page==10);
+ p.page=11;p.linkError="attention";p.libraryNotice="loaded";Hit(p.MovementPage,"Standard emotes");Check(p.standardLibrary);
+ Hit(p.MovementPage,"Mod packs");Check(!p.standardLibrary);p.root=Directory.CreateDirectory(Path.Combine(root,"packs")).FullName;
+ Hit(p.MovementPage,"Rescan");p.scan.GetAwaiter().GetResult();Frame(p.MovementPage);Check(p.scan!=null);return;}
+ if(mode=="quickGame"){
+ p.OpenSet(r with{Moves=[]});p.standard=Enumerable.Range(1,32).Select(i=>new GameEmote(i,"Emote"+i,"Dance","/e"+i)).ToArray();
+ Hit(p.QuickMovements,"Standard emotes");Frame(p.QuickMovements);Check(widgets.Count(x=>x.Name.Contains("###game"))==24);
+ p.quickFind="/e32";Hit(p.QuickMovements,"Emote32");Check(p.work.Moves.Single().Id==32);
+ Hit(p.QuickMovements,"Mod packs");Check(!p.standardQuick);return;}
+ if(mode=="invalidLoops"){
+ var q=MappedFixture(root);var item=q.LibraryItems().First();
+ foreach(float value in new[]{float.NaN,float.PositiveInfinity,-2f,4000f}){
+ q.links[item.Key]=new(216,"",value,false);q.PickMovement(item with{Source=item.Source with{Seconds=value}});
+ Check(q.loopTime==0&&q.detectedLoop==0);}
+ return;}
+ if(mode=="contentPaths"){
+ p.page=13;p.profileNotice="Profile warning";p.message="Notice 10%";Hit(p.Content,"small:x");Check(p.message=="");
+ p.page=9;p.prefs.ShowMovementLab=true;Frame(p.Content);Check(p.page==9);
+ p.page=10;p.OpenSet(r);p.OpenCut(0);Frame(p.SetPage);Check(p.cutIndex==0);return;}
+ if(mode=="pushPreview"){
+ p.Listen(mix);p.Advance(103);Check(p.playing==mix);
+ p.output.Stop();p.score.Completed=true;p.Advance(103);Check(p.playing==null);
+ p.live=103;p.PlayFile(a);p.free=false;p.Advance(103);Check(p.preview);
+ p.Advance(0);Check(p.preview);p.Advance(216);Check(p.playing==mix&&!p.preview);
+ p.output.Stop();p.score.Completed=true;p.Advance(216);Check(p.playing==null);
+ p.PlayFile(b);p.output.Stop();p.score.Completed=true;p.Advance(0);Check(p.playing==null);
+ p.free=true;p.Listen(mix);p.output.Stop();p.score.Completed=true;p.Advance(0);Check(p.playing==null);return;}
+ if(mode=="pushRun"){
+ p.ChooseRunMode(1);p.compatConsent=true;
+ foreach(int index in new[]{-1,ModeLabels.Length,1}){p.ChooseRunMode(index);Check(p.RunMode==1&&p.compatConsent);}
+ p.cast=(AirRoom)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AirRoom));p.ChooseRunMode(2);Check(p.RunMode==1&&p.compatConsent);p.cast=null;return;}
+ if(mode=="pushBeat"){
+ p.marks=[0];p.MarkBeat(.001f);Check(p.marks.Length==1);
+ p.marks=Enumerable.Range(0,256).Select(x=>(float)x).ToArray();p.MarkBeat(300);Check(p.message.Contains("256")&&p.marks.Length==256);return;}
+ if(mode=="pushHide"){
+ Directory.CreateDirectory(p.prefsPath+".tmp");
+ foreach(var key in new[]{new Exclusion("Pack"),new Exclusion("Pack","Group")}){
+ try{p.HideBranch(key);Check(false,"expected failed write");}catch(UnauthorizedAccessException){}
+ Check(!p.prefs.Hidden.Contains(key.Pack)&&!p.prefs.Exclusions.Contains(key));}return;}
+ if(mode=="pushSort"){
+ p.tags[a]=new("Song","Artist","Album",100,null);
+ Check(p.SortField(a,true)=="Artist"&&p.SortField(a,false)=="Album");
+ Check(p.SortField(b,true)=="\uffff"&&p.SortField(b,false)=="\uffff");return;}
+ if(mode=="pushSync"){
+ Hit(p.SyncCheck,"Sample now");Check(p.syncTime!="");
+ p.publishOnce=true;Hit(p.SyncCheck,"Publish current");Check(!p.publishOnce&&p.publishMessage!="");
+ Hit(p.SyncCheck,"Clear");Check(p.publishMessage==""&&p.syncTime=="");return;}
+ if(mode=="pushTrial"){
+ var trial=new SyncTrial(r,true);Action display=()=>p.SyncPanel(trial);Frame(display);
+ long now=Environment.TickCount64;p.paused=true;trial.Update(now-5000,0,true);trial.Update(now-4500,0,true);Frame(display);
+ trial.Update(now-400,0,true);trial.Update(now,0,true);Frame(display);
+ Hit(display,"Drop updates");Check(trial.SilentUntil>now);Frame(display);return;}
+ if(mode=="pushShelf"){
+ p.library=[];Frame(p.MovementShelf);p.allSetAnimations=true;Frame(p.MovementShelf);
+ p.mappingFilter="missing";Frame(p.MovementShelf);Check(p.ShelfRows().Count==0);return;}
+ if(mode is "pushBookCurrent" or "pushBookLast"){
+ var other=r with{Id=Guid.NewGuid(),Name="Other"};p.catalog=new SetCatalog(1,[r,other]);
+ p.setError="Unavailable";Frame(p.ScheduleHome);p.setError="";
+ if(mode=="pushBookCurrent")p.OpenSet(r);
+ Hit(p.Agenda,"+ Booking");Check(p.bookingSet==(p.work==null?other.Id:r.Id));return;}
+ if(mode is "pushHomeSmall" or "pushHomeCreate"){
+ width=mode=="pushHomeSmall"?380:1200;p.tracks=[];p.packs=MappedFixture(root).packs;
+ if(mode=="pushHomeSmall"){Hit(p.Home,"Motif Sets");Check(p.page==10);}
+ else{Hit(p.Home,"+  Create");Check(p.page==0&&p.edit==null);}return;}
+ if(mode=="pushDrop"){
+ p.OpenSet(r with{Audio=[]});p.heldFile=a;V pt=default;
+ Action lane=()=>{pt=ImGui.GetCursorScreenPos()+new V(100,20);p.EmptyLane();};
+ Frame(lane);Frame(lane,pt);Frame(lane,pt,1);Frame(lane,pt,0);Check(p.heldFile==null&&p.work.Audio.Length==1,p.feedback);return;}
+ if(mode=="pushFloat"){
+ p.page=10;p.OpenSet(r);p.chosen=0;Action trim=()=>p.TrimDance(r.Moves[0],1200);
+ Hit(trim,"Trim dance");Hit(trim,"Detach");Hit(p.FloatingEditor,"Mini +");Check(p.miniStudio);
+ Hit(p.FloatingEditor,"Edit range");Check(!p.miniStudio);
+ Hit(p.FloatingEditor,"Mini +");Hit(p.FloatingEditor,"Discard");Check(p.floatingBlock==null&&p.work==r);return;}
+ if(mode is "pushSequenceAway" or "pushSequenceClosed"){
+ p.OpenSet(r with{Audio=[],DanceOnly=true});p.page=10;p.PreviewSet(0);
+ p.sequence=new Sequence(p.work,0,true,Intervention.Pause,0){Trial=new SyncTrial(p.work,true)};
+ p.Advance(0);Check(p.hearing);
+ if(mode=="pushSequenceAway")p.page=1;else p.visible=false;
+ p.SequenceTick();Check(!p.hearing&&p.sequence==null);return;}
+ if(mode is "pushPairStop" or "pushPairAway" or "pushPairLost" or "pushPairLocked" or "pushPairCopy" or "pushPairLaunchTimeout" or "pushPairLaunchHost" or "pushPairLaunchMap" or "pushPairLaunchRoomLost" or "pushPairUnlock" or "pushPairMonitor" or "pushPairChecks" or "pushPairMini" or "pushPairRollback" or "pushPairTiming"){
+ var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"replace")).FullName);
+ q.visible=true;q.page=10;q.OpenSet(PairFixture(q));q.muted=true;
+ foreach(var option in q.beeOptions)File.WriteAllBytes(option.Source.File,SlotFixture());
+ try{q.testUnlock=_=>true;q.hostExists=_=>true;q.library=q.beeOptions.ToList();
+ foreach(var item in q.beeOptions)q.links[item.Key]=new(216,"",5,false);
+ FixtureWave(q.home,"local.wav",25000);q.unlockCheck=()=>true;
+ Hit(q.ShowRun,"Emote Replacements");Check(q.PairChecked&&q.PairMode,q.feedback+q.labInfo);
+ Frame(q.SetPage);
+ if(mode=="pushPairUnlock"){
+ typeof(Plugin).GetField("sheets",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).SetValue(q,ServiceDouble.Make(typeof(IDataManager),(m,args)=>throw new IOException("offline")));
+ Check(q.ReadyHosts());q.testUnlock=id=>id==q.pendingPair.First.Id;Check(!q.ReadyHosts());
+ q.testUnlock=_=>false;Check(!q.ReadyHosts());return;}
+ if(mode=="pushPairRollback"){
+ q.labConsent=true;q.PrepareSlots(0);Check(q.lab.Applied,q.labInfo);
+ var api=(MockRedirect)q.penApi;api.failRemove=true;q.RestoreLab("stop");Check(q.lab.Applied&&q.feedback.Contains("Restore pending"));
+ api.failRemove=false;q.LabTick(q.nextRetry+1,true);Check(!q.lab.Applied);return;}
+ if(mode=="pushPairTiming"){
+ q.pairFrom=q.pendingPair.Routed.Length-1;Frame(q.PairPanel);q.pairReview="Rehearse";Frame(q.PairPanel);
+ q.work=q.work with{Audio=[],DanceOnly=true};Frame(q.PairPanel);Check(q.PairMode);return;}
+ if(mode=="pushPairMonitor"){
+ q.pairLive=true;q.hearing=true;q.sequence=new Sequence(q.work,0,false,Intervention.Stop,0);
+ q.labPhase=12;q.slotLimit=0;q.SequenceTick();Check(!q.PairMode&&!q.hearing);return;}
+ if(mode=="pushPairChecks"){
+ q.hostExists=_=>false;q.VerifyPair();Check(q.pairHosts!="",q.labInfo);
+ q.hostExists=_=>true;q.pairFrom=q.work.Length;q.VerifyPair();Check(q.pairTiming!="",q.labInfo);return;}
+ if(mode=="pushPairMini"){
+ q.pairLive=true;q.hearing=true;q.sequence=new Sequence(q.work,0,false,Intervention.Stop,0);Hit(q.MiniSetBody,"Stop slots");Check(!q.PairMode&&!q.hearing);return;}
+ if(mode=="pushPairStop"){q.pairLive=true;Hit(q.SetPage,"Stop and restore");Check(!q.PairMode&&!q.pairLive);return;}
+ q.labConsent=true;Hit(q.PairPanel,"Prepare slots");Check(q.labPhase==10,q.labInfo);
+ long now=Environment.TickCount64;
+ if(mode=="pushPairAway")q.page=1;
+ if(mode=="pushPairLost")File.Delete(q.pendingPair.Items.First().Source.File);
+ if(mode=="pushPairLocked")q.unlockCheck=()=>false;
+ if(mode=="pushPairCopy")File.Delete(q.slotB.Values.First());
+ if(mode is "pushPairLaunchTimeout" or "pushPairLaunchHost" or "pushPairLaunchMap" or "pushPairLaunchRoomLost"){
+ q.labPhase=12;q.triggerBee=q.slotReady=true;q.live=0;
+ if(mode=="pushPairLaunchRoomLost"){q.broadcast=true;q.permission=true;q.cast=null;q.LaunchPair();Check(!q.PairMode&&!q.hearing&&q.feedback.Contains("Prepare a broadcast"),q.feedback);return;}
+ if(mode=="pushPairLaunchTimeout")q.slotLimit=0;
+ if(mode=="pushPairLaunchHost")q.unlockCheck=()=>false;
+ if(mode=="pushPairLaunchMap")((MockRedirect)q.penApi).Map.Clear();
+ Hit(q.PairPanel,"Perform prepared");Check(!q.PairMode&&!q.hearing,q.labInfo);return;}
+ q.SlotTick(now,true);Check(!q.PairMode,q.labInfo);return;
+ }finally{q.Stop();q.shapeJob?.GetAwaiter().GetResult();q.analysis?.GetAwaiter().GetResult();}}
+ if(mode=="pushDelete"){Hit(p.SetPage,"Delete");Check(p.listDelete==r.Id&&p.catalog.Sets.Length==1);return;}
+ if(mode=="pushPlayer"){
+ p.Listen(mix);Hit(p.Player,"Unmute");Check(!p.muted);Hit(p.Player,"Mute");Check(p.muted);
+ p.paused=true;Frame(p.Player);p.Stop();p.live=216;p.Begin(mix,false);Frame(p.Player);Check(!p.preview);return;}
+ if(mode=="pushWorlds"){
+ typeof(Plugin).GetField("sheets",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).SetValue(p,ServiceDouble.Make(typeof(IDataManager),(m,args)=>throw new IOException("offline")));
+ p.fixtureWorlds=[new(false,new("Private")),new(true,new("")),new(true,new("Test1"))];
+ Check(p.Worlds().Length==0&&p.worldNames==null);
+ p.fixtureWorlds=[..p.fixtureWorlds,new(true,new("Balmung")),new(true,new("Adamantoise")),new(true,new("Balmung"))];
+ Check(p.Worlds().SequenceEqual(new[]{"Adamantoise","Balmung"}));
+ p.fixtureWorlds=[];Check(p.Worlds().Length==2);return;}
+ if(mode=="pushSearch"){
+ var choice=new MovementChoice(103,"Hum",Lookup:"gentle");
+ foreach(var term in new[]{"","hum","gentle","Emote 103"})Check(Accept(choice,term),term);
+ Check(!Accept(choice,"216"));return;}
+ if(mode=="pushVisit"){
+ p.VisitSet(Guid.NewGuid());Check(p.work==null);
+ p.OpenSet(r);p.workName="Unsaved";p.VisitSet(r.Id);Check(p.workName=="Unsaved"&&p.pendingOpen==Guid.Empty);
+ var other=r with{Id=Guid.NewGuid(),Name="Second"};p.catalog=new SetCatalog(1,[r,other]);p.VisitSet(other.Id);Check(p.pendingOpen==other.Id&&p.workName=="Unsaved");
+ Hit(p.ScheduleHome,"Keep editing");Check(p.pendingOpen==Guid.Empty&&p.workName=="Unsaved");return;}
+ if(mode=="pushLock"){
+ bool before=p.prefs.LockMini;Hit(p.MiniSettings,"check:Lock Mini Player position");
+ Check(before!=p.prefs.LockMini&&File.Exists(p.prefsPath));return;}
+ if(mode=="pushLibrary"){
+ p.mixes.Clear();Frame(p.Performances);p.mixes.Add(mix with{Label="Favorite"});
+ Hit(p.Performances,"Play");Check(p.preview&&p.playing.Id==216);return;}
+ if(mode=="pushGap"){
+ p.OpenSet(r);var offer=new GapOffer(r,r.Moves[0],500);
+ p.gapOffer=offer;Hit(p.ShowGap,"Cancel insert");Check(p.gapOffer==null&&p.work==r);
+ p.gapOffer=offer;p.hearing=true;Frame(p.ShowGap);Check(p.gapOffer==null);p.hearing=false;
+ p.gapOffer=offer with{Original=r with{Name="Old"}};Frame(p.ShowGap);Check(p.gapOffer==null&&p.work==r);return;}
+ if(mode=="pushMarkers"){
+ p.Edit(mix with{Markers=null});p.StartStudio();Check(p.marks.Length==0);p.analysis.GetAwaiter().GetResult();
+ p.source=b;p.StartStudio();Check(p.wavePath==b&&p.marks.Length==0);return;}
+ if(mode=="pushResize"){
+ p.OpenSet(r with{Speeds=[]});p.chosen=0;p.ResizeSource(p.work.Moves[0],99);
+ Check(p.work.Moves[0].Timing==TimingMode.Fixed);
+ p.speedRipple=true;p.ResizeSource(p.work.Moves[0] with{LoopMs=1000},1000);Check(p.work.Moves[0].Timing==TimingMode.Full,p.feedback);
+ p.speedRipple=false;p.chosen=p.work.Moves.Length-1;p.ResizeSource(p.work.Moves[^1] with{LoopMs=1000},1000);Check(p.work.Moves[^1].Timing==TimingMode.Full,p.feedback);return;}
+ if(mode is "contrastPack" or "contrastEmote" or "contrastPerf"){
+ p.OpenSet(r);p.guideSource=mode=="contrastPack"?0:mode=="contrastEmote"?1:2;
+ p.packs=MappedFixture(root).packs;string key=p.guideSource==2?"##guidePerf":"##guideFind";
+ Action picker=()=>{var before=ImGui.GetColorU32(ImGuiCol.FrameBg);p.GuidedPicker();
+ Check(searchColor!=before&&ImGui.GetColorU32(ImGuiCol.FrameBg)==before,"field tint leaked or absent");};
+ Hit(picker,"query:"+key);foreach(char ch in "hum")io.AddInputCharacter(ch);Frame(picker);
+ Check((p.guideSource==2?p.moveFilter:p.mappingFilter)=="hum");return;}
+ if(mode=="querySet"){
+ p.listDelete=r.Id;Hit(p.SetPage,"query:##findSets");foreach(char ch in "Time")io.AddInputCharacter(ch);Frame(p.SetPage);
+ Check(p.listDelete==Guid.Empty&&p.setQuery=="Time");return;}
+ if(mode=="opacityChange"){
+ p.prefs.MiniOpacity=100;Hit(p.MiniSettings,"slider:##miniBackgroundOpacity");
+ Check(p.prefs.MiniOpacity<100&&File.Exists(p.prefsPath));return;}
+ if(mode=="reviewShort"){
+ p.Edit(mix);p.seconds=9;p.end=2;Action review=()=>p.Fine(true);
+ Hit(review,"<  Back");Check(p.page==7);return;}
+ if(mode=="lateRun"){
+ p.OpenSet(r);p.head=9500;p.workName=null;Frame(p.ShowRun);Check(!widgets.Any(w=>w.Name=="Emote Replacements"));
+ p.OpenSet(r with{Audio=[r.Audio[0]]});Check(p.work.SilentMs>0);Frame(p.ShowRun);return;}
+ if(mode=="pausedCue"){
+ p.OpenSet(r with{Audio=[],DanceOnly=true});p.page=10;p.PreviewSet(0);
+ var run=p.sequence=new Sequence(p.work,0,false,Intervention.Pause,0);
+ run.Step(1000,0,100,_=>true);run.Step(1050,216,150,_=>true);
+ p.live=103;p.head=1150;p.SequenceTick();Check(run.Suspended&&p.paused,p.feedback);p.SequenceTick();return;}
+ if(mode=="listBounds"){
+ Check(p.Unique("Night")=="Night 2");Check(p.CleanList(new string('a',80)).Length==80);
+ foreach(var name in new[]{" ",new string('a',81)}){try{p.CleanList(name);Check(false);}catch(ArgumentException){}}
+ p.QueueNext(1,true);p.book=new Book(1,[]);p.page=8;Frame(p.Playlists);p.Skip(1);Check(p.message.Contains("Choose Play"));
+ p.tracks=[];p.LibrarySkip(-1);Check(p.message.Contains("No matching"));return;}
+ if(mode=="destinationPick"){
+ p.picks.Add(a);p.adding=true;Hit(p.SelectionTools,"##destination");Hit(p.SelectionTools,"Night##");
+ Check(p.addTarget==pl.Id);Hit(p.SelectionTools,"##destination");Hit(p.SelectionTools,"New playlist##");Check(p.addTarget==Guid.Empty);return;}
+ if(mode=="chooseSong"){
+ Action row=()=>p.PickRow(a);Hit(row,"check:##pick");Check(p.picks.Contains(a));Hit(row,"check:##pick");Check(!p.picks.Contains(a));
+ Hit(row,"Play");Check(p.playing?.Audio==a);return;}
+ if(mode=="playOrder"){
+ p.OpenList(pl);Action order=()=>p.OrderRows(pl);Hit(order,"Play",1);Check(p.playing?.Audio==b);
+ p.Stop();Frame(()=>p.OrderRows(pl with{Items=[new(Guid.NewGuid(),"")]}));return;}
+ if(mode=="nameConflict"){
+ p.book=new Book(1,[pl,Playlist.Empty("Day")]);p.OpenList(pl);Action detail=()=>p.PlaylistDetail(pl);
+ Hit(detail,"Rename");p.renameText="day";Hit(detail,"Save name");Check(p.message.Contains("already")&&p.book.Lists[0]==pl);return;}
+ if(mode=="listEnd"){
+ p.OpenList(pl);Action detail=()=>p.PlaylistDetail(pl);Hit(detail,"Play");Check(p.queue!=null);
+ p.QueueNext(1,true);p.repeatMode=1;Frame(detail);p.repeatMode=0;Frame(detail);p.repeatMode=2;Frame(detail);Check(p.queue.Index==1);
+ Hit(p.ShuffleControl,"check:Shuffle");Check(p.shuffle);return;}
+ if(mode=="switchViews"){
+ p.prefs.GuidedSets=true;Hit(p.LayoutSettings,"radio:Studio");Check(!p.Guided);Hit(p.LayoutSettings,"radio:Guided");Check(p.Guided);return;}
+ if(mode=="levelControls"){
+ p.master=.1f;Hit(()=>p.VolumeControl("##level"),"slider:##level");Check(p.master>.3f&&File.Exists(p.prefsPath));
+ Hit(()=>p.LiveVolume("listener",350),"Unmute##listener");Check(!p.muted);return;}
+ if(mode=="reviewUndo"){
+ p.Edit(mix);p.History(true);p.History(false);
+ for(int i=1;i<=110;i++)p.MarkBeat(i*.01f);
+ Check(p.undo.Count==100);Hit(p.Editor,"slider:Fade in");Check(p.fadeIn>0);p.History(true);Check(p.fadeIn==0);
+ p.edit=null;Hit(p.Editor,"< Back");Check(p.page==1);return;}
+ if(mode=="previewSeek"){
+ p.Seek(1);p.Begin(mix,false);var original=p.output;p.Seek(1);Check(p.output==original);p.Stop();
+ p.PlayFile(a);Hit(p.Player,"slider:##seek");Check(p.preview&&p.playing.Audio==a);return;}
+ if(mode=="identityMix"){
+ var label=mix with{Label="Label"};var alternate=mix with{Audio=b};var named=mix with{Name="Second"};
+ p.mixes=[mix,label,alternate,named,mix with{Id=103}];p.SetMix(mix,true);
+ Check(p.mixes.Count==5&&p.mixes.Count(x=>x.Id==216&&!x.Disabled)==1);
+ Check(Short(label)=="Label"&&Short(mix)=="Dance");return;}
+ if(mode=="runSettings"){
+ Hit(p.Settings,"Browse...");Check(p.picker.Single!=null);p.picker.Single(false,root);Check(p.scan==null);return;}
+ if(mode=="manualRange"||mode=="manualFit"){
+ p.OpenSet(r);p.chosen=0;var block=r.Moves[0] with{LoopMs=2000,Timing=mode=="manualFit"?TimingMode.Fit:TimingMode.Fixed};
+ Action trim=()=>p.TrimDance(block,2000);Hit(trim,"Trim dance");p.danceStart=200;p.danceEnd=900;
+ Hit(trim,"check:Match one pass");Hit(trim,"Apply range");Check(p.work.Moves[0].Range==new DanceRange(200,900)&&p.work.Moves[0].Length==1000,p.feedback);return;}
+ if(mode=="narrowLibrary"){
+ p.Edit(mix);Hit(()=>p.Library(true),"<  Performances");Check(p.page==3);
+ p.edit=null;p.PickStandard(p.standard[0]);Hit(()=>p.Library(true),"<  Movement");Check(p.page==0);return;}
+ if(mode=="rackPending"){
+ p.OpenSet(r);p.mapShelf=true;p.scan=new TaskCompletionSource<List<Pack>>().Task;Frame(()=>p.RackList(false));Check(p.work==r);p.scan=null;return;}
+ if(mode is "guardSlotsBusy" or "guardSlotsChoose" or "guardSlotsFiles" or "guardSlotsSize" or "guardSlotsPrepare" or "guardSlotsFilter" or "guardSlotsDelay"){
+ var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"slots")).FullName);q.slotView=true;q.unlockCheck=()=>true;q.hostExists=_=>true;
+ if(mode=="guardSlotsFilter"){
+ q.library=q.beeOptions.ToList();q.links[q.beeA.Key]=new(216,"",5,false);q.links[q.beeB.Key]=new(103,"",5,false);
+ var invalid=q.beeB with{Source=q.beeB.Source with{Paths=["other"]}};q.library.Add(invalid);
+ q.beeOptions=null;Frame(q.SlotsPage);Check(q.beeOptions.Single()==q.beeA);
+ q.beeOptions=null;Frame(q.BeeLab);Check(q.beeOptions.Single()==q.beeA);return;}
+ if(mode=="guardSlotsDelay"){
+ foreach(var item in q.beeOptions)File.WriteAllBytes(item.Source.File,SlotFixture());
+ q.labConsent=true;q.PrepareSlots(100);Check(q.labPhase==10,q.labInfo);
+ var api=(MockRedirect)q.penApi;api.badResolve=true;q.SlotTick(101,true);Check(q.labPhase==10,q.labInfo);
+ api.Collection=Guid.NewGuid();q.RestoreLab("Changed collection");Check(!q.lab.Applied);return;}
+ if(mode=="guardSlotsBusy"){
+ q.scan=new TaskCompletionSource<List<Pack>>().Task;Frame(q.BeeLab);Frame(q.SlotsPage);q.scan=null;
+ q.labPhase=4;Frame(q.BeeLab);Check(!q.lab.Applied);return;}
+ if(mode=="guardSlotsChoose"){
+ q.beeA=q.beeB=null;Hit(q.BeeLab,"A");Hit(q.BeeLab,"Dance A");Check(q.beeA!=null&&q.beeB==null);
+ Hit(q.BeeLab,"B");Hit(q.BeeLab,"Dance B");Hit(q.BeeLab,"Check pair");Check(q.testCollection!=Guid.Empty,q.labInfo);return;}
+ if(mode=="guardSlotsFiles"){
+ q.beeB=q.beeA;q.VerifyPair();Check(q.testCollection==Guid.Empty,q.labInfo);
+ q.beeB=q.beeOptions[1];q.VerifyPair();q.labConsent=true;q.live=216;q.PrepareSlots(10);Check(!q.lab.Applied&&q.labInfo.Contains("Cancel"),q.labInfo);return;}
+ if(mode=="guardSlotsSize"){
+ using(var f=File.OpenWrite(q.beeB.Source.File))f.SetLength(67108865);
+ q.labConsent=true;q.PrepareSlots(0);Check(!q.lab.Applied&&q.labInfo.Contains("64 MB"),q.labInfo);return;}
+ Hit(q.SlotsPage,"Check pair");q.labConsent=true;q.live=216;Frame(q.SlotsPage);q.live=0;
+ Hit(q.SlotsPage,"Prepare slots");Check(!q.lab.Applied&&q.labInfo.Contains("Unsupported"),q.labInfo);return;}
+ if(mode=="guardPose"){
+ var m=r.Moves[0];p.rateActive=true;p.BeginPose(m);Check(p.poseBlock==null&&p.poseNote.Contains("Stop"));
+ p.rateActive=false;p.labPhase=1;p.BeginPose(m);Check(p.poseBlock==null);p.labPhase=0;
+ p.PlayFile(a);p.BeginPose(m);Check(p.poseBlock==null);p.Stop();
+ p.PoseTick(0,0,0);Frame(p.PoseRail);Check(RailTime(1,100,1)==0);
+ Check(p.Measure("",0)==0&&p.Measure(null,0)==0);return;}
+ if(mode=="keyCancel"){
+ p.OpenSet(r);p.EditSpeed(-1,500);Hit(p.SpeedInspector,"Cancel");Check(!p.speedEdit&&p.work==r);
+ p.EditSpeed(-1,500);p.keySmooth=false;Hit(p.SpeedInspector,"Add key");Check(p.work.Speeds.Length==1);return;}
+ if(mode=="guardShelf"){
+ var q=MappedFixture(root);q.allSetAnimations=true;q.OpenSet(r);q.library=q.LibraryItems().ToList();
+ foreach(var item in q.library)q.links[item.Key]=new(216,"",5,false);
+ q.FilterSetAnimations(true);Hit(q.MovementShelf,"+  ");Check(q.ShelfRows().Any(x=>x.Open));Hit(q.MovementShelf,"-  ");Check(!q.ShelfRows().Any(x=>x.Open));return;}
+ if(mode=="guardBrowse"){
+ p.scan=new TaskCompletionSource<List<Pack>>().Task;Frame(p.Browse);Check(p.pack=="");p.scan=null;return;}
+ if(mode=="idlePrevious"){
+ p.page=8;p.OpenList(pl);p.shuffle=false;p.recent=null;p.Skip(-1);Check(p.playing?.Audio==b);return;}
+ if(mode is "endingSilentPreview" or "endingSilentRehearse" or "endingSilentRun" or "endingRehearse" or "endingRun" or "endingPaused"){
+ bool silent=mode.Contains("Silent");p.OpenSet(silent?r with{Audio=[],DanceOnly=true}:r);
+ p.PreviewSet(silent?0:5000);Check(p.hearing,p.feedback);
+ if(!mode.EndsWith("Preview"))p.sequence=new Sequence(p.work,0,mode.EndsWith("Rehearse"),Intervention.Stop,0);
+ if(silent)p.SilenceTick(p.silentSince+p.work.Length);
+ else{p.output.Stop();p.score.Completed=true;p.paused=mode=="endingPaused";p.AudioTick();}
+ string expected=mode=="endingPaused"?"paused":mode.EndsWith("Rehearse")?"Rehearsal complete":mode.EndsWith("Preview")?"Preview complete":"Set complete";
+ Check(!p.hearing&&p.feedback.Contains(expected),p.feedback);return;}
+ if(mode=="missingClip"){
+ p.OpenSet(r with{Audio=[new(new(Guid.NewGuid(),"../outside.wav"),5000)]});
+ Check(p.TrimLabel(-1)=="No music"&&p.TrimLabel(0).Contains("outside"));p.OpenCut(-1);p.OpenCut(1);Check(p.cutIndex<0);
+ Frame(()=>p.SetTimeline());p.FinishMarker(0,false);Check(p.work.Marks.Length==1);return;}
+ if(mode=="noSongGuard"){
+ p.StartDanceOnly();Check(p.work==null);p.OpenSet(r);p.StartDanceOnly();Check(!p.work.NoSong);
+ p.OpenSet(r with{Audio=[]});Check(SilentWarning(p.work).Contains("No music"));
+ p.tags[a]=new("Song","","",4000,null);p.AddClip(a);Check(p.work.MusicEnd==4000);
+ p.tags[b]=new("Song","","",0,null);p.AddClip(b);Check(p.work.MusicEnd==9500);return;}
+ if(mode=="seekPreview"){
+ p.page=10;Check(!p.CanMinimizeSet);p.OpenSet(r);p.PreviewSet(0);
+ Hit(p.SetPlayer,"slider:##setSeek");Check(p.head>3500&&p.head<6500&&p.sequence==null,p.feedback);return;}
+ if(mode=="sourceEstimate"){
+ var q=MappedFixture(root);var item=q.LibraryItems().First();q.links[item.Key]=new(216,"",2,false);
+ q.OpenSet(r with{Moves=[r.Moves[0] with{SourceKey=item.Key}]});q.chosen=0;width=430;
+ Hit(q.InspectBlock,"check:Finish loop");Check(q.work.Moves[0].Wait);
+ q.chosen=-1;Frame(()=>q.ChoreoTools(false));return;}
+ if(mode=="quickChoices"){
+ p.OpenSet(r);p.available=Enumerable.Range(1,31).Select(i=>new MovementChoice(216,"Test "+i,"",1)).ToArray();
+ p.standardQuick=false;p.head=8500;p.chosen=-1;Frame(p.QuickMovements);Check(widgets.Count(x=>x.Name.Contains("###quick"))==30);
+ Hit(p.QuickMovements,"Test 1 ");Check(p.work.Moves.Length==4||p.gapOffer!=null,p.feedback);return;}
+ if(mode=="movementFilters"){
+ bool allBefore=p.allSetAnimations,variants=p.allFiles;
+ Hit(p.SetAnimationToggle,"check:All animations");Hit(p.FileSwitch,"check:Show file variants");
+ Check(p.allSetAnimations!=allBefore&&p.allFiles!=variants&&p.resetMovementScroll);return;}
+ if(mode=="invalidBroadcast"){
+ p.OpenSet(r);p.broadcast=true;
+ var run=new Sequence(r,0,false,Intervention.Pause,0);
+ p.StartSet(run,0);Check(!p.hearing&&p.feedback.Contains("Prepare"));
+ p.permission=true;p.StartSet(run,0);Check(!p.hearing&&p.feedback.Contains("Prepare"));
+ p.permission=false;p.OpenSet(r with{Audio=[],DanceOnly=true});p.broadcast=true;
+ p.StartSet(new Sequence(p.work,0,false,Intervention.Stop,0),0);Check(!p.hearing&&p.feedback.Contains("Prepare"));return;}
+ if(mode=="trackActions"){
+ p.OpenSet(r);Action row=()=>p.RackRow(a,0);Hit(row,"Trim##cut");Check(p.cutIndex==0);p.cutIndex=-1;
+ Hit(row,"x##rm");Check(p.work.Audio.Length==1&&File.Exists(a));return;}
+ if(mode=="mappingPrior"){
+ var d=new Dance("Demo","file",1,"group","option","unknown","",false);
+ var match=mix with{Name=MovementName(d)};
+ p.gameMotions=new();p.mixes=[match with{Disabled=true},match with{Id=0},match with{Id=65536},mix];
+ p.lookupNotice="Offline";p.SuggestMapping(d);Check(p.libraryNotice=="Offline",p.libraryNotice);
+ p.mixes.Add(match);p.SuggestMapping(d);Check(p.mapId==216);return;}
+ if(mode=="labDisabled"){
+ p.mixes=[mix with{Id=0},mix with{Disabled=true}];p.live=216;p.destinationId=216;Hit(p.MovementLab,"##toDance");
+ Check(!widgets.Any(w=>w.Name.Contains("###dest")));return;}
+ if(mode=="trimUnavailable"){
+ p.OpenSet(r);p.chosen=0;Frame(()=>p.TrimDance(r.Moves[0] with{Id=65535},0));
+ Check(!widgets.Any(x=>x.Name.StartsWith("Trim dance")));return;}
+ if(mode is "clearSavedAuto" or "clearSavedFit" or "clearSavedFixed"){
+ var block=r.Moves[0] with{Range=new DanceRange(200,800),LoopMs=1500,Timing=mode=="clearSavedFit"?TimingMode.Fit:TimingMode.Fixed};
+ p.OpenSet(r with{Moves=[block]});p.chosen=0;
+ Action draw=()=>p.TrimDance(block,1500);Hit(draw,"Trim dance");
+ if(mode!="clearSavedAuto")Hit(draw,"check:Match one pass");
+ Hit(draw,"Clear range");Check(p.work.Moves[0].Range==null,p.feedback);return;}
+ if(mode=="noActor"){
+ var block=r.Moves[0];p.live=216;p.poseBlock=block;
+ Check(p.PlayRange(null,block,0)=="No player");p.poseBlock=null;Check(p.PlayRange(null,block,0)=="Waiting for dance");
+ var fake=ServiceDouble.Make(typeof(Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter),(m,args)=>(nint)0);
+ var table=(IObjectTable)ServiceDouble.Make(typeof(IObjectTable),(m,args)=>m.Name=="get_LocalPlayer"?fake:null);
+ using var q=WithServices(Path.Combine(root,"zero"),new(),table);q.live=216;q.poseBlock=block;
+ Check(q.PlayRange(null,block,0)=="No player");return;}
+ if(mode=="emptyPlaylist"){
+ var empty=Playlist.Empty("Empty");p.book=new Book(1,[empty]);p.OpenList(empty);Frame(()=>p.PlaylistDetail(empty));Check(p.queue==null);return;}
+ if(mode=="silentSlots"){
+ p.OpenSet(r with{Audio=[],DanceOnly=true});p.page=10;p.PreviewSet(0);p.sequence=new Sequence(p.work,0,false,Intervention.Stop,0);
+ p.pairLive=true;Frame(p.MiniSetBody);Frame(p.SetPlayer);Check(widgets.Any(x=>x.Name=="Stop + restore"));p.pairLive=false;return;}
+ if(mode=="waveBounds"){
+ p.Edit(mix);p.start=1;p.end=3;p.span=.5f;
+ foreach(float left in new[]{0f,4f}){p.viewFrom=left;V pt=default;Action draw=()=>{pt=ImGui.GetCursorScreenPos()+new V(100,32);p.Wave();};Frame(draw);Frame(draw,pt);Frame(draw,pt,1);Frame(draw,pt,0);}
+ Check(p.start==1&&p.end==3);return;}
+ void CloseMiniWindow(Action draw){
+ Frame(draw);Frame(draw);Frame(draw);var pt=p.closePoint;
+ Frame(draw,pt);Frame(draw,pt,1);Frame(draw,pt,0);}
+ if(mode is "miniClickPlaying" or "miniClickIdle"){
+ p.page=10;p.OpenSet(r);p.miniSet=true;if(mode=="miniClickPlaying")p.PreviewSet(0);
+ CloseMiniWindow(p.MiniSetWindow);Check(!p.visible&&!p.hearing&&!p.miniSet);return;}
+ if(mode=="showRate"){
+ p.OpenSet(r with{Speeds=[new(0,75)]});var run=p.sequence=new Sequence(p.work,0,false,Intervention.Stop,0);
+ run.Step(1000,0,100,_=>true);run.Step(1100,216,200,_=>true);p.live=216;p.head=1100;p.setSpeed=true;Frame(p.ShowSlotSpeed);
+ p.setSpeed=false;Frame(p.ShowSlotSpeed);
+ p.sequence=new Sequence(r with{Speeds=[new(0,75),new(1050,100)]},0,false,Intervention.Stop,0){Expected=216};
+ Frame(p.ShowSlotSpeed);Check(p.sequence.Speed.Value(p.head)==100);p.sequence=run;run.Compatible=true;p.bridge=new Bridge();Frame(p.ShowSlotSpeed);Check(run.Expected==216);p.bridge=null;return;}
+ if(mode=="guardRangeDisabled"){
+ var m=r.Moves[0] with{Range=new DanceRange(200,800),LoopMs=1000};
+ var run=new Sequence(r with{Moves=[m]},0,false,Intervention.Stop,0,false);
+ run.Step(1000,0,100,_=>true);run.Step(1100,216,200,_=>true);
+ p.head=1100;p.FollowRange(run);Check(run.Status=="Range disabled",run.Status);return;}
+ if(mode=="slashCommand"){
+ CommandInfo command=null;
+ using var q=WithServices(Path.Combine(root,"command"),new(),register:value=>command=value);
+ q.packs=MappedFixture(root).packs;q.visible=false;command.Handler("/motif","live");Check(q.visible&&!q.miniSet);
+ q.OpenSet(r with{Audio=[],DanceOnly=true});q.page=10;q.PreviewSet(0);command.Handler("/motif"," LIVE ");
+ Check(q.miniSet&&q.hearing);command.Handler("/motif","");Check(q.visible&&!q.miniSet&&q.hearing);return;}
+ if(mode=="failedLabRelease"){
+ var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"mock")).FullName);
+ q.labConsent=true;q.BeginLab(0);q.LabTick(10,true);q.LabTick(20,true);Check(q.labPhase==2);
+ var api=(MockRedirect)q.penApi;api.failRemove=true;q.LabTick(13000,true);Check(q.lab.Applied&&api.Adds==1);
+ api.failRemove=false;q.LabTick(q.nextRetry+1,true);Check(!q.lab.Applied&&api.Map.Count==0);return;}
+ if(mode=="verifyMissing"){
+ var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"pairMissing")).FullName);
+ q.beeA=null;q.VerifyPair();Check(q.testCollection==Guid.Empty);q.beeA=q.beeOptions[0];q.beeB=null;q.VerifyPair();Check(q.testCollection==Guid.Empty);
+ q.beeB=q.beeOptions[1];typeof(Plugin).GetField("objects",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).SetValue(q,ServiceDouble.Make(typeof(IObjectTable),(m,args)=>null));
+ q.VerifyPair();Check(q.testCollection==Guid.Empty&&q.labInfo.Contains("Log in"),q.labInfo);return;}
+ if(mode=="followOffline"){
+ using var q=WithServices(Path.Combine(root,"followMissing"),new());
+ q.OpenSet(r with{Speeds=[new(0,75)]});var run=q.sequence=new Sequence(q.work,0,false,Intervention.Stop,0);
+ run.Step(1000,0,10,_=>true);run.Step(1100,216,110,_=>true);q.live=216;q.head=1100;q.FollowSpeed(run);
+ Check(!q.setSpeed&&!run.SpeedBlocked);q.BeginPose(r.Moves[0]);Check(q.poseBlock==null&&q.poseNote.Contains("No local"));
+ q.page=10;q.visible=q.hearing=true;run.Suspended=true;q.SequenceTick();Check(run.Suspended);return;}
+ if(mode=="quickRun"){
+ p.OpenSet(r with{Moves=[r.Moves[0] with{Length=600},r.Moves[1] with{At=1600}]});
+ Frame(p.ShowRun);Check(new Sequence(p.work,0,false,Intervention.Stop,0).Review().Contains("quick"));
+ p.OpenSet(r with{Moves=[]});Frame(p.ShowRun);Check(!widgets.Any(x=>x.Name=="Rehearse"));return;}
+ if(mode=="emptyBrowser"){
+ p.packs=[];p.tracks=[];width=360;Frame(p.Home);p.prefs.ShowMovementLab=false;p.Go(9);Check(p.page!=9);return;}
+ if(mode=="profileNulls"){
+ File.WriteAllText(p.prefsPath,"{\"Hidden\":[null,\"saved\"],\"Removed\":[null],\"Exclusions\":[null,{\"Pack\":null}],\"Favorites\":[null],\"Volume\":1e100}");
+ p.LoadProfile();Check(!p.prefsLocked&&p.prefs.Hidden.Single()=="saved"&&p.prefs.Exclusions.Count==0&&p.prefs.Removed.Count==0&&p.master==.65f);return;}
+ if(mode=="cleanupQueue"){
+ p.LabTick(0,true);Check(p.fault==null&&p.StopReason()!=null);
+ p.prefs.Removed.Add(a);p.StartQueue(pl);Action manage=()=>{ImGui.SetNextItemOpen(true);p.ManageRemoved();};
+ Frame(manage);Check(!widgets.Any(x=>x.Name=="Delete copy")&&File.Exists(a));return;}
+ if(mode=="pageFallback"){
+ p.page=13;p.message="100%";Hit(p.Content,"small:x");Check(p.message=="");
+ Hit(p.AboutPage,"Third-party licenses");Check(p.showNotices);Hit(p.AboutPage,"Hide third-party");Check(!p.showNotices);
+ p.prefs.ShowMovementLab=true;Hit(p.Sidebar,"Movement Lab");Check(p.page==9);
+ p.prefs.ShowMovementLab=false;Frame(p.Content);Check(p.page==6);return;}
+ if(mode=="profilesBusy"){
+ p.packs=[new("bad","Demo",[],false,"Unreadable")];Frame(p.Settings);p.bridge=new Bridge();Check(p.BackupBusy);p.bridge=null;
+ p.testCollection=Guid.NewGuid();Check(p.BackupBusy);p.testCollection=Guid.Empty;
+ p.poseBlock=r.Moves[0];Check(p.BackupBusy);p.poseBlock=null;
+ using var q=WithServices(Path.Combine(root,"dispose"),new());q.backupJob=Task.FromException<string>(new IOException("backup interrupted"));return;}
+ if(mode=="disabledPerformance"){
+ p.mixes=[mix with{Disabled=true}];p.Advance(216);Check(p.playing==null);
+ p.Edit(mix with{End=3500});Check(p.end==3.5f);p.seconds=1;Frame(()=>p.Fine(true));
+ p.tags[a]=new("Renamed","Artist","Album",5000,null);p.librarySearch="a.wav";Check(p.Visible().Single()==a);
+ p.librarySearch="Artist";Check(p.Visible().Single()==a);return;}
+ if(mode=="pickerUnavailable"){
+ p.OpenSet(r);p.guideSource=0;p.packs=[];Frame(p.GuidedPicker);p.scan=new TaskCompletionSource<List<Pack>>().Task;
+ Frame(p.GuidedPicker);p.mapShelf=true;Frame(()=>p.RackList(false));p.scan=null;Check(p.work==r);return;}
+ if(mode=="linkedCopies"||mode=="differentBodies"){
+ var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"options")).FullName);
+ var items=q.beeOptions.ToArray();var original=items[1].Source;
+ items[1]=items[1] with{Source=mode=="linkedCopies"?original with{File=items[0].Source.File}:original with{Paths=original.Paths.Select(x=>x.Replace("c0101","c0201")).ToArray()}};
+ try{RoutePair(PairFixture(q),items);Check(false);}catch(InvalidOperationException e){Check(e.Message.Contains(mode=="linkedCopies"?"distinct dance files":"no character loop paths"),e.Message);}
+ Check(!q.lab.Applied);return;}
+ if(mode is "verifyPluginOff" or "verifyPluginReady" or "verifyPluginMissing"){
+ using var q=WithServices(Path.Combine(root,"bridge"),new(),null,(method,args)=>{
+ if(method.Name=="get_InstalledPlugins"){
+ var type=method.ReturnType.GetGenericArguments().Single();var list=Array.CreateInstance(type,2);
+ for(int i=0;i<2;i++){bool heels=i==1;
+ list.SetValue(ServiceDouble.Make(type,(m,a)=>m.Name switch{"get_InternalName"=>heels?"SimpleHeels":"Other","get_IsLoaded"=>mode!="verifyPluginOff",_=>null}),i);}
+ return list;}
+ return ServiceDouble.Make(method.ReturnType,(m,a)=>m.Name=="get_HasFunction"&&mode=="verifyPluginReady");});
+ q.OpenSet(r);q.compatChoice=q.compatConsent=true;Frame(q.ShowRun);
+ Check(widgets.Any(x=>x.Name.Contains("Perform in game"))==(mode=="verifyPluginReady"));return;}
+ if(mode=="floatApply"){
+ p.OpenSet(r);p.page=10;p.chosen=0;Action trim=()=>p.TrimDance(r.Moves[0],1500);Hit(trim,"Trim dance");Hit(trim,"Detach");
+ p.fitDance=false;p.danceStart=100;p.danceEnd=800;
+ Hit(p.FloatingEditor,"Apply range");Check(p.floatingBlock==null&&p.work.Moves[0].Range==new DanceRange(100,800));return;}
+ if(mode=="coverCache"){
+ p.OpenSet(r);for(int i=0;i<32;i++)p.shapes["old"+i]=null;
+ p.pendingShape=a;p.shapeJob=Task.FromResult<Peaks>(null);p.Shape(a);Check(p.shapes.Count==32&&p.shapes.ContainsKey(a));return;}
+ if(mode=="emptyCue"){
+ var seq=new Sequence(r with{Moves=[new(216,"Expired",-1000,1000)]},0,true,Intervention.Stop,0);Check(seq.Cues.Length==0);return;}
+ if(mode=="previewProtection"){
+ p.page=10;p.OpenSet(r);p.chosen=0;p.live=216;p.hearing=true;
+ Hit(()=>p.PosePanel(r.Moves[0]),"Preview current");Check(p.poseBlock==null&&p.poseNote.Contains("Stop"));p.hearing=false;return;}
+ if(mode=="scheduledClick"){
+ p.page=10;p.EditBooking(r.Id);p.club="First night";p.venue="Stage";
+ Hit(p.BookingPopup,"Save booking");Check(p.feedback==p.scheduleNote&&p.catalog.Bookings.Length==1,p.bookingIssue);
+ p.page=6;Frame(p.Agenda);var name=widgets.First(x=>x.Name.EndsWith("###openBooking")).Name;Hit(p.Agenda,name);
+ Check(p.work.Id==r.Id&&p.page==10);p.VisitSet(r.Id);Check(p.work==r);
+ Check(p.SetLabel(Guid.NewGuid())=="Select a saved set");return;}
+ if(mode=="saveThenVisit"||mode=="saveThenCreate"){
+ var other=r with{Id=Guid.NewGuid(),Name="Second"};p.catalog=new SetCatalog(1,[r,other]);
+ p.page=10;p.OpenSet(r);p.StoreSet();var before=Hash(p.setsPath);
+ p.ApplySet(r with{Moves=[new(216,"Encore",9000,2000)]});
+ if(mode=="saveThenVisit"){
+ p.pendingOpen=other.Id;Hit(p.ScheduleHome,"Save and open");Check(p.PendingWarning("open")&&Hash(p.setsPath)==before);
+ Hit(p.ScheduleHome,"Save anyway##open");Check(p.work.Id==other.Id,p.feedback);}
+ else{
+ p.askNewSet=true;Action menu=()=>{if(!ImGui.IsPopupOpen("new"))ImGui.OpenPopup("new");if(ImGui.BeginPopup("new")){p.CreateMenu();ImGui.EndPopup();}};
+ Hit(menu,"Save and create");Check(p.PendingWarning("create")&&Hash(p.setsPath)==before);
+ Hit(menu,"Save anyway##create");Check(p.work.Id!=r.Id&&p.work.Moves.Length==0,p.feedback);}
+ Check(SetCatalog.Read(p.setsPath).Sets.Single(x=>x.Id==r.Id).SilentMs==1000);return;}
+ if(mode=="closeBeforeDraft"){
+ p.OpenSet(r);p.floatingBlock=r.Moves[0];Check(p.CreateSetDraft()&&p.floatingBlock==null);return;}
+ if(mode=="guardPlayer"){
+ p.page=8;p.free=true;Frame(()=>p.PlaybackModes(500));p.page=4;Frame(()=>p.PlaybackModes(500));p.free=false;
+ p.StartQueue(pl);p.ToggleShuffle(false);Frame(p.Player);Check(p.queue.Shuffled);
+ p.Stop();p.selectionListen=true;p.Listen(mix);p.selectionListen=true;Frame(()=>p.PlaybackModes(500));return;}
+ if(mode=="hostGuards"){
+ var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"guard")).FullName);
+ q.labConsent=true;q.BeginLab(0);q.labPhase=0;Check(!q.CanWriteRate(216,true));q.RestoreLab("done");
+ q.labPhase=1;Check(!q.CanWriteRate(216,false));q.transition.Arm(216,103,0,3);Check(!q.CanWriteRate(216,true));
+ q.CancelTest();q.labPhase=0;q.visible=false;q.SlotTick(0,true);Check(!q.lab.Applied);return;}
+ if(mode=="timingRange"){
+ var m=r.Moves[0] with{Range=new DanceRange(100,700),LoopMs=1200};
+ p.OpenSet(r with{Moves=[m]});p.chosen=0;Frame(p.InspectBlock);Hit(p.InspectBlock,"Edit timing");Check(p.work.Moves[0]==m);return;}
+ if(mode=="rawFallback"){
+ p.OpenSet(r);p.mapShelf=true;p.rack=true;p.guideStep=1;Frame(()=>p.RackBody());
+ p.mixes=[mix,mix with{Id=0},mix with{Disabled=true}];p.moveShelf=true;p.mapShelf=false;Frame(()=>p.RackBody());Check(p.work==r);return;}
+ void TypeField(Action draw,string key,string value){
+ Hit(draw,"field:"+key);foreach(char ch in value)io.AddInputCharacter(ch);Frame(draw);Frame(draw);}
+ if(mode=="typeTrim"){
+ p.OpenSet(r);p.OpenCut(0);TypeField(p.CutPanel,"In (ms)","200");Check(p.cutIn==200,p.cutIn.ToString());
+ TypeField(p.CutPanel,"Out (ms)","9000");Check(p.cutOut==5000);return;}
+ if(mode=="typeLoop"){
+ p.Edit(mix);TypeField(p.Editor,"Loop (s)","5");Check(p.seconds==5,p.seconds.ToString());return;}
+ if(mode=="typeEmote"){
+ var q=MappedFixture(root);var item=q.LibraryItems().First();q.PickMovement(item);Hit(q.MappingSteps,"Advanced details");
+ TypeField(q.MappingSteps,"Emote ID","103");Check(q.mapId==103&&q.origin=="Manual",q.mapId.ToString());return;}
+ if(mode=="typeSearch"){
+ var q=MappedFixture(root);q.offset=30;TypeField(q.Browse,"Search options","Night");Check(q.search=="Night"&&q.offset==0);return;}
+ if(mode=="overflowTrim"){
+ var song=r.Audio[0] with{SourceMs=6000};var huge=r with{Audio=[song],Moves=[new(216,"Last",int.MaxValue-1000,1000)]};
+ try{Trimmed(huge,0,0,6000,true);Check(false);}catch(IOException ex){Check(ex.Message.Contains("too long"));}return;}
+ if(mode=="legacyPrefsOnly"){
+ var old=Directory.CreateDirectory(Path.Combine(root,"old","Encore")).FullName;
+ var dest=Path.Combine(root,"old","Motif");Directory.CreateDirectory(Path.Combine(dest,"Music"));Directory.CreateDirectory(Path.Combine(old,"Music"));
+ File.WriteAllText(Path.Combine(old,"browser.json"),"{}");Check(Legacy.Import(dest));Check(File.Exists(Path.Combine(dest,"browser.json"))&&File.Exists(Path.Combine(old,"browser.json")));return;}
+ if(mode=="pausedOverlay"){
+ p.page=10;p.OpenSet(r);p.live=216;p.free=true;p.PlayFile(a);p.destinationId=216;p.switchDelay=0;Frame(p.MovementLab);
+ p.page=8;p.OpenList(pl);p.StartQueue(pl);p.paused=true;Frame(p.Player);Check(p.queue!=null);return;}
+ if(mode=="readonlyDraft"){
+ p.OpenSet(Routine.New("Draft"));p.work=null;p.baseline=null;Check(!p.DirtySet);p.work=r;Check(p.DirtySet);
+ Frame(p.BookingPopup);return;}
+ if(mode=="audioFallback"){
+ var calls=new List<string>();
+ var logger=(IPluginLog)ServiceDouble.Make(typeof(IPluginLog),(m,args)=>{calls.Add(m.Name);return null;});
+ using var q=WithServices(Path.Combine(root,"sound"),new(),log:logger);
+ q.speaker=q.OpenAudio(()=>throw new InvalidCastException(),true);
+ Check(q.audienceEndpoint!=null&&q.ownedEndpoint==null&&q.directEndpoint);
+ q.LeaveLive();Check(q.speaker==null&&q.audienceEndpoint==null);q.Cleanup(()=>throw new IOException("disconnected"));
+ Check(calls.Contains("Information")&&calls.Contains("Warning"));return;}
+ if(mode=="badTarget"){
+ var type=typeof(Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter);nint address=0;
+ var target=ServiceDouble.Make(type,(m,args)=>address);
+ var self=ServiceDouble.Make(type,(m,args)=>m.Name=="get_Address"?(object)(nint)1:target);
+ var table=(IObjectTable)ServiceDouble.Make(typeof(IObjectTable),(m,args)=>m.Name=="get_LocalPlayer"?self:null);
+ using var q=WithServices(Path.Combine(root,"target"),new(),table);
+ var room=(AirRoom)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AirRoom));
+ foreach(int value in new[]{0,1}){address=value;Frame(()=>q.CompareDance(room));Check(!widgets.Any(x=>x.Name=="Compare current target"));}return;}
+ if(mode=="orderScroll"){
+ p.OpenList(pl);Action order=()=>p.OrderRows(pl);var start=Locate(order,"01##");Frame(order,start);Frame(order,start,1);
+ Frame(order,new V(start.X,15));Frame(order,new V(start.X,1500));Check(p.dragRow==0);Frame(order,start,0);Check(p.dragRow==-1);return;}
+ if(mode=="filterFavorites"){
+ p.tracks=[a,b];p.favOnly=true;p.prefs.Favorites.Add(a);Check(p.Visible().Single()==a);
+ p.librarySearch="absent";p.tags[a]=new("Different","Artist","Name",5500,null);Check(!p.Visible().Any());
+ p.source=a;p.prefs.Removed.Add(a);Check(p.CopyTrack()==a&&!p.prefs.Removed.Contains(a));return;}
+ if(mode=="clipHover"){
+ p.timelineHover=true;Frame(()=>p.Box("studioCenter",200,100,()=>{},scroll:true));
+ p.prefs.Exclusions.Add(new("Pack","Group"));Action hidden=()=>{ImGui.SetNextItemOpen(true);p.ManageHidden();};
+ var button=Locate(hidden,"small:Restore");Frame(hidden,button+new V(60,0));Check(p.prefs.Exclusions.Count==1);return;}
+ if(mode=="cleanupRate"){
+ p.rateActive=true;Check(p.BackupBusy);p.rateActive=false;p.labPhase=1;Check(p.BackupBusy);p.labPhase=0;
+ p.mixes=[mix with{Id=103},mix];p.Advance(216);Check(p.playing==mix);return;}
+ if(mode=="guardRecovery"){
+ var folder=Directory.CreateDirectory(Path.Combine(root,"restore")).FullName;
+ var q=MakeBee(folder);q.labConsent=true;q.BeginLab(0);Check(q.lab.Applied);
+ File.Copy(Path.Combine(folder,"recovery.json"),Path.Combine(folder,"motif-lab-recovery.json"));
+ var second=new Plugin(new DirectoryInfo(folder));second.InitLab();Check(second.beeView&&second.lab.Applied);q.RestoreLab("end");return;}
+ if(mode=="slotRelinkMany"){
+ var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"many")).FullName);
+ q.OpenSet(r);q.chosen=0;
+ q.library=Enumerable.Range(0,15).Select(i=>q.beeA with{Key="key"+i}).ToList();
+ q.autoIds=q.library.ToDictionary(x=>x.Key,x=>216);
+ Hit(q.InspectBlock,"Link dance");var choices=widgets.Where(x=>x.Name.Contains("###link")).ToArray();Check(choices.Length==12);
+ Hit(q.InspectBlock,choices[0].Name);q.readLoop?.GetAwaiter().GetResult();Check(!string.IsNullOrEmpty(q.work.Moves[0].SourceKey));return;}
+ if(mode=="slotUnmeasured"){
+ var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"unknown")).FullName);
+ q.library=[q.beeA];q.autoIds=new(){[q.beeA.Key]=216};
+ q.OpenSet(r with{Moves=[r.Moves[0] with{SourceKey=q.beeA.Key}]});q.chosen=0;Frame(q.InspectBlock);q.readLoop?.GetAwaiter().GetResult();Frame(q.InspectBlock);
+ q.beeA=q.beeA with{Source=q.beeA.Source with{Motion=""}};q.library=[q.beeA];Check(q.BrowserItems().Count==1);return;}
+ if(mode=="guidedTiny"){
+ p.OpenSet(r with{Moves=[r.Moves[0] with{Wait=true}],Speeds=[new(1000,75)]});p.chosen=0;p.prefs.GuidedSets=false;
+ width=680;Frame(p.LayoutEditor);Frame(()=>p.SetTimeline());Check(p.work.Moves[0].Wait);
+ p.catalog=new SetCatalog(1,[p.work]);p.work=null;Frame(p.SetPage);return;}
+ if(mode=="draftFresh"){
+ p.OpenSet(Routine.New("New"));p.prefs.GuidedSets=true;Frame(p.SetPage);Check(p.DirtySet);
+ p.rack=true;p.guideStep=0;p.OpenSet(r);p.guideStep=0;Hit(p.RackBody,"Next");Check(p.guideStep==1);return;}
+ if(mode=="rackScroll"){
+ p.OpenSet(r);p.heldFile=a;Action draw=()=>p.RackList(true);
+ Frame(draw);Frame(draw,new V(60,55));Frame(draw,new V(60,54),1);Frame(draw,new V(60,1497));Frame(draw,new V(60,1497),0);
+ p.ReleaseItem();Check(p.work.Audio.Length>=2);return;}
+ if(mode=="emptyCreate"){
+ p.root="";Action menu=()=>{if(!ImGui.IsPopupOpen("new"))ImGui.OpenPopup("new");if(ImGui.BeginPopup("new")){p.CreateMenu();ImGui.EndPopup();}};
+ Hit(menu,"##create1");Check(p.page==0&&p.message.Contains("folder"));return;}
+ if(mode=="homeNoPacks"){
+ p.page=6;p.root="";Hit(p.Home,"+  Create");Check(p.page==0&&p.message.Contains("folder"));return;}
+ if(mode=="shelfHidden"){
+ p.mixes=[mix with{Disabled=true},mix with{Id=0}];p.OpenSet(r);p.prefs.GuidedSets=false;p.chosen=0;
+ Frame(()=>p.EditorBody(false));p.libraryNotice="Test";Frame(p.MovementPage);Check(p.work==r);return;}
+ if(mode=="lateInserted"){
+ var anchor=new Move(216,"Opening",0,1000);var last=new Move(103,"Last",int.MaxValue-300,500);
+ p.OpenSet(r with{Moves=[anchor,last]});p.chosen=0;p.AddFromLibrary(103,"Insert",300);
+ Check(p.feedback.Contains("limit")&&p.work.Moves.Length==2);return;}
+ if(mode=="overflowStart"){
+ var invalid=r with{Moves=[new(216,"Expired",int.MaxValue-100,200)]};Check(!invalid.Fits());
+ var seq=new Sequence(invalid,0,true,Intervention.Stop,0);
+ Check(seq.Cues.Length==0);return;}
+ if(mode=="shelvedRoles"){
+ p.page=10;p.OpenSet(r);p.chosen=0;var m=r.Moves[0];p.live=103;
+ Check(p.PlayRange(null,m,0)=="Waiting for dance");
+ Check(p.PlayRange(null,m with{Id=65535},0)=="Waiting for dance");
+ p.live=216;var run=new Sequence(r,0,false,Intervention.Pause,0);run.Step(1000,0,1,_=>true);Check(p.PlayRange(run,m,0)=="Waiting for dance");return;}
+ if(mode=="staleDevice"){
+ p.PlayFile(a);var old=p.testStopped;var score=p.score;p.PlayFile(b);
+ old(null,new StoppedEventArgs(new IOException("old device")));Check(score.Error=="old device"&&p.fault==null&&p.playing.Audio==b);
+ p.testStopped(null,new StoppedEventArgs(new IOException("current device")));Check(p.StopReason()=="current device");return;}
+ if(mode=="slotNoLab"){
+ Frame(p.SlotsPage);Check(!widgets.Any(x=>x.Name.Contains("Prepare slots")));
+ var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"incomplete")).FullName);
+ q.beeB=null;Frame(q.SlotsPage);q.beeFilter="nothing";Hit(q.BeeLab,"A");Check(!widgets.Any(x=>x.Name.Contains("###choice")));return;}
+ if(mode=="slotSwap"){
+ var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"restore")).FullName);
+ q.redrawSent=true;int calls=0;q.redrawPlayer=()=>calls++;
+ q.ReleaseSlots(Guid.NewGuid());Check(calls==0&&q.slotCleanup.Contains("manually"));
+ q.page=10;q.SlotTick(10,true);Check(!q.lab.Applied);return;}
+ if(mode=="slotVerify"){
+ var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"check")).FullName);
+ q.unlockCheck=()=>true;q.hostExists=_=>true;q.labConsent=true;
+ foreach(var item in q.beeOptions)File.WriteAllBytes(item.Source.File,SlotFixture());
+ q.PrepareSlots(100);Check(q.lab.Applied);q.labPhase=0;Check(q.BackupBusy);
+ q.BeginPose(r.Moves[0]);Check(q.poseBlock==null&&q.poseNote.Contains("Stop"));
+ Frame(q.SlotsPage);q.RestoreLab("done");Check(!q.lab.Applied);return;}
+ if(mode=="shuffleWrap"){
+ p.free=p.freeShuffle=true;string current=a;for(int i=0;i<64;i++){var next=p.LibraryChoice([a,b],current,1);Check(next!=current);current=next;}
+ p.ToggleShuffle(false);Check(p.shuffle);p.free=false;p.Listen(mix with{Id=-1});Frame(()=>p.PlaybackModes(400));return;}
+ if(mode=="railEnd"){
+ p.pose.Duration=10000;p.danceStart=500;p.danceEnd=8000;V left=default;float size=0;
+ Action rail=()=>{left=ImGui.GetCursorScreenPos();size=p.W;p.PoseRail();};Frame(rail);
+ var from=left+new V(size*.8f,6);var to=left+new V(size+3,6);
+ Frame(rail,from);Frame(rail,from,1);Frame(rail,to);Frame(rail,to,0);Check(p.danceEnd==10000);return;}
+ if(mode=="shiftRail"){
+ p.pose.Duration=10000;p.pose.Position=5000;p.danceEnd=9000;
+ io.AddKeyEvent(ImGuiKey.ModShift,true);Frame(p.PoseRail);
+ var pt=new V(500,50);Frame(p.PoseRail,pt);Frame(p.PoseRail,pt,1);Frame(p.PoseRail,pt+new V(100,0));Frame(p.PoseRail,pt,0);
+ Check(p.poseFine&&Math.Abs(p.pose.Position-5000)<500);return;}
+ if(mode=="shiftWave"){
+ p.Edit(mix);p.start=0;p.end=5;io.AddKeyEvent(ImGuiKey.ModShift,true);Frame(p.Wave);
+ foreach(float x in new[]{250,900}){var pt=new V(x,130);Frame(p.Wave,pt);Frame(p.Wave,pt,1);Frame(p.Wave,pt,0);}
+ Check(p.start>0&&p.end<5);return;}
+ if(mode=="grabRuler"){
+ p.OpenSet(r);p.snapSet=false;V pos=default;Action timeline=()=>{pos=ImGui.GetCursorScreenPos();p.SetTimeline();};Frame(timeline);
+ foreach(int y in new[]{8,165,50}){var from=pos+new V(600,y);Frame(timeline,from);Frame(timeline,from,1);Frame(timeline,from+new V(30,0));Frame(timeline,from+new V(30,0),0);}
+ Check(p.head>0&&p.work.Audio.Length==2);return;}
+ if(mode=="guardTiming"){
+ Check(p.LoopClock(0,216,out _,out _)=="Unknown loop");
+ Character actor=default;Check(p.LoopClock((nint)(&actor),65535,out _,out _)=="Unknown loop");
+ p.OpenSet(r);p.chosen=0;var m=r.Moves[0];p.danceStart=100;p.danceEnd=600;p.fitDance=false;
+ Frame(()=>p.RangeEditor(m,1000,false));Check(p.work==r);return;}
+ if(mode=="setMissingSource"){
+ p.OpenSet(r);p.workName="Missing";p.preview=true;p.hearing=true;p.page=10;p.sequence=new Sequence(r,0,true,Intervention.Stop,0);
+ File.Delete(b);p.JumpSet(5500);Check(!p.hearing&&p.sequence==null);return;}
+ if(mode=="scheduledToday"){
+ var now=new DateTime(2026,5,14,14,30,0);var day=DateOnly.FromDateTime(now);
+ var selected=new Booking(Guid.NewGuid(),r.Id,day,870,"Test","Room");
+ p.catalog=p.catalog with{Bookings=[selected with{Minute=869},selected,selected with{Day=day.AddDays(1)},selected with{Day=day.AddDays(-1)}]};
+ Check(Upcoming(p.catalog,now)[r.Id]==selected);p.calendarDay=day.AddDays(2);Frame(p.CalendarGrid);return;}
+ if(mode=="unavailableTrack"){
+ p.book=new Book(1,[pl with{Items=[pl.Items[0],new(Guid.NewGuid(),"../outside.wav"),new(Guid.NewGuid(),"gone.wav")]}]);p.Tracks();
+ Check(!p.tracks.Any(x=>x.Contains("outside")));return;}
+ if(mode=="homeGuest"){
+ using var q=WithServices(Path.Combine(root,"guest"),new());q.page=6;Frame(q.Home);Check(q.page==6);return;}
+ if(mode=="roomNoTarget"){
+ using var q=WithServices(Path.Combine(root,"guest"),new());
+ var room=(AirRoom)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AirRoom));
+ Frame(()=>q.CompareDance(room));Check(q.compareActor==0);return;}
+ if(mode=="emptyPicker"){
+ p.OpenSet(r);p.mapShelf=true;p.standardRack=false;width=115;Frame(()=>p.RackList(false));
+ width=1200;p.mapShelf=false;p.heldDance=new MovementChoice(216,"Test");
+ Action draw=()=>p.RackList(true);Frame(draw);Frame(draw,new V(60,22));Frame(draw,new V(60,1486));Check(p.heldDance!=null);return;}
+ if(mode=="freeModes"){
+ p.page=4;p.free=true;p.PlayFile(a);Frame(p.Player);p.Stop();p.free=false;p.Listen(mix);Frame(p.Player);
+ p.Stop();p.page=8;p.free=true;p.Listen(mix);Frame(p.Player);Check(p.preview);return;}
+ if(mode=="blankStandard"){
+ using var q=WithServices(Path.Combine(root,"fresh"),new());q.standard=null;Check(q.Standards().Length==0);return;}
+ if(mode=="missedDrop"){
+ p.OpenSet(r);p.chosen=0;p.dragRow=-1;V pos=default;Action timeline=()=>{pos=ImGui.GetCursorScreenPos();p.SetTimeline();};
+ width=170;Frame(timeline);width=1200;p.snapSet=true;Frame(timeline);
+ var left=pos+new V((width-18)*.5f-7,60);
+ Frame(timeline,left);Frame(timeline,left,1);Frame(timeline,left,0);Check(p.head>0);return;}
+ if(mode=="hiddenLibrary"){
+ p.packs=MappedFixture(root).packs;p.libraryNotice="Choose a movement";p.standard=[];Frame(p.MovementPage);
+ p.prefs.ShowMovementLab=true;p.live=0;p.destinationId=216;Frame(p.MovementLab);Check(!p.transition.Active);return;}
+ if(mode=="setStartFlags"){
+ p.page=10;p.prefs.AutoMini=false;p.OpenSet(r with{Audio=[],DanceOnly=true});
+ var plan=new Sequence(p.work,0,true,Intervention.Stop,0);p.StartSet(plan,0);Check(p.hearing&&!plan.OpenMini);
+ p.JumpSet(1300);Check(p.hearing);p.sequence.Compatible=true;p.SequenceTick();Check(p.hearing);return;}
+ if(mode=="switchError"){
+ p.page=10;p.OpenSet(r);p.ApplySet(r with{Moves=[r.Moves[0]]});
+ p.workName="";p.pendingOpen=Guid.NewGuid();Hit(p.ScheduleHome,"Save and open");
+ Check(p.DirtySet&&p.scheduleNote.Contains("Name"));return;}
+ if(mode=="backupBeforeImport"){
+ var parent=Directory.CreateDirectory(Path.Combine(root,"legacy")).FullName;
+ var old=Directory.CreateDirectory(Path.Combine(parent,"Encore")).FullName;Directory.CreateDirectory(Path.Combine(old,"Music"));File.WriteAllText(Path.Combine(old,"browser.json"),"{}");
+ var dest=Directory.CreateDirectory(Path.Combine(parent,"Motif")).FullName;
+ File.WriteAllText(Vault.Folder(dest),"occupied");
+ using var q=WithServices(dest,new());Check(q.profileNotice.Contains("Automatic backup failed")&&!File.Exists(Path.Combine(dest,"browser.json")));return;}
+ if(mode=="slotPrepIdle"){
+ var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"paircheck")).FullName);
+ q.slotView=false;q.page=9;q.labPhase=10;q.SlotTick(0,true);Check(q.labPhase==0);
+ q.labPhase=2;q.labDue=long.MaxValue;Frame(q.BeeLab);q.labPhase=0;q.beeA=null;Frame(q.SlotsPage);return;}
+ if(mode=="traceEmpty"){
+ var logger=(IPluginLog)ServiceDouble.Make(typeof(IPluginLog),(m,args)=>null);using var q=WithServices(Path.Combine(root,"trace"),new(),log:logger);
+ var run=new Sequence(r with{Moves=[]},0,false,Intervention.Stop,0);q.AttachTrace(run,0);Check(run.Trace!=null);return;}
+ if(mode=="blockedImport"){
+ p.import=new TaskCompletionSource<(List<string>,int,int)>().Task;Hit(()=>p.Library(false),"Importing");Check(p.import!=null&&p.picker.Multiple==null);p.import=null;return;}
+ if(mode=="suspendedLanding"){
+ p.OpenSet(r);p.PreviewSet(0);p.JumpSet(0);Check(p.hearing);
+ p.page=10;p.visible=true;p.poseBlock=r.Moves[0];p.pose.Playing=true;Frame(p.Draw);Check(p.poseBlock==null);return;}
+ if(mode=="legacyStartup"){
+ var old=Directory.CreateDirectory(Path.Combine(root,"legacyImport","Encore")).FullName;
+ Directory.CreateDirectory(Path.Combine(old,"Music"));File.WriteAllText(Path.Combine(old,"browser.json"),"{}");
+ using var q=WithServices(Path.Combine(root,"legacyImport","Motif"),new());
+ Check(q.message.Contains("Imported")&&File.Exists(q.prefsPath),q.message);return;}
+ if(mode=="demoFlow"){
+ p.page=4;Hit(()=>p.Library(false),"Add demo songs");var job=p.import;Check(job!=null);
+ Frame(()=>p.Library(false));Check(job.GetAwaiter().GetResult().failed==0);p.FinishImport();Check(p.tracks.Length>=6,p.message);return;}
+ if(mode=="tinyTrack"){
+ p.page=4;Action row=()=>p.TrackRow(a,false);Frame(row);Frame(row,new V(120,32));for(int y=30;y<=96;y+=6)Frame(row,new V(126,y));
+ p.page=10;p.OpenSet(r with{Moves=[r.Moves[0]],Speeds=[new(0,100)]});p.prefs.GuidedSets=false;p.rack=false;
+ width=1650;p.chosen=-1;Frame(p.LayoutEditor);p.chosen=0;Frame(p.LayoutEditor);
+ p.broadcast=true;Frame(()=>p.EditorBody(true));Check(!p.hearing);return;}
+ if(mode=="slotUnverified"){
+ var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"slotState")).FullName);
+ q.work=PairFixture(q);q.pendingPair=RoutePair(q.work,q.beeOptions);q.page=10;q.pairLive=true;q.labPhase=14;
+ q.triggerBee=q.slotReady=true;Check(!q.CanWriteRate(216,true));q.labPhase=0;q.pairLive=false;
+ q.testCollection=Guid.Empty;q.pairReview="Check";q.pairTiming="";Frame(q.PairPanel);
+ q.pairFrom=-1;Check(PairIssue(q.CheckPairTiming)!="");return;}
+ if(mode=="slotReview"){
+ var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"slotStatus")).FullName);
+ q.beeB=null;Frame(q.BeeLab);q.labPhase=2;Frame(q.BeeLab);q.labPhase=3;Frame(q.BeeLab);
+ q.labPhase=12;q.slotsVerifiedA=true;q.slotsVerifiedB=false;Frame(q.SlotsPage);
+ q.labPhase=0;Frame(()=>q.SlotStatus("B",null,true));return;}
+ if(mode=="lockedUi"){
+ p.OpenSet(r);p.page=10;p.chosen=0;p.labPhase=1;p.BeginPose(r.Moves[0]);Check(p.poseBlock==null);
+ p.labPhase=0;p.OpenSet(r);p.heldDance=new MovementChoice(103,"Hold");
+ Frame(()=>p.RackList(true),new V(35,25));p.ReleaseItem();
+ p.standardRack=true;p.mapShelf=true;Frame(()=>p.RackList(false));Check(p.work==r);return;}
+ if(mode=="slotOther"){
+ var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"slotsOther")).FullName);
+ q.work=PairFixture(q);q.library=q.beeOptions.ToList();q.testUnlock=_=>true;q.hostExists=_=>true;
+ foreach(var item in q.library)q.links[item.Key]=new(216,"",5,false);
+ var wrong=q.beeA with{Key="wrong",Source=q.beeA.Source with{Paths=["other"]}};
+ q.library.Add(wrong);q.links[wrong.Key]=new(216,"",5,false);
+ q.OpenPair(0);Check(q.PairMode,q.feedback);q.BeginPose(q.work.Moves[0]);Check(q.poseBlock==null);return;}
+ if(mode=="noKeyTimeline"){
+ var block=r.Moves[0] with{LoopMs=1000,Timing=TimingMode.Fit};
+ p.OpenSet(r with{Moves=[block]});Frame(()=>p.SetTimeline());Check(p.work.Moves.Single()==block);return;}
+ // next journeys
+ throw new Exception(mode);
+ }finally{widgets=null;p.Stop();
+ // Wait for both editor and timeline decoders before deleting temporary WAVs.
+ ImGui.DestroyContext();p.indexing?.GetAwaiter().GetResult();
+ foreach(var job in new Task[]{p.analysis,p.shapeJob})if(job!=null){
+ try{job.GetAwaiter().GetResult();}catch(OperationCanceledException) when(job.IsCanceled){} }
+ p.cancelWave?.Dispose();p.shapeCancel.Dispose();}
+}

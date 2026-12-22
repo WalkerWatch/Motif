@@ -1,0 +1,96 @@
+// Only synthetic venues and local temporary media. No game command manager.
+static Plugin BookingFixture(string root){
+ var p=MediaLibrary(root);
+ p.worldNames=["Alpha"];var r=EditFixture();p.catalog=new SetCatalog(1,[r]);
+ p.EditBooking(r.Id);p.dateText="2028-02-29";p.timeText="23:59";p.club=" Club ";p.venue=" Stage ";
+ return p;
+}
+public static void BookingLifecycle(string root){
+ var p=BookingFixture(root);var day=new DateOnly(2028,2,29);
+ MediaCheck(p.SaveBooking(),p.bookingIssue);
+ var b=p.DayList(day).Single();
+ MediaCheck(b.Minute==1439&&b.Location=="Stage"&&b.Club=="Club","normalize");
+ p.club="CLUB";MediaCheck(!p.SaveBooking()&&p.bookingIssue.Contains("already"),"duplicate");
+ p.timeText="00:00";p.server="Alpha";p.district="Mist";p.ward="1";p.plot="60";p.venue="";
+ MediaCheck(p.SaveBooking(),p.bookingIssue);
+ p=MediaLibrary(root);var list=p.DayList(day);
+ MediaCheck(list.Length==2&&list[1]==b&&list[0].Minute==0,"midnight order after reload");
+ p.EditBooking(b.SetId,list[0]);MediaCheck(p.Destination()==new Address("Alpha","Mist",1,60),"housing reload");
+ p.worldNames=["Alpha"];p.dateText="2028-03-01";
+ MediaCheck(p.SaveBooking()&&p.DayList(day).Single()==b&&p.DayList(day.AddDays(1)).Single().Id==list[0].Id,"move booking");
+ p.dateText="invalid";MediaCheck(p.SaveBooking(true)&&MediaLibrary(root).catalog.Bookings.Single()==b,"delete despite invalid draft");
+}
+public static void InvalidBookings(string root){
+ var p=BookingFixture(root);
+ foreach(var date in new[]{"2027-02-29","2028-04-31","02/29/2028",""}){p.dateText=date;MediaCheck(!p.SaveBooking(),date);}
+ p.dateText="2028-02-29";
+ foreach(var time in new[]{"24:00","12:60","2:00",""}){p.timeText=time;MediaCheck(!p.SaveBooking(),time);}
+ p.timeText="10:00";p.club=" ";MediaCheck(!p.SaveBooking(),"blank club");
+ p.club="Club";p.venue=" ";MediaCheck(!p.SaveBooking(),"blank venue");
+ p.server="Alpha";p.venue="Stage";MediaCheck(!p.SaveBooking(),"partial address");
+ p.server="";p.setError="locked";MediaCheck(!p.SaveBooking(),"locked set");p.setError="";p.bookingSet=Guid.NewGuid();MediaCheck(!p.SaveBooking()&&!File.Exists(p.setsPath),"orphan");
+}
+public static void FailedWrites(string root){
+ var p=BookingFixture(root);p.setsPath=Path.Combine(root,"missing","sets.json");
+ MediaCheck(!p.SaveBooking()&&p.catalog.Bookings.Length==0&&p.bookingIssue.Contains("Could not"),"booking rollback");
+ p.prefsPath=p.setsPath;var old=p.Guided;p.ChooseLayout(!old);
+ MediaCheck(p.Guided==old&&p.message.Contains("Could not"),"layout rollback");
+}
+public static void HousingRoutes(string root){
+ var p=BookingFixture(root);
+ foreach(var (district,slug) in new[]{("Mist","mist"),("Goblet","goblet"),("Lavender Beds","lavender"),("Empyreum","empyreum"),("Shirogane","shirogane")}){
+ MediaCheck(p.Route(new("Alpha",district,30,60))==$"/li Alpha {slug} 30 60",district);
+ }
+ var a=new Address("Alpha","Mist",1,1);
+ foreach(var invalid in new[]{a with{World="Other"},a with{District="Unknown"},a with{Ward=0},a with{Ward=31},a with{Plot=0},a with{Plot=61}}){
+ MediaCheck(p.Route(invalid)==null,"invalid route");p.GoToVenue(invalid);MediaCheck(p.scheduleNote.StartsWith("Check"),"invalid travel");}
+ p.GoToVenue(a);MediaCheck(p.scheduleNote.StartsWith("Enable"),"missing plugin");
+}
+public static void LayoutAndFolders(string root){
+ var p=MediaLibrary(root);MediaCheck(p.Guided&&!p.prefs.ShowMovementLab,"defaults");
+ p.ChooseLayout(false);p.ChooseLayout(false);
+ using var saved=JsonDocument.Parse(File.ReadAllText(p.prefsPath));
+ MediaCheck(!saved.RootElement.GetProperty("GuidedSets").GetBoolean(),"persist studio");
+ p.ChooseLayout(true);MediaCheck(p.Guided,"guided");
+ p.ChooseModsFolder(true,root);p.ChooseModsFolder(false,p.home);p.ChooseModsFolder(true," ");p.ChooseModsFolder(true,"relative");
+ MediaCheck(p.root==root&&p.message.Contains("unavailable"),"folder selection");
+}
+public static void WizardAudio(string root){
+ var p=MediaLibrary(root);p.blockSec=0;p.PickStandard(new(401,"Hum","General","/hum"));
+ MediaCheck(p.wizardGame&&p.id==401&&p.seconds==.25f,"standard duration floor");
+ p.blockSec=4000;p.PickStandard(new(42,"Wave","General","/wave"));
+ MediaCheck(p.seconds==3600&&p.id==42,"duration ceiling");
+ var file=FixtureWave(root,ms:2000);p.LoadTrack(" \""+file+"\" ");p.marks=[1];p.StartStudio();
+ p.analysis.GetAwaiter().GetResult();
+ MediaCheck(p.source==file&&p.start==0&&p.end==2&&p.marks.Length==0&&p.cue==0,"new soundtrack");
+ p.cancelWave.Dispose();
+ foreach(var path in new[]{"relative.wav",@"\\host\share\test.wav"}){
+ bool rejected=false;
+ try{p.LoadTrack(path);}catch(Exception ex) when(ex.Message=="Use a local drive path."){rejected=true;}
+ MediaCheck(rejected,"non-local soundtrack");
+ }
+ p.Reset();MediaCheck(!p.wizardGame&&p.dance==null,"reset");
+}
+public static unsafe void SchedulePages(string d,string root){
+ var p=BookingFixture(root);p.server="Alpha";p.district="Mist";p.ward="1";p.plot="60";
+ MediaCheck(p.SaveBooking(),p.bookingIssue);
+ ImGui.InitApi(new HexaGen.Runtime.NativeLibraryContext(Path.Combine(d,"cimgui.dll")));
+ ImGui.CreateContext();
+ try{
+ var io=ImGui.GetIO();io.DisplaySize=new V(1600,1000);io.DeltaTime=1f/60;io.Fonts.AddFontDefault();io.Fonts.Build();
+ void Render(Action draw){
+ ImGui.NewFrame();ImGui.SetNextWindowPos(new V(10,10));ImGui.SetNextWindowSize(new V(950,700));ImGui.Begin("Schedule");
+ draw();ImGui.End();ImGui.Render();MediaCheck(ImGui.GetDrawData().TotalVtxCount>0,"schedule page geometry");
+ }
+ Render(p.ScheduleHome);
+ foreach(var day in new[]{DateOnly.MinValue,DateOnly.MaxValue,DateOnly.FromDateTime(DateTime.Today)}){
+ p.calendarDay=day;Render(p.CalendarGrid);}
+ p.EditBooking(p.bookingSet,p.catalog.Bookings.Single());Render(p.BookingPopup);Render(p.BookingPopup);
+ Render(p.Settings);p.ChooseLayout(false);Render(p.Settings);
+ p.SelectArchive(ExportFixture(root));Render(p.BackupControls);p.restorePreview=null;
+ p.standard=[new(401,"Hum","General","/hum")];p.standardIndex=p.standard.ToDictionary(e=>e.Id);
+ p.PickStandard(p.standard.First());p.page=0;Render(p.Content);
+ p.LoadTrack(FixtureWave(root,ms:2000));p.StartStudio();p.peaks=p.analysis.GetAwaiter().GetResult();
+ p.page=7;Render(p.Content);p.page=2;Render(p.Content);p.cancelWave.Dispose();
+ }finally{ImGui.DestroyContext();}
+}

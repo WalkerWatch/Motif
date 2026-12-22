@@ -1,0 +1,21 @@
+Motif | Third-party notices
+
+Bundled with the plugin
+NAudio 2.3.0 / MIT / Mark Heath
+NAudio.Core, NAudio.WinMM and NAudio.Wasapi
+https://github.com/naudio/NAudio
+See NAudio-LICENSE.txt for the complete notice.
+
+Provided by the game plugin environment
+Dalamud / AGPL-3.0 / https://github.com/goatcorp/Dalamud
+Dear ImGui / MIT / https://github.com/ocornut/imgui
+FFXIVClientStructs / MIT / https://github.com/aers/FFXIVClientStructs
+Lumina / WTFPL / https://github.com/NotAdam/Lumina
+Lumina.Excel / WTFPL / https://github.com/NotAdam/Lumina.Excel
+.NET runtime / MIT and third-party notices / https://github.com/dotnet/runtime
+
+Separate relay runtime
+Node.js / MIT and third-party notices / https://github.com/nodejs/node/blob/main/LICENSE
+The relay uses built-in Node.js modules. Node.js is installed separately.
+
+These notices describe third-party projects. They do not grant rights to Motif, its artwork or music.

@@ -1,0 +1,203 @@
+// Temporary harness only. No game client, live emotes or user media.
+static Routine EditFixture()=>Routine.New("Timeline") with{
+ Audio=[new(new(Guid.NewGuid(),"a.wav"),5000),new(new(Guid.NewGuid(),"b.wav"),5000)],
+ Moves=[new(216,"first",1000,1000),new(103,"middle",3000,2000,false,2000){Timing=TimingMode.Full},new(42,"last",7000,1000)],
+ Marks=[new(4100,"accent")],Grid=new(120,0,4)
+};
+static void EditCheck(bool ok,string message){if(!ok)throw new Exception(message);}
+public static void InsertContract(){
+ var r=EditFixture();
+ var p=new Plugin("test"){work=r,chosen=0,head=9000};
+ p.AddFromLibrary(17,"new",2500,2500,"variant");
+ EditCheck(p.work.Moves.Select(x=>x.At).SequenceEqual(new[]{1000,2000,4500,7000}),"shift only the overlapping neighbor");
+ EditCheck(p.chosen==1&&p.head==2000&&p.work.Moves[1].SourceKey=="variant"&&p.past.Count==1,"selection after insert");
+ var result=p.work;p.Travel(false);
+ EditCheck(p.work==r&&p.chosen==-1&&p.future.Count==1,"undo ripple atomically");
+ p.Travel(true);EditCheck(p.work==result,"redo ripple");
+ p.Travel(false);p.chosen=2;p.AddFromLibrary(17,"outro",4000,4000);
+ EditCheck(p.work.SilentMs==2000&&p.future.Count==0,"music overrun allowed and redo cleared");
+ p.Travel(true);EditCheck(p.work.SilentMs==2000,"no stale redo");
+}
+public static void GapContract(){
+ var r=EditFixture();var p=new Plugin("test"){work=r,chosen=-1};
+ p.head=1500;p.AddFromLibrary(17,"inside",500);
+ EditCheck(p.work==r&&p.feedback!=""&&p.past.Count==0,"occupied position");
+ p.head=2999;p.AddFromLibrary(17,"too close",500);
+ EditCheck(p.work==r&&p.gapOffer==null,"tiny gap");
+ p.head=2000;p.AddFromLibrary(17,"long",2000);
+ EditCheck(p.work==r&&p.gapOffer!=null&&p.past.Count==0,"offer before cutting");
+ p.AddFromLibrary(17,"exact",1000);
+ EditCheck(p.work.Moves[p.chosen].At==2000&&p.work.Valid()&&p.past.Count==1,"half-open gap");
+}
+public static void ResizeContract(){
+ var r=EditFixture();
+ for(int t=-1000;t<=11000;t+=37){
+ var left=ResizeBlock(r,1,-1,t);var right=ResizeBlock(r,1,1,t);
+ EditCheck(left.At>=2000&&left.Length>=100&&left.At+left.Length==5000,"left clamp "+t);
+ EditCheck(right.At==3000&&right.Length>=100&&right.At+right.Length<=7000,"right clamp "+t);
+ EditCheck(left.Timing==TimingMode.Fixed&&right.Timing==TimingMode.Fixed,"manual resize exits full mode");
+ var body=ResizeBlock(r,1,0,t);
+ EditCheck(body.At>=0&&body.At+body.Length<=10000&&body.Length==2000&&body.Timing==TimingMode.Full,"body bounds");
+ }
+ var p=new Plugin("test"){work=r,chosen=1};
+ p.ReplaceMove(ResizeBlock(r,1,1,6100));
+ EditCheck(p.work.Moves[1].Length==3100&&p.chosen==1,"resize committed");
+ var saved=p.work;p.ReplaceMove(ResizeBlock(saved,1,0,1200));
+ EditCheck(p.work==saved&&p.past.Count==1&&p.feedback!="","overlap rolled back");
+ p.Travel(false);EditCheck(p.work==r,"undo restores Full");
+ p.Travel(true);EditCheck(p.work==saved,"redo fixed duration");
+}
+public static void FitContract(){
+ var r=EditFixture();var a=r.Moves.ToArray();a[1]=a[1] with{Timing=TimingMode.Fit};
+ r=r with{Moves=a};var p=new Plugin("test"){work=r,chosen=1};
+ p.ReplaceMove(ResizeBlock(r,1,1,4000));
+ EditCheck(p.work.Moves[1].Timing==TimingMode.Fit&&FitRate(p.work.Moves[1])==200,"fit retains source");
+ var good=p.work;p.ReplaceMove(ResizeBlock(good,1,1,3999));
+ EditCheck(p.work==good&&p.past.Count==1&&p.feedback!="","out of range fit rejected");
+}
+public static void SnapContract(){
+ var r=EditFixture();
+ EditCheck(r.Snap(4050,50)==4100,"marker wins equal distance");
+ EditCheck(r.Snap(4049,60)==4000,"nearer beat wins");
+ EditCheck(r.Snap(4050,49)==4050,"outside radius");
+ EditCheck((r with{Grid=new(double.NaN,0,4)}).Snap(4010,20)==4010,"invalid grid ignored");
+ var p=new Plugin("test"){work=r};
+ foreach(var (at,index) in new[]{(0,0),(4999,0),(5000,1),(9999,1),(10000,1)}){
+ p.head=at;EditCheck(p.TrimTarget()==index,"song boundary "+at);}
+ p.work=r with{Audio=[],DanceOnly=true};EditCheck(p.TrimTarget()==-1,"silent sets have no trim target");
+}
+public static void HistoryContract(){
+ var p=new Plugin("test"){work=EditFixture()};
+ for(int i=1;i<=105;i++)p.ApplySet(p.work with{Name=i.ToString()});
+ EditCheck(p.past.Count==100,"history bounded");
+ for(int i=0;i<101;i++)p.Travel(false);
+ EditCheck(p.work.Name=="5"&&p.future.Count==100,"undo floor");
+ p.ApplySet(p.work with{Marks=[new(10001,"invalid")]});
+ EditCheck(p.work.Name=="5"&&p.future.Count==100,"invalid edit preserves redo");
+ for(int i=0;i<101;i++)p.Travel(true);
+ EditCheck(p.work.Name=="105"&&p.future.Count==0,"redo ceiling");
+}
+public static unsafe void TimelinePointer(string d,string root){
+ ImGui.InitApi(new HexaGen.Runtime.NativeLibraryContext(Path.Combine(d,"cimgui.dll")));
+ ImGui.CreateContext();
+ try{
+ var io=ImGui.GetIO();io.DisplaySize=new V(1600,1000);io.DeltaTime=1f/60;io.Fonts.AddFontDefault();io.Fonts.Build();
+ foreach(int width in new[]{560,1150}){
+ var p=new Plugin(root){work=EditFixture(),zoomSet=1,snapSet=true,chosen=-1};
+ V origin=default;float span=1;
+ void Frame(int ms,int y,int button=-1,bool review=false,int wheel=0){
+ io.AddMousePosEvent(origin.X+span*ms/10000f,origin.Y+y*p.s);
+ if(button>=0)io.AddMouseButtonEvent(0,button==1);
+ if(wheel!=0)io.AddMouseWheelEvent(0,wheel);
+ ImGui.NewFrame();ImGui.SetNextWindowPos(new V(5,5));ImGui.SetNextWindowSize(new V(width,480));
+ ImGui.Begin("Timeline"+width);
+ origin=ImGui.GetCursorScreenPos();span=p.W-2*p.s;
+ p.SetTimeline(review);
+ ImGui.End();ImGui.Render();
+ }
+ void Drag(int start,int end,int y,bool review=false){
+ for(int j=0;j<10;j++)Frame(j<4?start:end,y,j==2?1:j==7?0:-1,review);
+ }
+ Frame(0,0);Frame(0,0);
+ Drag(4970,6040,124);
+ EditCheck(p.chosen==1&&p.work.Moves[1].Length==3000&&p.past.Count==1&&p.ghost==null,"right handle "+width+" "+p.work.Moves[1].Length+" "+p.feedback);
+ Drag(3040,2490,124);
+ EditCheck(p.work.Moves[1].At==2500&&p.work.Moves[1].Length==3500&&p.past.Count==2,"left handle "+width);
+ Drag(3500,4000,124);
+ EditCheck(p.work.Moves[1].At==3000&&p.work.Moves[1].Length==3500&&p.past.Count==3,"move body "+width);
+ Drag(5100,5100,50);
+ EditCheck(p.TrimTarget()==1&&p.chosen==-1,"song click");
+ Drag(4100,4600,160);
+ EditCheck(Math.Abs(p.work.Marks[0].At-4600)<25,"marker drag");
+ p.work=p.work with{Speeds=[new(8000,125,500,true)]};
+ Drag(8000,8500,200);
+ EditCheck(p.work.Speeds.Single()==new SpeedKey(8500,125,500,true),"speed key drag "+width+" "+p.work.Speeds[0].At);
+ p.Travel(false);EditCheck(p.work.Speeds[0].At==8000,"undo speed drag");
+ var snapshot=p.work;
+ Drag(3500,5200,120,true);
+ EditCheck(p.work==snapshot,"review read-only");
+ Frame(5000,10);Frame(5000,10,-1,false,1);
+ EditCheck(p.zoomSet>1&&Math.Abs(p.windowStart-1000)<30,"zoom anchor");
+ }
+ }finally{ImGui.DestroyContext();}
+}
+
+static void DeniedEdit(Action edit){
+ try{edit();}catch(IOException){return;}
+ throw new Exception("unsafe edit accepted");
+}
+public static void TrimContract(){
+ var r=EditFixture() with{Speeds=[new(1200,75,500),new(5200,100)]};
+ var cut=Trimmed(r,0,500,5000,true);
+ EditCheck(cut.Audio[0].Full==5000&&cut.Audio[0].InMs==500&&cut.Audio[0].Ms==4500,"source bounds");
+ EditCheck(cut.Moves.Select(x=>x.At).SequenceEqual(new[]{500,2500,6500})&&cut.Marks[0].At==3600&&cut.Speeds[1].At==4700,"ripple with audio");
+ var restored=Trimmed(cut,0,0,5000,true);
+ EditCheck(restored.Moves.SequenceEqual(r.Moves)&&restored.Marks.SequenceEqual(r.Marks)&&restored.Speeds.SequenceEqual(r.Speeds),"round trip");
+ var fixedCut=Trimmed(r,0,500,5000,false);
+ EditCheck(fixedCut.Moves.SequenceEqual(r.Moves)&&fixedCut.Speeds.SequenceEqual(r.Speeds),"fixed absolute time");
+ DeniedEdit(()=>Trimmed(r,0,-1,5000,true));
+ DeniedEdit(()=>Trimmed(r,0,0,5001,true));
+ DeniedEdit(()=>Trimmed(r,0,0,99,false));
+ DeniedEdit(()=>Trimmed(r,0,1001,5000,true));
+ DeniedEdit(()=>Trimmed(r,0,0,4999,true));
+ DeniedEdit(()=>Trimmed(r with{Moves=[],Marks=[]},0,0,1600,true));
+}
+public static void PhraseContract(){
+ var r=EditFixture();
+ var split=Divide(r,1,100);
+ EditCheck(split.Valid()&&split.Moves[1].Length==100&&split.Moves[2].At==3100&&split.Moves[2].Length==1900,"split at minimum");
+ DeniedEdit(()=>Divide(r,1,99));DeniedEdit(()=>Divide(r,1,1901));
+ var source=r with{Speeds=[new(1200,75)]};
+ var copy=RepeatPhrase(source,0,1,1,true);
+ EditCheck(copy.Valid()&&copy.Speeds[1].At==2200&&copy.Moves.Any(m=>m.At==2000&&m.Id==216),"copy relative timing");
+ DeniedEdit(()=>RepeatPhrase(source,0,1,2,false));
+ DeniedEdit(()=>RepeatPhrase(source,0,0,1,true));
+ DeniedEdit(()=>RepeatPhrase(source,0,1,33,true));
+ DeniedEdit(()=>RepeatPhrase(source,2,2,1,true));
+ DeniedEdit(()=>RepeatPhrase(source with{Speeds=[new(1800,75,400)]},0,1,1,true));
+}
+public static void MarkerContract(){
+ var r=EditFixture() with{Marks=[new(1000,"one"),new(2000,"two")]};
+ var p=new Plugin("test"){work=r,markerGrab=0,markerDelta=50};
+ p.FinishMarker(2050,true);
+ EditCheck(p.work==r&&p.past.Count==0&&p.markerGrab==-1,"duplicate marker");
+ p.markerGrab=0;p.FinishMarker(3200,false);
+ EditCheck(p.work==r,"drop outside");
+ p.markerGrab=0;p.markerDelta=50;p.FinishMarker(3050,true);
+ EditCheck(p.markIndex==1&&p.head==3000&&p.work.Marks[1].Name=="one","sorted marker stays selected");
+ p.EditSpeed(-1,6000);p.SaveSpeed(new(6000,75,500));
+ var withKey=p.work;
+ p.EditSpeed(-1,6000);p.SaveSpeed(new(6000,150));EditCheck(p.work==withKey&&p.feedback!="","reject duplicate key");
+ p.SaveSpeed(new(9800,125,201));EditCheck(p.work==withKey,"ramp past end");
+ p.EditSpeed(0,6000);p.SaveSpeed(new(8000,125,2000));
+ EditCheck(p.work.Speeds.Single().At==8000&&p.head==8000,"move key");
+}
+public static void TrackContract(){
+ var r=EditFixture();var p=new Plugin("test"){work=r,heldIndex=0};
+ p.DropTrack(1);EditCheck(p.work==r&&p.past.Count==0&&p.heldIndex==-1,"same slot");
+ p.heldIndex=0;p.DropTrack(99);
+ EditCheck(p.work.Audio[1]==r.Audio[0]&&p.work.Moves==r.Moves&&p.past.Count==1,"move to end");
+ p.heldIndex=1;p.DropTrack(-1);
+ EditCheck(p.work.Audio.SequenceEqual(r.Audio)&&p.past.Count==2,"move to start");
+ p.Travel(false);EditCheck(p.work.Audio[0]==r.Audio[1],"undo reorder");
+}
+
+public static void TimelineLimits(){
+ var r=EditFixture();var p=new Plugin("test"){work=r,chosen=0};
+ p.AddFromLibrary(88,"long",int.MaxValue);
+ EditCheck(p.work==r&&p.past.Count==0&&p.gapOffer?.Room==1000,"oversized insertion offered only existing gap");
+ p.chosen=2;p.AddFromLibrary(88,"long",int.MaxValue);
+ EditCheck(p.gapOffer?.Room==2000&&p.work==r,"final gap limited by soundtrack");
+ var end=r with{Audio=[],DanceOnly=true};
+ p.work=end;p.AddFromLibrary(88,"long",int.MaxValue);
+ EditCheck(p.gapOffer==null&&p.work==end,"no space after silent set");
+ p.work=r;p.EditSpeed(-1,0);
+ foreach(var k in new SpeedKey[]{new(-1,75),new(10000,75),new(0,24),new(0,201),new(0,100,-1),new(1,75,10000)}){
+ p.feedback="";p.SaveSpeed(k);
+ EditCheck(p.feedback!=""&&p.work==r&&p.past.Count==0,"bad speed edit "+k);
+ }
+ var a=r.Moves.ToArray();a[1]=a[1] with{Timing=TimingMode.Fit};
+ var resized=ResizeBlock(r with{Moves=a},1,-1,2500);
+ EditCheck(resized.Timing==TimingMode.Fit&&FitRate(resized)==80,"left edge keeps fit");
+ EditCheck(StudioMath.Snap(1.16f,"0.1 sec",[],0,0,10)==1.2f&&StudioMath.Snap(1.6f,"1 sec",[],0,0,10)==2,"studio time units");
+}

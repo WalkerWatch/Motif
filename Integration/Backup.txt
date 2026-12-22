@@ -1,0 +1,161 @@
+// Disposable profiles only. Test both the archive and a new instance loading the restored files.
+static Plugin BackupFixture(string root){
+ var p=MediaLibrary(root);p.LoadLinks();
+ p.OpenSet(EditFixture());p.StoreSet();
+ p.Commit(Playlist.Empty("Stage") with{Items=[new(Guid.NewGuid(),"a.wav")]});
+ MediaCheck(p.WriteLink("dance",new(216,"First",3,true)),"link");
+ var song=FixtureWave(p.home,"a.wav");FixtureWave(p.home,"b.wav");
+ p.prefs.Favorites.Add(song);p.SavePrefs();
+ File.WriteAllText(Path.Combine(root,"assignments.json"),JsonSerializer.Serialize(new Mix[]{new(216,"First",song,3,0,3000)}));
+ File.WriteAllText(Path.Combine(root,"unrelated.txt"),"private");
+ return p;
+}
+static string ExportFixture(string root,bool songs=false)=>Vault.Create(root,Vault.Folder(root),"Manual","0.7.4.5",songs);
+static void RejectArchive(Action action){
+ try{action();}catch(Exception e) when(e is IOException or InvalidDataException or JsonException){return;}
+ throw new Exception("unsafe archive accepted");
+}
+public static void InterruptedProfileWrite(string root,string name,bool beforeStartup){
+ var dir=new DirectoryInfo(root);var seed=new Plugin(dir);
+ seed.mixes.Add(new Mix(216,"Opening","a.wav",2,0,2000));seed.Save();seed.SavePrefs();
+ var path=Path.Combine(root,name);var original=File.ReadAllBytes(path);var pending=path+".tmp";
+ var draft=name=="assignments.json"?JsonSerializer.Serialize(new[]{new Mix(103,"Encore","b.wav",3,0,3000)}):"{\"GuidedSets\":false}";
+ var p=beforeStartup?null:new Plugin(dir);
+ File.WriteAllText(pending,draft);p??=new Plugin(dir);
+ p.mixes.Clear();p.master=.12f;
+ try{if(name=="assignments.json")p.Save();else p.SavePrefs();}catch(IOException){}
+ MediaCheck(File.Exists(pending)&&File.ReadAllText(pending)==draft,"unfinished save overwritten");
+ MediaCheck(File.ReadAllBytes(path).SequenceEqual(original),"saved file changed");
+ if(beforeStartup)MediaCheck(p.profileNotice.Contains(name+".tmp"),"no recovery notice");
+ File.Move(pending,pending+".preserved");
+ var retry=new Plugin(dir);retry.mixes.Clear();retry.Save();retry.master=.12f;retry.SavePrefs();
+ var reopened=new Plugin(dir);MediaCheck(reopened.mixes.Count==0&&reopened.master==.12f,"retry failed");
+}
+public static void PendingAssignmentsProtectMusic(string root){
+ var dir=new DirectoryInfo(root);var p=new Plugin(dir);var song=FixtureWave(p.home);
+ File.WriteAllText(p.settings+".tmp",JsonSerializer.Serialize(new[]{new Mix(216,"Opening",song,1,0,1000)}));
+ MediaCheck(p.MusicDeletionLocked&&new Plugin(dir).MusicDeletionLocked&&File.Exists(song),"unfinished assignment left music unprotected");
+}
+// Use the pre-edit bytes from OldSet so the version backup exercises the
+// historical schema, including fields absent in earlier releases.
+public static void UpgradeAndRecoverLegacySet(string root,int version){
+ OldSet(root,version);
+ var path=Path.Combine(root,"sets.json");var original=File.ReadAllBytes(path+".bak");
+ File.WriteAllBytes(path,original);
+ var song=Path.Combine(root,"Music","nested","song.wav");var audio=Hash(song);
+ var prior=JsonSerializer.Serialize(SetCatalog.Read(path));
+ var folder=Vault.Folder(root);
+ Vault.Upgrade(root,"0.7.4.6");
+ var old=Directory.GetFiles(folder,"Motif-Auto-*.zip").Single();
+ Vault.Upgrade(root,"0.7.4.7");Vault.Upgrade(root,"0.7.4.7");
+ var backup=Directory.GetFiles(folder,"Motif-Auto-*.zip").Single(f=>f!=old);
+ MediaCheck(File.Exists(old)&&File.ReadAllBytes(path).SequenceEqual(original),"upgrade mutated the original");
+ var selected=Vault.Inspect(backup,root,true);
+ MediaCheck(selected.Version=="0.7.4.7"&&selected.Items.All(i=>!i.Name.StartsWith("Music/")),"unexpected upgrade archive");
+ var edited=new Plugin(new DirectoryInfo(root));edited.OpenSet(edited.catalog.Sets.Single());edited.workName="Later edit";edited.StoreSet();
+ MediaCheck(SetCatalog.Read(path).Sets.Single().Name=="Later edit","failed to stage edit");
+ Vault.Restore(root,backup,selected);
+ var reopened=new Plugin(new DirectoryInfo(root));
+ MediaCheck(File.ReadAllBytes(path).SequenceEqual(original)&&JsonSerializer.Serialize(reopened.catalog)==prior,"lost original choreography or booking");
+ MediaCheck(Hash(song)==audio&&reopened.SetUses(song)==1,"lost linked music");
+ var safety=Directory.GetFiles(folder,"Motif-BeforeRestore-*.zip").Single();
+ Vault.Restore(root,safety,Vault.Inspect(safety,root,true));
+ MediaCheck(SetCatalog.Read(path).Sets.Single().Name=="Later edit"&&Hash(song)==audio,"lost intervening edit");
+}
+public static void VersionRotation(string root){
+ var p=BackupFixture(root);var dir=Vault.Folder(root);
+ var manual=ExportFixture(root);
+ for(int i=1;i<=7;i++){
+ Vault.Upgrade(root,"0.7.4."+i);Vault.Upgrade(root,"0.7.4."+i);
+ MediaCheck(Directory.GetFiles(dir,"Motif-Auto-*.zip").Length==Math.Min(5,i),"rotation");
+ }
+ var versions=Directory.GetFiles(dir,"Motif-Auto-*.zip").Select(x=>Vault.Inspect(x,root,true).Version).Order().ToArray();
+ MediaCheck(versions.SequenceEqual(Enumerable.Range(3,5).Select(i=>"0.7.4."+i))&&File.Exists(manual),"manual retention");
+ var entries=Vault.Inspect(manual,root).Items;
+ MediaCheck(entries.Length==5&&entries.All(x=>Vault.Files.Contains(x.Name)),"metadata only");
+}
+public static void PortableExport(string root){
+ var p=BackupFixture(root);var file=ExportFixture(root,true);
+ var other=Directory.CreateDirectory(Path.Combine(root,"other")).FullName;
+ var manifest=Vault.Inspect(file,other,true);MediaCheck(manifest.Items.Length==7,"unexpected archive contents");
+ Vault.Restore(other,file,manifest);var copy=new Plugin(new DirectoryInfo(other));
+ var song=Path.Combine(copy.home,"a.wav");
+ MediaCheck(copy.mixes.Single().Audio==song&&copy.prefs.Favorites.Contains(song)&&Hash(song)==Hash(Path.Combine(p.home,"a.wav")),"audio remap");
+ MediaCheck(copy.catalog.Sets.Single().Id==p.work.Id&&copy.links["dance"].Alias=="First"&&copy.ListUses(song)==1,"portable library");
+ Vault.Restore(other,file,manifest);
+ MediaCheck(Directory.GetFiles(Vault.Folder(other),"Motif-BeforeRestore-*.zip").Length==1,"safety backup");
+}
+public static void ConflictingSong(string root){
+ var p=BackupFixture(root);var file=ExportFixture(root,true);var m=Vault.Inspect(file,root);
+ p.workName="Current";p.StoreSet();var before=Hash(p.setsPath);
+ var song=Path.Combine(p.home,"a.wav");File.WriteAllText(song,"different");
+ RejectArchive(()=>Vault.Restore(root,file,m));
+ MediaCheck(Hash(p.setsPath)==before&&File.ReadAllText(song)=="different"&&!Vault.Pending(root),"song conflict");
+}
+public static void RollbackRestore(string root){
+ var p=BackupFixture(root);var file=ExportFixture(root);var m=Vault.Inspect(file,root);
+ p.workName="Current";p.StoreSet();var before=Hash(p.setsPath);
+ p.Commit(Playlist.Empty("Keep"));var playlists=Hash(p.listPath);
+ // The second destination can be read but Windows will deny replacement.
+ using(File.Open(p.listPath,FileMode.Open,FileAccess.Read,FileShare.Read)){
+ bool refused=false;
+ try{Vault.Restore(root,file,m);}catch(UnauthorizedAccessException){refused=true;}catch(IOException){refused=true;}
+ MediaCheck(refused&&Directory.GetFiles(Vault.Folder(root),"Motif-BeforeRestore-*.zip").Length==1,"expected replacement failure after safety backup");
+ }
+ MediaCheck(Hash(p.setsPath)==before&&Hash(p.listPath)==playlists&&!Vault.Pending(root),"partial restore leaked");
+ Vault.Restore(root,file,m);MediaCheck(SetCatalog.Read(p.setsPath).Sets.Single().Name=="Timeline","retry failed");
+}
+public static void CrashRestore(string root){
+ var pending=Directory.CreateDirectory(Path.Combine(Vault.Folder(root),"RestorePending")).FullName;
+ var file=Path.Combine(root,"sets.json");File.WriteAllText(file,"applied");File.WriteAllText(Path.Combine(pending,"old-0"),"original");
+ File.WriteAllText(Path.Combine(pending,"changes.json"),JsonSerializer.Serialize(new Vault.Change[]{new("sets.json",Hash(file),true)}));
+ File.WriteAllText(file,"external");RejectArchive(()=>Vault.Recover(root));MediaCheck(File.ReadAllText(file)=="external","changed file lost");
+ File.WriteAllText(file,"applied");Vault.Recover(root);Vault.Recover(root);
+ MediaCheck(File.ReadAllText(file)=="original"&&!Vault.Pending(root),"restart rollback");
+}
+public static void InvalidArchive(string root){
+ var p=BackupFixture(root);var file=ExportFixture(root);var selected=Vault.Inspect(file,root);var before=Hash(p.setsPath);
+ using(var zip=ZipFile.Open(file,ZipArchiveMode.Update)){
+ var entry=zip.GetEntry("sets.json");var size=(int)entry.Length;entry.Delete();using var output=zip.CreateEntry("sets.json").Open();output.Write(new byte[size]);
+ }
+ RejectArchive(()=>Vault.Restore(root,file,selected));
+ foreach(var name in new[]{"Music/../escape.wav","Music/CON.mp3","Music/path:stream.wav","Music/folder\\outside.mp3","unknown.json"}){
+ var bad=Path.Combine(root,Guid.NewGuid()+".zip");
+ using(var zip=ZipFile.Open(bad,ZipArchiveMode.Create)){
+ zip.CreateEntry(name);using var index=zip.CreateEntry("manifest.json").Open();
+ JsonSerializer.Serialize(index,selected with{Items=[new(name,0,"bad")]});
+ }
+ RejectArchive(()=>Vault.Inspect(bad,root));
+ }
+ MediaCheck(Hash(p.setsPath)==before&&!File.Exists(Path.Combine(root,"escape.wav")),"corrupt restore");
+}
+public static void ChangedSelection(string root){
+ var p=BackupFixture(root);var file=ExportFixture(root);var selected=Vault.Inspect(file,root);
+ p.workName="Changed";p.StoreSet();var other=ExportFixture(root,true);
+ RejectArchive(()=>Vault.Restore(root,other,selected));MediaCheck(SetCatalog.Read(p.setsPath).Sets.Single().Name=="Changed","selection changed");
+}
+public static void BackupWorkflow(string root){
+ var p=BackupFixture(root);p.hearing=true;p.ExportTo(Vault.Folder(root),false,"Manual");MediaCheck(p.backupJob==null,"busy export");
+ p.hearing=false;p.ExportTo(Vault.Folder(root),false,"Manual");p.backupJob.Wait();p.PollBackup();
+ var file=Directory.GetFiles(Vault.Folder(root),"*.zip").Single();
+ p.SelectArchive(file);p.workName="Unsaved";p.ConfirmRestore();MediaCheck(p.backupJob==null,"dirty restore");
+ p.StoreSet();p.ConfirmRestore();p.backupJob.Wait();p.PollBackup();
+ MediaCheck(p.reloadNeeded&&SetCatalog.Read(p.setsPath).Sets.Single().Name=="Timeline","restore workflow");
+}
+public static void UnfinishedSave(string root){
+ var p=BackupFixture(root);var file=ExportFixture(root);var temp=p.setsPath+".tmp";File.WriteAllText(temp,"draft");
+ RejectArchive(()=>Vault.Restore(root,file,Vault.Inspect(file,root)));MediaCheck(File.ReadAllText(temp)=="draft","damaged temporary save");
+}
+public static void BadCatalog(string root){
+ var p=BackupFixture(root);var valid=File.ReadAllText(p.setsPath);File.WriteAllText(p.setsPath,"{");
+ var file=ExportFixture(root);File.WriteAllText(p.setsPath,valid);
+ RejectArchive(()=>Vault.Restore(root,file,Vault.Inspect(file,root)));
+ MediaCheck(File.ReadAllText(p.setsPath)==valid,"bad document replaced set");
+}
+public static void BackupRetry(string root){
+ var p=BackupFixture(root);var folder=Vault.Folder(root);
+ using(File.Open(p.setsPath,FileMode.Open,FileAccess.ReadWrite,FileShare.None)){
+ MediaCheck(!p.TryUpgradeBackup(root)&&p.backupNote.Contains("failed")&&!File.Exists(Path.Combine(folder,"last-version.txt")),"failure marked complete");
+ }
+ MediaCheck(p.TryUpgradeBackup(root)&&Directory.GetFiles(folder,"Motif-Auto-*.zip").Length==1&&!Directory.GetFiles(folder,"*.partial").Any(),"upgrade retry");
+}

@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const {execFileSync, spawnSync} = require('node:child_process');
+const root = path.resolve(__dirname,'..');
+const read = name => fs.readFileSync(path.join(root,name),'utf8');
+test('manifest agrees with the assembly and public credit',()=>{
+  const manifest=JSON.parse(read('Motif.json'));
+  assert.equal(manifest.Author,'Cilian');
+  assert.equal(manifest.InternalName,'Motif');
+  assert.match(manifest.AssemblyVersion,/^\d+\.\d+\.\d+\.\d+$/);
+  assert.ok(read('Motif.cs').includes('AssemblyVersion("'+manifest.AssemblyVersion+'")'));
+});
+test('license, attribution and contributor entry points ship with source',()=>{
+  assert.match(read('LICENSE'),/GNU AFFERO GENERAL PUBLIC LICENSE/);
+  assert.match(read('NOTICE.txt'),/AGPL-3.0-only/);
+  assert.match(read('NAudio-LICENSE.txt'),/Mark Heath/);
+  assert.match(read('THIRD-PARTY-NOTICES.txt'),/NAudio/);
+  const script=read('package.ps1');
+  for(const file of ['LICENSE','NOTICE.txt','NAudio-LICENSE.txt','THIRD-PARTY-NOTICES.txt',
+    'SECURITY.md','RELEASING.md','CONTRIBUTING.md','Tests/repository.cjs','.gitignore',
+    '.github/ISSUE_TEMPLATE/bug.md','.github/ISSUE_TEMPLATE/feature.md','.github/ISSUE_TEMPLATE/config.yml',
+    '.github/workflows/timing.yml','.github/pull_request_template.md']){
+    assert.ok(read(file).trim() && script.includes("'"+file+"'"),file);
+  }
+});
+test('local links in project entry points resolve',()=>{
+  for(const file of ['README.md','CONTRIBUTING.md','SECURITY.md','RELEASING.md']){
+    for(const [,link] of read(file).matchAll(/\]\(([^)]+)\)/g)){
+      if(/^(https?:|#)/.test(link))continue;
+      const [name,anchor]=link.split('#');
+      assert.ok(fs.existsSync(path.join(root,name)),link);
+      if(name==='Motif-Wiki.md' && anchor)assert.ok(read('Motif-Wiki.html').includes('id="'+anchor+'"'),link);
+    }
+  }
+});
+test('PR diff detects removed code and rejects deleted tests',t=>{
+  const cwd=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'motif-pr-'));
+  t.after(()=>fs.rmSync(cwd,{recursive:true,force:true}));
+  const git=(...args)=>execFileSync('git',args,{cwd,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
+  git('init','-q');
+  const commit=()=>{
+    git('add','-A');
+    git('-c','user.name=Fixture','-c','user.email=test@example.invalid','-c','commit.gpgsign=false','commit','-qm','test');
+    return git('rev-parse','HEAD');
+  };
+  const write=(name,data)=>fs.writeFileSync(path.join(cwd,name),data);
+  fs.mkdirSync(path.join(cwd,'Integration'));
+  write('Old File.cs','before');write('Integration/OldTests.cs','original');
+  const base=commit();
+  const check=head=>spawnSync(process.execPath,[path.join(root,'.github/test-changes.cjs'),base,head],{cwd,encoding:'utf8'});
+  fs.unlinkSync(path.join(cwd,'Old File.cs'));fs.unlinkSync(path.join(cwd,'Integration/OldTests.cs'));
+  const fail=check(commit());
+  assert.equal(fail.status,1);assert.match(fail.stderr,/Windows plugin/);
+  write('Integration/UpdatedTests.cs','regression');
+  const pass=check(commit());assert.equal(pass.status,0,pass.stderr);
+});
+
+test('the Windows release entry point remains at the repository root',()=>{
+  assert.match(read('release-check.ps1'), /integration-tests\.ps1/);
+});
+
+test('distribution plans isolate the Alpha and tester feeds without building', t=>{
+  const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'motif-feed-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  fs.copyFileSync(path.join(root,'package.ps1'),path.join(dir,'package.ps1'));
+  const plan=(manifest,...args)=>{
+    fs.writeFileSync(path.join(dir,'Motif.json'),JSON.stringify(manifest));
+    return spawnSync('pwsh',['-NoProfile','-File','package.ps1','-Plan',...args],
+      {cwd:dir,encoding:'utf8'});
+  };
+  const old={InternalName:'Motif',AssemblyVersion:'0.7.4.7',
+    IconUrl:'https://raw.githubusercontent.com/WalkerWatch/Motif-PreAlpha/main/icon.png'};
+  const base='https://github.com/WalkerWatch/Motif/releases/download/v0.8.0';
+  const candidate={...old,AssemblyVersion:'0.8.0.0',Changelog:'0.8.0 Alpha',IconUrl:base+'/icon.png'};
+  const alpha=['-Channel','Alpha'];
+  const preview=plan(old);
+  assert.equal(preview.status,0,preview.stderr);
+  assert.equal(JSON.parse(preview.stdout)[0].DownloadLinkUpdate,old.IconUrl.replace('icon.png','Motif-0.7.4.7.zip'));
+  assert.match(plan(old,...alpha).stderr,/Alpha requires/);
+  assert.match(plan(candidate).stderr,/Select the Alpha channel/);
+  assert.match(plan(candidate,...alpha,'-Tester746').stderr,/Alpha requires/);
+  assert.match(plan({...candidate,IconUrl:old.IconUrl},...alpha).stderr,/Icon URL/);
+  assert.match(plan({...candidate,Changelog:'old'},...alpha).stderr,/changelog/);
+  const result=plan(candidate,...alpha);
+  assert.equal(result.status,0,result.stderr);
+  assert.doesNotMatch(result.stdout,/PreAlpha/);
+  const [feed]=JSON.parse(result.stdout);
+  assert.equal(feed.RepoUrl,'https://github.com/WalkerWatch/Motif');
+  for(const op of ['Install','Update','Testing'])
+    assert.equal(feed['DownloadLink'+op],base+'/Motif-0.8.0.0.zip');
+  assert.equal(fs.existsSync(path.join(dir,'dist')),false);
+});
+
+test('Alpha metadata and user-facing version agree with the release preview',()=>{
+  const manifest=JSON.parse(read('Motif.json'));
+  const version=manifest.AssemblyVersion.split('.').slice(0,3).join('.');
+  assert.ok(read('Motif.cs').includes('By Cilian    /    Alpha    '));
+  assert.ok(read('README.md').includes('Motif '+version+' Alpha'));
+  for(const file of ['Motif-Wiki.md','Motif-Wiki.html']) assert.ok(read(file).includes(version+' · Alpha'));
+  const result=spawnSync('pwsh',['-NoProfile','-File','package.ps1','-Channel','Alpha','-Plan'],{cwd:root,encoding:'utf8'});
+  assert.equal(result.status,0,result.stderr);
+  assert.equal(JSON.parse(result.stdout)[0].AssemblyVersion,manifest.AssemblyVersion);
+});

@@ -1,0 +1,215 @@
+// Use the same ImGui event queue as the timeline drag tests. The clip lasts exactly ten seconds.
+public static unsafe void WaveGestures(string d,string root,int width){
+ ImGui.InitApi(new HexaGen.Runtime.NativeLibraryContext(Path.Combine(d,"cimgui.dll")));
+ ImGui.CreateContext();var p=MediaLibrary(root);p.muted=true;
+ try{
+ var io=ImGui.GetIO();io.DisplaySize=new V(1550,900);io.DeltaTime=1f/60;io.Fonts.AddFontDefault();io.Fonts.Build();
+ p.LoadTrack(FixtureWave(p.home,ms:10000));p.start=1;p.end=9;p.seconds=4;p.snap="Off";p.StartStudio();p.analysis.Wait();
+ V origin=default;float w=1;
+ void Frame(float t,int button=-1,bool overview=false){
+ io.AddMousePosEvent(origin.X+w*t/10,origin.Y+(overview?183:92));
+ if(button>=0)io.AddMouseButtonEvent(0,button==1);
+ ImGui.NewFrame();ImGui.SetNextWindowPos(new V(10,10));ImGui.SetNextWindowSize(new V(width,560));ImGui.Begin("Audio");
+ origin=ImGui.GetCursorScreenPos();w=p.W;p.Wave();ImGui.End();ImGui.Render();
+ }
+ void Drag(float a,float b,bool overview=false){
+ for(int i=0;i<9;i++)Frame(i<4?a:b,i==2?1:i==6?0:-1,overview);
+ }
+ bool Near(float a,float b)=>Math.Abs(a-b)<.025f;
+ Frame(5);Frame(5);Drag(1,2);
+ MediaCheck(p.peaks!=null&&Near(p.start,2)&&Near(p.cue,2)&&p.undo.Count==1,"left edge");
+ Drag(9,8);MediaCheck(Near(p.end,8)&&p.undo.Count==2,"right edge");
+ p.History(true);MediaCheck(p.end==9&&Near(p.start,2),"undo one gesture");
+ p.History(false);MediaCheck(Near(p.end,8),"redo");
+ io.AddKeyEvent(ImGuiKey.ModCtrl,true);Drag(4,4);io.AddKeyEvent(ImGuiKey.ModCtrl,false);Frame(4);
+ MediaCheck(p.marks.Length==1&&Near(p.marks[0],4),"ctrl marker");
+ p.snap="Markers";io.AddKeyEvent(ImGuiKey.ModShift,true);Drag(3,4.01f);io.AddKeyEvent(ImGuiKey.ModShift,false);Frame(4);
+ MediaCheck(p.start==p.marks[0],"shift snap "+p.start);
+ p.snap="Off";Drag(8,1);MediaCheck(p.Valid()&&Near(p.end-p.start,.1f),"minimum length");
+ p.History(true);p.Audition(true);p.output.Pause();p.paused=true;
+ Drag(6,6);MediaCheck(p.paused&&p.studioListen&&p.selectionListen&&Near((float)p.baseTime,2),"paused seek");
+ Drag(1,1);MediaCheck(!p.studioListen&&p.output==null,"outside selection");
+ p.Window(5,4);p.follow=true;Drag(5,9,true);
+ MediaCheck(!p.follow&&Near(p.viewFrom,6),"pan "+p.viewFrom);
+ p.analysis=Task.FromException<Peaks>(new IOException("fixture"));p.peaks=null;Frame(5);
+ MediaCheck(p.analysis==null&&p.message.Contains("unavailable")&&p.Valid(),"editable fallback");
+ }finally{p.Stop();p.cancelWave?.Dispose();ImGui.DestroyContext();}
+}
+// A zeroed local character has no game-owned model or native service pointers.
+// Only feed states that must stop before looking up a sheet or writing a slot.
+public static unsafe void AudienceGestures(string d,string root){
+ Character actor=default;actor.EmoteController.EmoteId=216;
+ nint address=(nint)(&actor);ulong currentId=51;bool present=true;
+ var type=typeof(Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter);
+ object performer=ServiceDouble.Make(type,(m,a)=>m.Name switch{
+ "get_GameObjectId"=>currentId,"get_Address"=>address,_=>throw new Exception(m.Name)});
+ object self=ServiceDouble.Make(type,(m,a)=>m.Name switch{
+ "get_Address"=>(nint)1,"get_TargetObject"=>present?performer:null,_=>throw new Exception(m.Name)});
+ var table=(IObjectTable)ServiceDouble.Make(typeof(IObjectTable),(m,a)=>m.Name switch{
+ "get_LocalPlayer"=>self,"SearchById"=>null,_=>throw new Exception(m.Name)});
+ using var p=WithServices(Path.Combine(root,"profile"),new(),table);
+ var room=p.air=(AirRoom)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AirRoom));
+ room.WithSync=room.SetFormat=room.Ready=true;room.Status="Listening";room.Index=4;room.Position=1000;
+ ImGui.InitApi(new HexaGen.Runtime.NativeLibraryContext(Path.Combine(d,"cimgui.dll")));ImGui.CreateContext();
+ try{
+ var io=ImGui.GetIO();io.DisplaySize=new V(1600,900);io.DeltaTime=1f/60;io.Fonts.AddFontDefault();io.Fonts.Build();
+ void Render(){
+ ImGui.NewFrame();ImGui.SetNextWindowSize(new V(850,700));ImGui.Begin("Listener");p.LivePage();p.AudienceBar(false);ImGui.End();p.AudienceWindow();ImGui.Render();
+ MediaCheck(ImGui.GetDrawData().TotalVtxCount>0,"listener geometry");
+ }
+ Render();p.compareActor=address;p.comparedId=currentId;p.WatchTick(room);Render();
+ p.followDance=p.alignDance=room.WithPosition=true;
+ var packet=new AirRoom.Sample(216,750,1000,1000,0,Environment.TickCount64);
+ foreach(var sample in new[]{null,packet with{Received=packet.Received-2000},packet with{Flags=1},packet with{Emote=0},packet with{Emote=174},packet with{Rate=0}}){
+ p.priorGap=400;p.phaseNote="old";p.applied=new(0,1,216,1,.75f);room.Latest=sample;
+ p.WatchTick(room);Render();
+ MediaCheck(p.followDance&&p.applied==null&&p.priorGap==0&&p.phaseNote==""&&p.corrections==0,"unsafe sample retained override");
+ }
+ currentId++;p.WatchTick(room);
+ MediaCheck(!p.followDance&&!p.alignDance&&p.compareActor==0&&p.comparedId==0,"target replaced at same address");
+ p.compareActor=address;p.comparedId=currentId;p.followDance=true;present=false;Render();
+ MediaCheck(!p.followDance&&p.compareActor==0,"target removed");
+ room.WithSync=false;Render();MediaCheck(p.Listening,"audio-only room");
+ }finally{p.air=null;ImGui.DestroyContext();}
+}
+public static unsafe void SetDragReview(string d,string root,int width){
+ ImGui.InitApi(new HexaGen.Runtime.NativeLibraryContext(Path.Combine(d,"cimgui.dll")));ImGui.CreateContext();
+ try{
+ var io=ImGui.GetIO();io.DisplaySize=new V(1600,900);io.DeltaTime=1f/60;io.Fonts.AddFontDefault();io.Fonts.Build();
+ var p=MediaLibrary(root);var r=EditFixture() with{Speeds=[new(3000,75,1500,true),new(3100,125),new(9500,100)]};p.OpenSet(r);
+ V origin=default;float span=0;
+ void Frame(int t,int y,int down=-1,bool review=false){
+ io.AddMousePosEvent(origin.X+t*span/10000,origin.Y+y);
+ if(down>=0)io.AddMouseButtonEvent(0,down==1);
+ ImGui.NewFrame();ImGui.SetNextWindowPos(new V(5,5));ImGui.SetNextWindowSize(new V(width,540));ImGui.Begin("Editor");
+ origin=ImGui.GetCursorScreenPos();span=p.W-2;p.SetTimeline(review);ImGui.End();ImGui.Render();
+ }
+ void Drag(int a,int b,int y,bool review=false){
+ for(int i=0;i<10;i++)Frame(i<4?a:b,y,i==2?1:i==7?0:-1,review);
+ }
+ Frame(0,0);Frame(0,0);
+ Drag(1200,9000,55);MediaCheck(p.work.Audio[0]==r.Audio[1]&&p.work.Moves==r.Moves&&p.past.Count==1,"track drag");
+ p.Travel(false);
+ Drag(3110,3110,200);MediaCheck(p.speedIndex==1&&p.keyPercent==125,"overlapping labels");
+ Drag(6800,6800,200);MediaCheck(p.speedIndex==-1&&p.speedEdit&&p.work==r,"new key preview");
+ p.SetStage(2);
+ foreach(int y in new[]{55,110,160,200}){
+ Drag(y==160?4100:3000,8000,y,true);MediaCheck(p.work==r&&!p.Carrying&&p.ghost==null&&!p.keyDragging,"read-only review");
+ }
+ p.SetStage(1);
+ Frame(500,260);Frame(500,260,1);p.heldDance=new(401,"Hum",Seconds:.5f,SourceKey:"hum");
+ Frame(5500,125);Frame(5500,125,0);
+ MediaCheck(!p.Carrying&&p.work.Moves.Any(m=>m.Id==401&&m.At==5500&&m.SourceKey=="hum"),"drop movement");
+ p.Travel(false);MediaCheck(p.work==r,"undo movement drop");
+ p.OpenSet(r with{Audio=[],DanceOnly=true,Speeds=[],Marks=[]});p.StartSilence(8000);p.zoomSet=4;
+ Frame(1000,100);MediaCheck(p.windowStart>0&&p.windowStart<=p.head,"silent follow");p.EndSetAudio();
+ }finally{ImGui.DestroyContext();}
+}
+public static unsafe void TrimGestures(string d,string root){
+ ImGui.InitApi(new HexaGen.Runtime.NativeLibraryContext(Path.Combine(d,"cimgui.dll")));ImGui.CreateContext();
+ var p=RunningFixture(root);
+ try{
+ var io=ImGui.GetIO();io.DisplaySize=new V(1400,900);io.DeltaTime=1f/60;io.Fonts.AddFontDefault();io.Fonts.Build();
+ var r=p.work;var song=p.Resolve(r.Audio[0].Song);var checksum=Hash(song);
+ p.OpenCut(0);p.Shape(song);p.shapeJob.Wait();MediaCheck(p.Shape(song)!=null,"trim preview waveform");
+ V origin=default;float width=1;
+ void Frame(int ms,int down=-1){
+ io.AddMousePosEvent(origin.X+8+width*ms/5000,origin.Y+73);
+ if(down>=0)io.AddMouseButtonEvent(0,down==1);
+ ImGui.NewFrame();ImGui.SetNextWindowPos(new V(5,5));ImGui.SetNextWindowSize(new V(1050,680));ImGui.Begin("Trim");
+ origin=ImGui.GetCursorScreenPos();width=p.W-18;p.CutPanel();ImGui.End();ImGui.Render();
+ }
+ void Drag(int a,int b){for(int i=0;i<9;i++)Frame(i<4?a:b,i==2?1:i==6?0:-1);}
+ Frame(0);Frame(0);Drag(0,500);Drag(5000,4600);
+ MediaCheck(Math.Abs(p.cutIn-500)<10&&Math.Abs(p.cutOut-4600)<10&&p.work==r,"non-destructive clip selection");
+ p.ripple=false;Frame(1000);var fixedTime=Trimmed(r,0,p.cutIn,p.cutOut,false);
+ MediaCheck(fixedTime.Moves[2].At==r.Moves[2].At,"fixed time moved");
+ p.ripple=true;Frame(1000);ExpectIO(()=>Trimmed(r,0,p.cutIn,p.cutOut,true));
+ MediaCheck(p.work==r&&p.past.Count==0,"crossing cut committed");
+ r=p.work=r with{Moves=[r.Moves[0],r.Moves[1] with{Length=1000,Timing=TimingMode.Fixed},r.Moves[2]]};
+ var rippleTime=Trimmed(r,0,p.cutIn,p.cutOut,true);
+ MediaCheck(rippleTime.Moves[2].At==r.Moves[2].At+p.cutOut-p.cutIn-5000,"ripple offset");
+ p.ApplySet(rippleTime);p.Travel(false);MediaCheck(p.work==r&&Hash(song)==checksum,"source changed");
+ Drag(500,4900);MediaCheck(p.cutOut-p.cutIn==100,"crossing handles");
+ }finally{p.Stop();ImGui.DestroyContext();}
+}
+public static unsafe void RunChoices(string d,string root,bool live){
+ ImGui.InitApi(new HexaGen.Runtime.NativeLibraryContext(Path.Combine(d,"cimgui.dll")));ImGui.CreateContext();
+ var p=MediaLibrary(root);
+ try{
+ var io=ImGui.GetIO();io.DisplaySize=new V(1440,1100);io.DeltaTime=1f/60;io.Fonts.AddFontDefault();io.Fonts.Build();
+ var r=EditFixture() with{Audio=[],DanceOnly=true};p.visible=true;p.page=10;p.OpenSet(r);
+ void Render(Action draw){
+ ImGui.NewFrame();ImGui.SetNextWindowPos(new V(10,10));ImGui.SetNextWindowSize(new V(990,940));ImGui.Begin("Run");draw();ImGui.End();ImGui.Render();
+ MediaCheck(ImGui.GetDrawData().TotalVtxCount>0,"run screen");
+ }
+ foreach(int mode in new[]{1,3,2,0}){
+ p.permission=p.compatConsent=true;p.ChooseRunMode(mode);
+ MediaCheck(p.RunMode==mode&&!p.permission&&!p.compatConsent,"consent reused");
+ p.shareTiming=mode==3;p.sharePosition=true;p.intervention=(Intervention)mode;
+ Render(p.ShowRun);
+ if(mode==2)MediaCheck(!p.sharePosition,"loop sharing without timing");
+ }
+ var run=p.sequence=TestRun(rehearsal:!live);p.StartSilence(0);run.OpenMini=true;
+ p.CheckAutoMini(run);MediaCheck(!p.miniSet,"before first cue");
+ run.Step(0,0,1,_=>true);p.CheckAutoMini(run);MediaCheck(!p.miniSet,"unconfirmed cue");
+ p.live=216;run.Step(100,216,101,_=>true);p.CheckAutoMini(run);
+ MediaCheck(p.miniSet==live,"mini on live confirmation only");
+ Render(p.SetPlayer);p.MinimizeSet();p.prefs.LockMini=true;
+ foreach(bool paused in new[]{true,false}){
+ p.paused=paused;ImGui.NewFrame();p.Draw();ImGui.Render();
+ MediaCheck(p.miniSet&&p.hearing&&p.sequence==run&&p.paused==paused,"mini altered transport "+p.message);
+ }
+ p.RestoreSetWindow();MediaCheck(!p.miniSet&&p.hearing,"restore interrupted playback");
+ p.EndSetAudio();MediaCheck(p.sequence==null&&!p.hearing,"stop");
+ }finally{p.Stop();ImGui.DestroyContext();}
+}
+public static void CutProtection(string kind){
+ var r=EditFixture() with{Moves=[],Marks=[],Speeds=[]};
+ r=kind switch{
+ "marker"=>r with{Marks=[new(9500,"late")]},
+ "key"=>r with{Speeds=[new(5550,100)]},
+ "ramp"=>r with{Speeds=[new(8500,75,1000)]},
+ "prior"=>r with{Moves=[new(216,"carry",4500,1000)]},
+ _=>throw new ArgumentException(kind)};
+ MediaCheck(r.Valid(),"fixture");
+ ExpectIO(()=>Trimmed(r,1,600,4400,true));
+ if(kind is "marker" or "ramp"){ExpectIO(()=>Trimmed(r,1,600,4400,false));return;}
+ var adjusted=Trimmed(r,1,600,4400,false);
+ MediaCheck(adjusted.MusicEnd==8800&&adjusted.Moves.SequenceEqual(r.Moves)&&adjusted.Marks.SequenceEqual(r.Marks)&&adjusted.Speeds.SequenceEqual(r.Speeds),"fixed timestamps");
+}
+public static unsafe void EditAndQueue(string d,string root,bool guided){
+ ImGui.InitApi(new HexaGen.Runtime.NativeLibraryContext(Path.Combine(d,"cimgui.dll")));ImGui.CreateContext();
+ var p=RunningFixture(root);
+ try{
+ var io=ImGui.GetIO();io.DisplaySize=new V(1640,1280);io.DeltaTime=1f/60;io.Fonts.AddFontDefault();io.Fonts.Build();
+ void Render(Action draw,int width=1120){
+ ImGui.NewFrame();ImGui.SetNextWindowPos(new V(5,5));ImGui.SetNextWindowSize(new V(width,1070));ImGui.Begin("Library");
+ draw();ImGui.End();ImGui.Render();MediaCheck(ImGui.GetDrawData().TotalVtxCount>0,"empty library");
+ }
+ var r=p.work;p.prefs.GuidedSets=guided;p.catalog=new SetCatalog(1,[r]);p.OpenSet(null);
+ p.setQuery="not present";Render(p.SetPage,400);p.setQuery="";p.listDelete=r.Id;p.listIssue="disk busy";Render(p.SetPage);
+ MediaCheck(p.catalog.Sets.Single()==r,"confirmation deleted set");
+ p.OpenSet(r);p.workName="Unsaved";p.confirmExit=true;Render(p.SetPage);p.confirmExit=false;
+ p.confirmRemove=true;Render(p.SetPage);p.confirmRemove=false;
+ p.SetStage(1);p.timingTools=true;p.markIndex=0;p.markerName=r.Marks[0].Name;Render(()=>p.EditorBody(false));
+ p.timingTools=false;p.chosen=0;p.rack=false;Render(()=>p.EditorBody(true));
+ if(!guided)Render(()=>{ImGui.OpenPopup("moves");p.EditorBody(false);});
+ MediaCheck(p.work==r&&p.DirtySet&&p.past.Count==0,"editor mutated draft");
+ p.OpenSet(null);p.page=8;
+ var list=Playlist.Empty("Live") with{Items=r.Audio.Select(c=>c.Song).ToArray()};
+ p.Commit(list);p.OpenList(list);p.renameText="Other";p.renameList=true;Render(()=>p.PlaylistDetail(list));p.renameList=false;
+ p.askDelete=true;Render(()=>p.PlaylistDetail(list));p.askDelete=false;
+ p.removeRow=0;Render(()=>p.PlaylistDetail(list));p.removeRow=-1;
+ MediaCheck(p.book.Lists.Single()==list,"confirmation mutated playlist");
+ p.StartQueue(list,0);MediaCheck(p.playing!=null&&p.queue.Index==0,"start queue");
+ p.output.Pause();p.paused=true;Render(p.Player);Render(()=>p.PlaylistDetail(list));
+ p.ToggleShuffle(false);Render(p.Player);Render(()=>p.PlaylistDetail(list with{Items=[list.Items[0]]}));
+ MediaCheck(p.queue.Order.Length==2&&p.paused,"editing running queue");
+ p.ToggleShuffle(false);p.QueueNext(1,true);
+ foreach(int mode in new[]{0,1,2}){p.repeatMode=mode;Render(()=>p.PlaylistDetail(list));Render(p.Player);}
+ MediaCheck(p.queue.Index==1&&p.playing.Audio==p.Resolve(list.Items[1]),"current song changed");
+ p.Stop();p.free=true;p.page=4;p.PlayFile(p.Resolve(list.Items[0]));Render(p.Player);
+ p.ToggleShuffle(true);Render(p.Player);MediaCheck(p.freeShuffle&&p.queue==null&&p.preview,"free play state");
+ }finally{p.Stop();p.shapeJob?.Wait();ImGui.DestroyContext();}
+}

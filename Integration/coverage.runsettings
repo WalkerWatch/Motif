@@ -1,0 +1,5 @@
+<RunSettings><DataCollectionRunSettings><DataCollectors><DataCollector friendlyName="XPlat Code Coverage"><Configuration>
+<Format>cobertura,json</Format>
+<Include>[Motif.IntegrationSubject]*</Include>
+<ExcludeByFile>**/Harness.cs</ExcludeByFile>
+</Configuration></DataCollector></DataCollectors></DataCollectionRunSettings></RunSettings>

@@ -1,0 +1,219 @@
+// In-memory stand-ins for timeline calls. Real Character pointers here refer
+// exclusively to stack locals and never to a running game.
+[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+sealed class SlotSimulator{
+ public ushort[] Lines=new ushort[14];
+ public float[] Rates=Enumerable.Repeat(1f,14).ToArray();
+ public bool Reject,Missing;
+ public List<(uint Slot,float Rate)> Sent=new();
+ public ushort GetSlotTimeline(uint i)=>Lines[i];
+ public float GetSlotSpeed(uint i)=>Rates[i];
+ public void SetSlotSpeed(uint i,float value){Sent.Add((i,value));if(!Reject)Rates[i]=value;}
+ public record ActionRow(uint RowId);
+ public ActionRow[] ActionTimeline=>[new(0),new(77)];
+ public bool TryGetRow(uint id,out SlotSimulator row){row=this;return !Missing&&id==216;}
+}
+SlotSimulator testSlots;
+public static unsafe void SlotLifecycle(string root,string mode,string dll){
+ Character actor=default;actor.EmoteController.EmoteId=216;
+ nint address=(nint)(&actor);
+ bool view=mode.StartsWith("view"),present=true,targeted=true,found=true;
+ var type=typeof(Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter);
+ V offset=default;
+ object performer=ServiceDouble.Make(type,(m,a)=>m.Name switch{
+ "get_GameObjectId"=>51UL,"get_Address"=>address,"get_ObjectIndex"=>(ushort)2,
+ "get_Position"=>new System.Numerics.Vector3(offset,0),_=>throw new Exception(m.Name)});
+ object viewer=ServiceDouble.Make(type,(m,a)=>m.Name switch{
+ "get_Address"=>(nint)1,"get_TargetObject"=>targeted?performer:null,_=>throw new Exception(m.Name)});
+ var table=(IObjectTable)ServiceDouble.Make(typeof(IObjectTable),(m,a)=>m.Name switch{
+ "get_LocalPlayer"=>!present?null:view?viewer:performer,"SearchById"=>found?performer:null,_=>throw new Exception(m.Name)});
+ using var p=WithServices(Path.Combine(root,"profile"),new(),table);
+ var f=p.testSlots=new SlotSimulator();f.Lines[1]=23;f.Lines[2]=77;
+ void Check(bool ok)=>MediaCheck(ok,mode+" "+p.rateNote+" "+p.followNote+" writes "+f.Sent.Count);
+ if(mode.StartsWith("ui")||mode=="viewScreen"){
+ ImGui.InitApi(new HexaGen.Runtime.NativeLibraryContext(Path.Combine(dll,"cimgui.dll")));ImGui.CreateContext();
+ try{
+ var io=ImGui.GetIO();io.DisplaySize=new V(1600,1200);io.DeltaTime=1f/60;io.Fonts.AddFontDefault();io.Fonts.Build();
+ void Draw(Action draw,int w=960){
+ ImGui.NewFrame();ImGui.SetNextWindowPos(new V(5,5));ImGui.SetNextWindowSize(new V(w,1000));ImGui.Begin("State");
+ draw();ImGui.End();ImGui.Render();Check(ImGui.GetDrawData().TotalVtxCount>0);}
+ if(view){
+ var screen=(AirRoom)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AirRoom));
+ void Compare()=>p.CompareDance(screen);
+ Draw(Compare);p.compareActor=address;p.comparedId=51;
+ screen.WithPosition=p.followDance=true;p.phaseNote="Checking";p.followNote="Waiting";
+ screen.Latest=new AirRoom.Sample(216,750,100,100,0,Environment.TickCount64);
+ Draw(Compare);f.Rates[2]=float.NaN;Draw(Compare);f.Missing=true;Draw(Compare);
+ p.followDance=false;Draw(Compare);targeted=false;Draw(Compare);
+ Check(f.Sent.Count==0&&p.compareActor==0);return;}
+ var q=MappedFixture(Path.Combine(root,"artist"));q.visible=true;
+ if(mode=="uiLab"){
+ q.live=216;q.transition.Arm(216,103,1,3);Draw(q.MovementLab);q.transition.Waiting=true;Draw(q.MovementLab);
+ Check(q.transition.Active&&q.transition.Target==103);
+ q.transition.Finish("Interrupted");q.destinationId=103;q.destinationName="Second";
+ Draw(q.MovementLab);q.live=0;Draw(q.MovementLab);
+ Check(!q.transition.Active&&q.live==0);return;}
+ var r=EditFixture();
+ if(mode=="uiMapping"){
+ var items=q.LibraryItems().ToArray();var key=items[0].Key;
+ q.WriteLink(items[1].Key,new(216,"Other",10,true));q.PickMovement(items[0]);
+ q.live=216;q.libraryNotice="Changed";q.linkError="Cannot save";
+ foreach(int id in new[]{0,-1,216,65536}){
+ q.mapId=id;q.aliasText=id>0?"Draft":"";q.loopTime=id>0?3:0;Draw(q.MappingSteps,360);}
+ Check(!q.links.ContainsKey(key)&&q.links[items[1].Key].Alias=="Other");return;}
+ if(mode=="uiRange"){
+ q.OpenSet(r);q.chosen=0;var move=r.Moves[0] with{Range=new DanceRange(0,500)};
+ q.live=216;q.poseNote="Preview";q.danceStart=100;q.danceEnd=300;
+ Draw(()=>q.RangeEditor(move,0,false));q.poseBlock=move;Draw(()=>q.RangeEditor(move,1000,true));
+ q.pose.Duration=1000;
+ foreach(bool compact in new[]{false,true})foreach(bool playing in new[]{false,true}){
+ q.miniStudio=compact;q.pose.Playing=playing;q.danceEnd=playing?800:1200;
+ Draw(()=>q.RangeEditor(move,0,compact));Check(q.pose.Playing==playing&&q.work==r&&q.past.Count==0);}
+ return;}
+ if(mode=="uiCatalog"){
+ q.catalog=new SetCatalog(1,[r]);q.listDelete=r.Id;q.listIssue="Pending";
+ Draw(q.SetPage,365);q.bookedOnly=true;Draw(q.SetPage);q.setQuery="unknown";q.bookedOnly=false;Draw(q.SetPage);
+ Check(q.catalog.Sets.Single()==r);q.OpenSet(r);q.workName="Unsaved";
+ q.confirmExit=true;Draw(q.SetPage);q.confirmExit=false;q.confirmRemove=true;Draw(q.SetPage);
+ Check(q.workName=="Unsaved"&&q.catalog.Sets.Single()==r);return;}
+ q.page=10;q.muted=true;
+ var sample=mode switch{"uiEmpty"=>Routine.New("empty"),"uiOnly"=>r with{Audio=[],DanceOnly=true},
+ "uiOver"=>r with{Audio=[r.Audio[0]]},"uiNoMoves"=>r with{Moves=[]},_=>r};
+ q.OpenSet(sample);
+ foreach(bool guided in new[]{false,true})foreach(int step in new[]{0,1,2})foreach(bool rack in new[]{false,true}){
+ q.prefs.GuidedSets=guided;q.guideStep=step;q.rack=rack;q.chosen=sample.Moves.Length-1;
+ q.zoomSet=2;Draw(()=>q.EditorBody(false),rack?850:490);
+ Check(q.work==sample&&q.past.Count==0&&!q.hearing);}
+ return;
+ }finally{ImGui.DestroyContext();}
+ }
+ if(mode.StartsWith("cast")){
+ var room=(AirRoom)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AirRoom));
+ using var cancel=new System.Threading.CancellationTokenSource();
+ typeof(AirRoom).GetField("cancel",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).SetValue(room,cancel);
+ using var feed=new SetFeed([],10000,0);
+ p.cast=room;p.feed=feed;p.hearing=true;p.head=1300;p.live=216;
+ p.sequence=TestRun();p.sequence.Expected=216;room.WithSync=room.WithPosition=true;
+ p.CastTick();Check(feed.Clock.Emote==216&&feed.Clock.Rate==1000&&feed.Clock.Length==0);
+ switch(mode){
+ case "castAudio":room.WithSync=false;break;
+ case "castPause":p.paused=true;break;
+ case "castBlocked":p.sequence.SpeedBlocked=true;break;
+ case "castIdle":p.sequence.Expected=0;break;
+ case "castMissing":present=false;break;
+ case "castOther":p.live=42;break;
+ case "castHold":p.sequence.Suspended=true;break;
+ case "castStop":p.sequence.Stopped=true;break;
+ case "castDone":room.Done=true;break;
+ case "castFail":room.Failed=true;break;
+ case "castPreview":p.sequence=TestRun(rehearsal:true);break;
+ case "castEnd":p.hearing=false;break;
+ case "castEmpty":p.sequence=null;break;
+ }
+ p.CastTick(true);
+ if(mode is "castDone" or "castFail" or "castPreview" or "castEnd" or "castEmpty")
+ Check(cancel.IsCancellationRequested&&p.cast==null&&p.feed==null&&p.hearing==(mode!="castEnd"));
+ else{
+ bool confirmed=mode is "castPause" or "castBlocked" or "castMissing";
+ Check(feed.Clock.Emote==(confirmed?216:0)&&feed.Clock.Rate==(confirmed&&mode!="castBlocked"?1000:0)&&feed.Clock.Paused==p.paused&&feed.Clock.Epoch==1);
+ p.EndCast();}
+ p.hearing=false;p.sequence=null;return;
+ }
+ if(view){
+ var room=(AirRoom)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AirRoom));
+ p.comparedId=51;p.compareActor=address;p.followDance=true;p.nextTagCheck=long.MaxValue;
+ room.WithPosition=mode=="viewPosition";p.alignDance=room.WithPosition;
+ void Tick(int rate=750,int flags=0){
+ room.Latest=new AirRoom.Sample(216,rate,100,100,flags,Environment.TickCount64);
+ p.WatchTick(room);}
+ if(mode=="viewMissing")f.Missing=true;
+ if(mode=="viewOther")f.Lines[2]=99;
+ if(mode=="viewInvalid")f.Rates[2]=float.NaN;
+ Tick();
+ if(mode is "viewMissing" or "viewOther" or "viewInvalid"){Check(f.Sent.Count==0&&p.applied==null);return;}
+ Check(f.Sent.SequenceEqual(new[]{(2u,.75f)})&&p.applied!=null);
+ switch(mode){
+ case "viewBounds":p.applied=new(99,77,216,1,.75f);p.ReleaseWatch();Check(f.Sent.Count==1);break;
+ case "viewOverridePosition":room.WithPosition=true;p.remoteOverride=true;Tick();Check(p.applied==null&&f.Rates[2]==1);break;
+ case "viewReset":f.Rates[2]=1;Tick();Check(p.followRetries==1&&f.Rates[2]==.75f);break;
+ case "viewExternal":f.Rates[2]=1.1f;Tick();Check(!p.followDance&&f.Rates[2]==1.1f);break;
+ case "viewOverride":p.remoteOverride=true;Tick();Check(p.applied==null&&p.followDance&&f.Rates[2]==1);break;
+ case "viewLine":f.Lines[2]=33;f.Lines[3]=77;Tick();Check(f.Rates[3]==.75f&&f.Sent.Count==2);break;
+ case "viewActor":actor.EmoteController.EmoteId=42;break;
+ case "viewLost":found=false;break;
+ case "viewStop":p.StopComparison();break;
+ case "viewNormal":Tick(1000);Check(p.applied==null&&f.Rates[2]==1);break;
+ case "viewRetry":Tick();Check(f.Sent.Count==1);break;
+ case "viewPause":Tick(750,1);Check(p.applied==null&&f.Rates[2]==1);break;
+ case "viewRetarget":targeted=false;Tick();Check(!p.followDance);break;
+ case "viewNoSelf":present=false;Tick();Check(!p.followDance);break;
+ case "viewDone":room.Done=true;Tick();Check(!p.followDance);break;
+ case "viewFailed":room.Failed=true;Tick();Check(!p.followDance);break;
+ default:Tick(1859);Check(f.Rates[2]==1.859f);break;
+ }
+ p.StopComparison();
+ Check(p.applied==null&&p.compareActor==0&&f.Rates[2]==(mode switch{"viewBounds" or "viewActor" or "viewLost" or "viewLine"=>.75f,"viewExternal"=>1.1f,_=>1f}));
+ return;
+ }
+ p.visible=p.rateView=true;p.page=9;p.live=216;
+ if(mode=="absent"){
+ present=false;p.SetRate(75);var absentRun=TestRun();absentRun.Expected=216;p.FollowSpeed(absentRun);
+ Check(!p.rateActive&&f.Sent.Count==0&&!absentRun.SpeedBlocked);return;}
+ if(mode.StartsWith("auto")){
+ var r=EditFixture() with{Speeds=[new(0,75),new(2000,100)]};
+ var run=new Sequence(r,0,false,p.intervention,0){Expected=216};p.head=1000;
+ if(mode=="autoRefused")f.Rates[2]=1.2f;
+ if(mode=="autoIdle")actor.EmoteController.EmoteId=0;
+ p.FollowSpeed(run);
+ if(mode is "autoRefused" or "autoIdle"){Check(f.Sent.Count==0&&run.SpeedBlocked==(mode=="autoRefused"));return;}
+ Check(p.setSpeed&&f.Rates[2]==.75f);
+ switch(mode){
+ case "autoSequenceConflict":
+ // An external speed change must survive both the next tick and cleanup.
+ run.Step(1000,0,100,_=>true);run.Step(1100,216,200,_=>true);
+ p.page=10;p.work=r;p.sequence=run;p.hearing=true;p.head=1200;f.Rates[2]=.5f;
+ p.SequenceTick();Check(run.SpeedBlocked&&p.feedback.Contains("Speed automation stopped.")&&p.hearing);
+ p.EndSetAudio();Check(f.Sent.Count==1&&f.Rates[2]==.5f);return;
+ case "autoLine":f.Lines[2]=0;f.Lines[3]=77;break;
+ case "autoEmote":p.rateEmote=42;break;
+ case "autoMoved":offset=new V(1,0);break;
+ case "autoExternal":f.Rates[2]=.5f;break;
+ case "autoBlocked":run.SpeedBlocked=true;break;
+ case "autoStopped":run.Stopped=true;break;
+ case "autoSuspended":run.Suspended=true;break;
+ case "autoMismatch":p.live=42;break;
+ case "autoNormal":p.head=2000;break;
+ case "autoWait":p.labPhase=1;break;
+ case "auto":f.Rates[2]=1;break;
+ }
+ p.FollowSpeed(run);
+ if(mode=="autoLine")Check(f.Rates[3]==.75f&&p.speedSlot==3);
+ Check(p.setSpeed==(mode is "auto" or "autoSame" or "autoEmote" or "autoLine")&&run.SpeedBlocked==(mode is "autoMoved" or "autoExternal" or "autoBlocked"));
+ p.EndRate("cleanup");Check(f.Rates[2]==(mode=="autoExternal"?.5f:1));return;
+ }
+ if(mode is "labNoIds" or "labNoRates" or "labShortRates"){
+ if(mode=="labNoIds")f.Lines=[];else f.Rates=mode=="labNoRates"?[]:[1f];
+ p.SetRate(75);
+ Check(f.Sent.Count==0&&!p.rateActive&&p.rateNote==(mode=="labShortRates"?"No active timeline. Wait for the dance loop.":"No timeline slots available."));return;}
+ if(mode=="labStart")f.Rates[2]=1.3f;
+ if(mode=="labBusy")p.labPhase=1;
+ if(mode=="labMissing")f.Missing=true;
+ if(mode=="labEmpty")f.Lines[2]=0;
+ f.Reject=mode=="labRejected";p.SetRate(75);
+ if(mode is "labStart" or "labBusy" or "labEmpty" or "labMissing" or "labRejected"){
+ Check(!p.rateActive&&f.Sent.Count==(f.Reject?1:0));return;}
+ Check(f.Rates[2]==.75f&&p.rateActive);
+ switch(mode){
+ case "labNormal":case "labFailed":f.Rates[2]=1;f.Reject=mode=="labFailed";break;
+ case "labExternal":f.Rates[2]=1.25f;break;
+ case "labTimer":p.rateEnd=0;break;
+ case "labMoved":offset=new V(1,0);break;
+ case "labLine":f.Lines[2]=33;break;
+ case "labEmote":actor.EmoteController.EmoteId=42;break;
+ case "labClose":p.visible=false;break;
+ case "labRestore":f.Reject=true;p.EndRate("test");break;
+ }
+ p.RateTick();Check(p.rateActive==(mode is "lab" or "labNormal"));
+ if(mode=="labNormal")Check(f.Rates[2]==.75f&&p.reapplications==1);
+ p.EndRate("done");Check(f.Rates[2]==(mode switch{"labExternal"=>1.25f,"labRestore"=>.75f,_=>1f}));
+}

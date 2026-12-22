@@ -1,0 +1,203 @@
+// Service doubles store pose state in memory. No game commands, IPC or native methods are called.
+public static void BridgeWorkflow(string root,string mode){
+ var playerType=typeof(Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter);
+ bool targeted=true;
+ object Player(ulong id,ushort index)=>ServiceDouble.Make(playerType,(m,a)=>m.Name switch{
+ "get_GameObjectId"=>id,"get_Address"=>(nint)id,"get_ObjectIndex"=>index,
+ "get_TargetObject"=>targeted?Player(88,2):null,_=>throw new Exception(m.Name)});
+ object self=Player(77,0);
+ var table=(IObjectTable)ServiceDouble.Make(typeof(IObjectTable),(m,a)=>m.Name=="get_LocalPlayer"?self:throw new Exception(m.Name));
+ string raw="{}",tag=null,other=null;int writes=0;var commands=new List<string>();
+ object Hook(System.Reflection.MethodInfo method,object[] args){
+ if(method.Name=="ProcessCommand"){
+ var command=(string)args[0];commands.Add(command);
+ if(mode=="reject")return false;
+ if(mode!="nochange")raw=JsonSerializer.Serialize(new{AnimationSpeedMultiplier=int.Parse(command.Split(' ')[3])/100d});
+ return true;
+ }
+ if(method.Name=="get_InstalledPlugins"){
+ var t=method.ReturnType.GetGenericArguments().Single();
+ var plugins=Array.CreateInstance(t,1);
+ plugins.SetValue(ServiceDouble.Make(t,(m,a)=>m.Name switch{
+ "get_InternalName"=>"SimpleHeels","get_IsLoaded"=>true,"get_Version"=>new Version(1,0),_=>throw new Exception(m.Name)}),0);
+ return plugins;
+ }
+ if(mode=="missing")throw new InvalidOperationException();
+ string channel=(string)args[0];
+ return ServiceDouble.Make(method.ReturnType,(m,a)=>{
+ if(m.Name is "get_HasFunction" or "get_HasAction")return mode!="readerOff";
+ if(channel=="LivePose.GetPose")return raw;
+ MediaCheck((string)a[1]=="LivePose_v2","tag name");
+ if(channel=="SimpleHeels.GetTag")return (int)a[0]==0?tag:other;
+ MediaCheck(channel=="SimpleHeels.SetTag"&&(int)a[0]==0,"wrong recipient");
+ writes++;if(mode!="lost")tag=(string)a[2];return null;
+ });
+ }
+ using var p=WithServices(Path.Combine(root,"profile"),new(),table,Hook);
+ p.SampleSync();
+ if(mode=="readerOff"){
+ MediaCheck(!p.CanBridge()&&!p.HasRemoteOverride(2)&&writes==0,"disabled reader");return;}
+ if(mode is "actorChanged" or "wrongIndex" or "loggedOut"){
+ self=mode=="loggedOut"?null:mode=="wrongIndex"?Player(77,2):Player(88,0);
+ try{p.WritePose(new Bridge{Actor=77},75);MediaCheck(false,"unexpected write");}catch(InvalidOperationException){}
+ MediaCheck(writes==0&&commands.Count==0,"identity changed");return;}
+ if(mode=="oversizePose"){
+ raw="{}"+new string(' ',1048575);p.PublishLocalPose();
+ MediaCheck(p.publishMessage.Contains("No usable")&&writes==0,"manual publish");
+ try{p.WritePose(new Bridge{Actor=77},100);MediaCheck(false,"accepted oversized pose");}catch(InvalidDataException){}
+ MediaCheck(commands.Count==0&&writes==0,"oversize pose");return;}
+ MediaCheck(p.CanBridge()==(mode!="missing"),"availability "+p.syncTags);
+ if(mode=="missing"){
+ p.PublishLocalPose();MediaCheck(p.HasRemoteOverride(2)&&writes==0&&p.publishMessage.Contains("Could not"),"fail closed");return;}
+ var bridge=new Bridge{Actor=77};
+ if(mode.StartsWith("bridge")){
+ var set=EditFixture() with{Audio=[],DanceOnly=true,Speeds=[new(0,75)]};p.OpenSet(set);
+ var run=new Sequence(set,0,false,p.intervention,0){Expected=216};
+ p.page=10;p.visible=p.compatChoice=p.compatConsent=true;p.muted=true;p.StartSet(run,0);
+ MediaCheck(p.bridge!=null&&run.Compatible,"compatible start "+p.feedback);
+ p.live=216;p.BridgeTick();MediaCheck(p.bridge.Last==75,"speed");
+ p.bridge.Due=0;
+ if(mode=="bridgeReset")raw="{}";
+ if(mode=="bridgeConflict")raw="{\"AnimationSpeedMultiplier\":1.3}";
+ p.BridgeTick();
+ if(mode=="bridgeConflict")MediaCheck(p.bridge==null&&run.SpeedBlocked&&PoseSpeed(raw)==130,"foreign speed");
+ else MediaCheck(p.bridge.Last==75&&commands.Count==(mode=="bridgeReset"?2:1),"refresh");
+ p.EndSetAudio();return;}
+ if(mode=="external")raw="{\"AnimationSpeedMultiplier\":1.5}";
+ if(mode!="normal"){
+ bool failed=false;try{p.WritePose(bridge,75);}catch(InvalidOperationException){failed=true;}
+ MediaCheck(failed&&bridge.Updates==0&&commands.Count==(mode=="external"?0:1)&&writes==(mode=="lost"?1:0),"unsafe response "+mode);return;
+ }
+ MediaCheck(p.syncOther=="Absent"&&p.syncLocal=="Absent","first sample "+p.syncTags);
+ p.PublishLocalPose();p.PublishLocalPose();MediaCheck(writes==1&&p.publishMessage.Contains("already"),"publication deduplication");
+ other=tag;p.SampleSync();MediaCheck(p.syncOther=="Appeared"&&!p.HasRemoteOverride(2),"normal");
+ p.WritePose(bridge,75);p.WritePose(bridge,75);
+ MediaCheck(commands.Single()=="/heels livepose speed 75 silent"&&bridge.Updates==1&&writes==2,"repeat command");
+ other=tag;p.SampleSync();p.nextTagCheck=0;MediaCheck(p.syncOther=="Changed"&&p.HasRemoteOverride(2),"remote speed");
+ p.WritePose(bridge,186);p.bridge=bridge;p.EndBridge();
+ MediaCheck(bridge.Last==100&&bridge.Updates==3&&commands.Count==3&&PoseSpeed(raw)==100,"restore");
+ targeted=false;p.SampleSync();MediaCheck(p.syncOther=="Select a player","clear stale target");
+ self=null;p.SampleSync();p.PublishLocalPose();MediaCheck(!p.CanBridge()&&p.publishMessage.Contains("unavailable")&&p.syncTags.Contains("Log in"),"logout");
+}
+public static void PreviewWorkflow(string root){
+ var playerType=typeof(Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter);
+ var player=ServiceDouble.Make(playerType,(m,a)=>m.Name=="get_Address"?(nint)77:throw new Exception(m.Name));
+ var table=(IObjectTable)ServiceDouble.Make(typeof(IObjectTable),(m,a)=>player);
+ using var p=WithServices(Path.Combine(root,"profile"),new(),table);
+ p.visible=true;p.page=10;p.OpenSet(EditFixture());p.chosen=0;var move=p.work.Moves[0];
+ foreach(string exit in new[]{"hidden","changed","timeout","actor","selection","idle"}){
+ p.live=move.Id;p.chosen=0;p.BeginPose(move);MediaCheck(p.poseBlock==move,"open preview");
+ p.visible=exit!="hidden";if(exit=="selection")p.chosen=1;
+ var now=p.poseStarted+(exit=="timeout"?120001:exit=="idle"?6000:10);p.poseSeen=now;
+ p.PoseTick(exit=="changed"?42:exit=="idle"?0:move.Id,exit=="actor"?88:77,now);
+ MediaCheck(p.poseBlock==null&&!p.pose.Playing&&p.poseNote!="","release "+exit);p.visible=true;
+ }
+ p.live=42;p.BeginPose(move);MediaCheck(p.poseBlock==null,"foreign emote");
+ p.rateActor=99;p.rateActive=p.setSpeed=true;p.RateTick();
+ MediaCheck(!p.rateActive&&!p.setSpeed&&p.rateNote.Contains("unavailable"),"changed actor");
+}
+public static unsafe void HierarchyUI(string d,string root,string mode){
+ ImGui.InitApi(new HexaGen.Runtime.NativeLibraryContext(Path.Combine(d,"cimgui.dll")));
+ ImGui.CreateContext();
+ try{
+ var io=ImGui.GetIO();io.DisplaySize=new V(1600,1200);io.DeltaTime=1f/60;io.Fonts.AddFontDefault();io.Fonts.Build();
+ V origin=default;float width=0;
+ void Frame(Action draw,float x=-100,float y=-100,int down=-1){
+ io.AddMousePosEvent(origin.X+x,origin.Y+y);if(down>=0)io.AddMouseButtonEvent(0,down==1);
+ ImGui.NewFrame();ImGui.SetNextWindowPos(new V(10,10));ImGui.SetNextWindowSize(new V(1000,850));ImGui.Begin("UI");
+ origin=ImGui.GetCursorScreenPos();width=ImGui.GetContentRegionAvail().X;draw();ImGui.End();ImGui.Render();}
+ void Click(Action draw,float x,float y){Frame(draw);Frame(draw,x,y);Frame(draw,x,y,1);Frame(draw,x,y,0);Frame(draw,x,y);}
+ var p=MappedFixture(root);p.showOther=p.allFiles=p.all=true;
+ if(mode=="library"||mode=="create"){
+ var seed=p.packs[0].Items.First(a=>a.Motion.Contains("hum_loop"));
+ var items=new List<Dance>();
+ foreach(var g in new[]{"A","B"})foreach(var o in new[]{"Day","Night"})
+ items.Add(seed with{Group=g,Option=o,File=Path.Combine(p.root,"Venue",g+o+".pap"),Likely=true});
+ p.packs=[new Pack("Venue","Venue",items)];p.InvalidateLibrary();p.FilterSetAnimations(true);
+ if(mode=="create"){
+ foreach(int count in new[]{1,2,2}){Frame(p.Browse);MediaCheck(p.cached.Count==count,"browse "+count);p.cached[0].Pick();}
+ Frame(p.Browse);MediaCheck(p.cached.Count==1&&p.group=="A"&&p.option=="Day","variant");
+ p.search="no match";Frame(p.Browse);MediaCheck(p.cached.Count==0,"stale result");return;}
+ p.Branches.All(true);p.lines=null;Frame(p.DrawBranches);int total=p.TreeRows().Count;
+ Click(p.DrawBranches,50,14);MediaCheck(p.TreeRows().Count<total,"collapse");
+ Click(p.DrawBranches,50,14);MediaCheck(p.TreeRows().Count==total,"expand");
+ var row=p.TreeRows().First(r=>r.Item!=null);var item=row.Item;
+ p.WriteLink(item.Key,new(216,"Alias",10,true));Frame(p.DrawBranches);
+ p.ActiveShelf.All(true);p.shelfRows=null;Frame(p.MovementShelf);
+ foreach(int source in new[]{0,1,2}){p.guideSource=source;Frame(p.GuidedPicker);}
+ Click(p.DrawBranches,width-65,14+44*p.TreeRows().ToList().FindIndex(r=>r.Item?.Key==item.Key));
+ p.HideBranch(new(item.PackKey,item.Source.Group,item.Source.Option));p.FilterSetAnimations(true);
+ MediaCheck(p.LibraryItems().Count==3&&p.ItemByKey(item.Key)==null,"hide only the selected option");
+ Frame(()=>{ImGui.SetNextItemOpen(true);p.ManageHidden();});
+ p.prefs.Exclusions.Clear();p.SavePrefs();p.InvalidateLibrary();p.LoadLinks();
+ MediaCheck(p.LibraryItems().Count==4&&p.links[item.Key].Alias=="Alias","restore alias");return;}
+ p.OpenSet(EditFixture());p.chosen=0;
+ if(mode=="rail"){
+ p.pose.Duration=10000;p.danceStart=1000;p.danceEnd=9000;Frame(p.PoseRail);
+ void Drag(float a,float b,float y){Frame(p.PoseRail,width*a,y);Frame(p.PoseRail,width*a,y,1);
+ Frame(p.PoseRail,width*b,y);Frame(p.PoseRail,width*b,y,0);}
+ Drag(.1f,.98f,10);MediaCheck(p.danceStart==8750,"minimum duration at start");
+ p.danceStart=1000;Drag(.9f,.01f,10);MediaCheck(p.danceEnd==1250,"minimum duration at end");
+ Drag(.1f,.6f,30);MediaCheck(Math.Abs(p.pose.Position-6000)<25&&!p.railPending,"seek on release");return;}
+ if(mode=="gap"){
+ p.chosen=-1;p.head=2000;int count=p.work.Moves.Count();p.AddFromLibrary(88,"long",100000);MediaCheck(p.gapOffer!=null,"offer");
+ var room=p.gapOffer.Room;Click(p.ShowGap,28,30);
+ MediaCheck(p.work.Moves.Count()==count+1&&p.chosen>=0&&p.work.Moves[p.chosen].Length==room&&p.work.Moves[p.chosen].At==2000&&p.work.Moves[p.chosen].Timing==TimingMode.Fixed,"fit "+p.feedback+" "+p.chosen);return;}
+ if(mode=="repeat"){
+ var before=p.work;Action repeat=()=>p.ChoreoTools(false);
+ Click(repeat,170,14);MediaCheck(p.phraseCount==1&&p.phraseCopies==1&&!p.phraseSpeed,"repeat defaults");
+ p.phraseCount=3;p.phraseCopies=2;Frame(repeat);
+ p.phraseCopies=33;Frame(repeat);MediaCheck(p.work==before&&p.past.Count==0,"preview only");return;}
+ if(mode=="silent"){
+ p.work=p.work with{Moves=[new(216,"outro",9000,3000)]};
+ p.warnDraft=p.work;p.warnName=p.workName;p.warnAction="save";bool confirmed=false;
+ Action warning=()=>{confirmed|=p.ConfirmSilent("save");};
+ var original=p.work;p.work=p.work with{Name="different"};Click(warning,30,26);
+ MediaCheck(!confirmed&&p.warnDraft==original,"stale confirmation");
+ p.work=original;Click(warning,30,26);
+ MediaCheck(confirmed&&p.warnDraft==null&&p.work.SilentMs==2000,"explicit silent ending");return;}
+ if(mode=="picks"){
+ var n=p.book.Lists.Length;p.SavePicks();MediaCheck(p.book.Lists.Length==n&&p.message.Contains("Select"),"empty list");
+ p.newTarget="Opening";p.picks.Add(FixtureWave(p.home,"opening.wav",2000));p.SavePicks();p.indexing?.GetAwaiter().GetResult();
+ MediaCheck(p.book.Lists.Length==n+1&&p.book.Lists.Single(l=>l.Name=="Opening").Items.Length==1,"save selection "+p.message);return;}
+ if(mode=="order"){
+ var before=p.work;Action rack=()=>p.RackList(true);
+ Frame(rack);Frame(rack,120,10,1);p.heldIndex=0;
+ Frame(rack,120,810);Frame(rack,120,140,0);
+ MediaCheck(p.work.Audio[0]==before.Audio[1]&&p.work.Audio[1]==before.Audio[0],"drag reorder");
+ p.Travel(false);MediaCheck(p.work==before,"undo reorder");return;}
+ if(mode=="host"){
+ // Only render host states. No socket, playback thread or real room code.
+ var a=(AirRoom)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AirRoom));
+ var start=new TaskCompletionSource<int>();
+ typeof(AirRoom).GetField("Host").SetValue(a,true);
+ typeof(AirRoom).GetField("Start").SetValue(a,start);
+ a.Status="Waiting";p.broadcast=true;p.cast=a;
+ Frame(p.BroadcastSetup);a.Ready=true;Frame(p.BroadcastSetup);Frame(p.CompatibilitySetup);
+ p.bridge=new Bridge{Last=75};using var feed=new SetFeed([],10000,0);p.feed=feed;Frame(p.CastBar);
+ p.air=a;Frame(p.LivePage);MediaCheck(!start.Task.IsCompleted,"demo needs consent");
+ start.SetResult(0);Frame(p.LivePage);MediaCheck(p.air==a&&p.cast==a&&p.bridge.Last==75,"host state");
+ return;}
+ if(mode=="removed"){
+ var path=FixtureWave(p.home,"retired.wav",1000);
+ p.prefs.Removed.Add(path);p.prefs.Removed.Add(Path.Combine(p.home,"missing.wav"));
+ Action removed=()=>{ImGui.SetNextItemOpen(true);p.ManageRemoved();};Frame(removed);
+ p.purging=path;Frame(removed);p.bookError="locked";Frame(removed);Click(removed,160,60);
+ MediaCheck(File.Exists(path)&&p.prefs.Removed.Contains(path),"locked removal");return;}
+ if(mode=="pair"){
+ var lab=MakeBee(Directory.CreateDirectory(Path.Combine(root,"pair")).FullName);
+ lab.work=PairFixture(lab);lab.pendingPair=RoutePair(lab.work,lab.beeOptions);
+ foreach(int phase in new[]{0,10,11,12}){lab.labPhase=phase;lab.slotReady=phase==12;Frame(lab.PairPanel);}
+ MediaCheck(lab.pendingPair!=null&&!lab.lab.Applied&&!lab.triggerBee,"preparation needs consent");
+ lab.labPhase=0;lab.sequence=new Sequence(lab.pendingPair.Routed,0,true,lab.intervention,0);
+ Frame(lab.ShowSlotSpeed);lab.sequence.SpeedBlocked=true;Frame(lab.ShowSlotSpeed);
+ lab.beeFilter="missing";Click(()=>lab.BeePicker(false),50,10);
+ lab.beeFilter="";Frame(()=>lab.BeePicker(false));MediaCheck(lab.beeA!=null&&lab.beeB!=null,"filter preserves selection");return;}
+ if(mode=="timing"){
+ var original=p.work;p.editAt=1000;p.editLength=1500;p.editLoop=1000;
+ Frame(()=>{ImGui.OpenPopup("timing");p.InspectBlock();});Frame(p.InspectBlock);
+ MediaCheck(p.work==original&&p.past.Count==0,"timing requires confirmation");return;}
+ bool timing=mode=="grid";Click(()=>p.ChoreoTools(timing),35,13);
+ MediaCheck(timing?p.gridTempo>0:p.splitOffset==p.work.Moves[0].Length/2,"popup defaults");
+ }finally{ImGui.DestroyContext();}
+}

@@ -1,0 +1,1043 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Motif · User guide</title>
+<style>
+*{box-sizing:border-box}html{scroll-padding-top:24px}body{margin:0;color:#eeedf6;background:#17171f;font:16px/1.67 "Segoe UI",system-ui,sans-serif}
+.shell{max-width:1210px;margin:auto;display:grid;grid-template-columns:275px minmax(0,1fr);gap:5vw;padding:0 3vw}
+aside{position:sticky;top:0;height:100vh;overflow:auto;padding:32px 12px 30px 0;scrollbar-width:thin;scrollbar-color:#424052 transparent}
+.brand{font-size:30px;letter-spacing:-1px;font-weight:750;color:#faf9ff}.brand span,small{color:#74decf}
+nav a{display:flex;gap:12px;text-decoration:none;font-size:14px;color:#cecbdc;padding:6px 10px;border-radius:7px}
+nav a:hover,nav a:focus,nav a.active{background:#353049;color:white}small{font:12px/2 monospace}
+a{color:#cdb5ff;text-underline-offset:3px}input{font:inherit;width:100%;color:inherit;border:1px solid #57556d;background:#232330;border-radius:9px;padding:9px 12px}
+label{display:block;margin:18px 0 6px;font-size:13px;font-weight:600}#count{display:block;color:#83e7d5;font-size:13px;margin:6px 0 15px}
+main{padding-bottom:40vh;min-width:0}section{padding:30px 0;border-bottom:1px solid #3a3949}
+h1,h2,h3{line-height:1.2;text-wrap:balance}h1{font-size:clamp(33px,5vw,58px);letter-spacing:-.04em;margin:20px 0 12px}
+h1+p{color:#80e4d3}h2{font-size:31px;letter-spacing:-.025em;color:#d8c3ff}h3{margin:36px 0 12px;font-size:21px;color:#83e7d5}
+p,li,td{color:#d5d4e2;overflow-wrap:anywhere}strong{color:#fff}li{margin-bottom:10px;padding-left:6px}li::marker{color:#bea1fa;font-weight:bold}ol,ul{padding-left:24px}
+.table{overflow:auto;border-radius:12px;border:1px solid #434050;margin:22px 0}table{border-collapse:collapse;width:100%;font-size:15px}
+td,th{text-align:left;vertical-align:top;padding:12px 15px}td{border-top:1px solid #393748}th{background:#39324f}tr:nth-child(even){background:#21212d}
+blockquote{margin:18px 0;background:#232d34;border-left:4px solid #7de5d3;padding:1px 20px;border-radius:0 10px 10px 0}
+code{font: .94em Consolas,monospace;color:#a8eee1;background:#272a36;padding:2px 4px;border-radius:4px}
+#top{position:fixed;bottom:16px;right:18px;background:#ceb3ff;color:#211a31;text-decoration:none;border-radius:20px;padding:6px 15px}
+[hidden]{display:none!important}#none{padding:50px 0}
+@media(max-width:800px){.shell{display:block;padding:0 5vw}aside{position:static;height:auto;padding:15px 0}nav{max-height:185px;overflow:auto}section{padding:18px 0}td,th{padding:9px}h2{font-size:26px}}
+@media print{.shell{display:block}aside,#top,#none{display:none}main{padding:0}section[hidden]{display:block!important}*{color:#141421!important;background:white!important}body{font:11pt/1.4 system-ui}h2,h3{break-after:avoid}tr,blockquote{break-inside:avoid}.table{overflow:visible}section{border:none}}
+</style>
+<body id="start"><div class="shell"><aside><div class="brand"><span>♫</span> motif.</div>
+<label for="q">Find a chapter or phrase</label><input type="search" id="q" placeholder="Try Hum, speed or volume"><output id="count" aria-live="polite">Browse all chapters</output>
+<nav aria-label="Chapters"><a href="#guide"><small>00</small>Start here</a><a href="#first-launch"><small>01</small>First launch</a>
+<a href="#choose-what-to-create"><small>02</small>Choose what to create</a>
+<a href="#first-rehearsal"><small>03</small>First rehearsal</a>
+<a href="#music-library"><small>04</small>Music Library</a>
+<a href="#playlists-and-free-play"><small>05</small>Playlists and Free Play</a>
+<a href="#one-dance-and-one-song"><small>06</small>One dance and one song</a>
+<a href="#movement-library"><small>07</small>Movement Library</a>
+<a href="#motif-sets"><small>08</small>Motif Sets</a>
+<a href="#editor-map"><small>09</small>Editor map</a>
+<a href="#choreography"><small>10</small>Choreography</a>
+<a href="#trim-a-dance"><small>11</small>Trim a dance</a>
+<a href="#timing"><small>12</small>Timing</a>
+<a href="#run-a-set"><small>13</small>Run a set</a>
+<a href="#emote-replacements"><small>14</small>Emote Replacements</a>
+<a href="#choose-how-to-share-a-performance"><small>15</small>Choose how to share a performance</a>
+<a href="#join-a-show"><small>16</small>Join a show</a>
+<a href="#host-a-broadcast"><small>17</small>Host a broadcast</a>
+<a href="#scheduling"><small>18</small>Scheduling</a>
+<a href="#backup-and-recovery"><small>19</small>Backup and recovery</a>
+<a href="#troubleshooting"><small>20</small>Troubleshooting</a>
+<a href="#advanced-tests"><small>21</small>Advanced tests</a>
+<a href="#about-motif"><small>22</small>About Motif</a>
+<a href="#release-notes"><small>23</small>Release notes</a></nav></aside>
+<main><div id="none" hidden>No matching chapters. Try a shorter phrase or clear the search.</div><section id="guide"><h1 id="motif-user-guide">Motif user guide</h1>
+<p><strong>0.8.0 · Alpha · By Cilian</strong></p>
+<p>Open Motif with <code>/motif</code>. Start with the thing you want to do tonight. If you’re trying the plugin for the first time, you can rehearse a short set using only the included music and two standard emotes.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>I want to…</th>
+<th>Start here</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Try a dance without performing in public</td>
+<td><a href="#first-rehearsal">First rehearsal</a></td>
+</tr>
+<tr>
+<td>Play one song when I dance</td>
+<td><a href="#one-dance-and-one-song">One dance and one song</a></td>
+</tr>
+<tr>
+<td>Dance freely through a queue</td>
+<td><a href="#playlists-and-free-play">Playlists and Free Play</a></td>
+</tr>
+<tr>
+<td>Build a routine for a live DJ</td>
+<td><a href="#dance-without-music">Dance without music</a></td>
+</tr>
+<tr>
+<td>Make several mods on the same emote work together</td>
+<td><a href="#emote-replacements">Emote Replacements</a></td>
+</tr>
+<tr>
+<td>Hear someone who gave me a code</td>
+<td><a href="#join-a-show">Join a show</a></td>
+</tr>
+<tr>
+<td>Share speed with paired viewers</td>
+<td><a href="#compatible-sync">Compatible Sync</a></td>
+</tr>
+<tr>
+<td>Save a copy or restore my library</td>
+<td><a href="#backup-and-recovery">Backup and recovery</a></td>
+</tr>
+<tr>
+<td>Fix a problem during a show</td>
+<td><a href="#troubleshooting">Troubleshooting</a></td>
+</tr>
+</tbody>
+</table></div>
+</section><section><h2 id="first-launch">First launch</h2>
+<h3 id="install-or-update-alpha">Install or update Alpha</h3>
+<ol>
+<li>Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.</li>
+<li>For a manual development build, extract the <strong>plugin ZIP</strong> into a dedicated folder. Keep the files together. Add the extracted <code>Motif.dll</code> to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.</li>
+<li>Open <code>/motif</code>. Check <strong>About Motif</strong> for the installed version. This guide covers 0.8.0. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.</li>
+<li>Before changing versions, <a href="#backup-and-recovery">back up your library</a>. If you use a manual build, keep the last working folder until you verify the new one.</li>
+</ol>
+<h3 id="choose-what-you-need">Choose what you need</h3>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Goal</th>
+<th>What to have ready</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Rehearse privately</td>
+<td>Motif, a working audio output and a demo song, or a dance-only set</td>
+</tr>
+<tr>
+<td>Perform standard emotes</td>
+<td>Access to those emotes on the character you’re using</td>
+</tr>
+<tr>
+<td>Use modded dances</td>
+<td>Penumbra, the correct collection and the intended mod options</td>
+</tr>
+<tr>
+<td>Let paired viewers see speed changes</td>
+<td>Simple Heels with LivePose on the performer and a compatible sharing setup</td>
+</tr>
+<tr>
+<td>Listen to a Motif Live room</td>
+<td>Motif, a reachable relay address and a room code</td>
+</tr>
+<tr>
+<td>Travel from a booking</td>
+<td>Lifestream and a complete housing address</td>
+</tr>
+</tbody>
+</table></div>
+<p>Home shows your schedule and a changing welcome message. Choose <strong>Motif Sets</strong> to build a routine, <strong>Motif Live</strong> to listen to a show, or <strong>Performances</strong> to pair a single movement with a song. The sidebar keeps Music Library, Playlists and Movement Library together.</p>
+<h3 id="set-up-music-and-movement-sources">Set up music and movement sources</h3>
+<p><strong>Try Motif without importing your own music.</strong> Open <strong>Music Library → Add demo songs</strong>. Motif creates six local WAV tracks offline (about 20 MB). Click <strong>Play</strong> to listen, or use <strong>Velvet Afterglow</strong> for the first rehearsal. Choose <strong>Show all music</strong> to clear the demo search. The same button to add demos is available when choosing a Performance soundtrack.</p>
+<p>The six tracks use eight-second patterns at 120 BPM. Try Velvet Afterglow (48 seconds), Tidal Light (36), Cherry Static (32), Midnight Circuit (40), Lavender Sky (52) or Golden Hour (28). Add them again to restore hidden tracks or recreate deleted demos. Existing matching files are reused.</p>
+<p>Open <strong>Settings → Browse...</strong>. Choose the Penumbra mods folder that contains your individual mod folders. If you open a folder and see only one mod’s files, go up one level. Check the path, then click <strong>Save and scan</strong>. You can still paste a path directly. Canceling the browser leaves your previous selection in place.</p>
+<p>The <strong>Volume</strong> slider in both players controls Motif audio on this computer. It shows a percentage. A performance has its own <strong>Volume</strong> control. <strong>Fade in (s)</strong> and <strong>Fade out (s)</strong> set how many seconds the audio takes to rise or fall.</p>
+<blockquote>
+<p><strong>Quick check</strong> — Play a demo and look for a moving clock. If the clock advances in silence, check Motif’s volume and mute controls before changing your library. If you hear two songs during a dance, disable the soundtrack bundled with the active dance mod.</p>
+</blockquote>
+</section><section><h2 id="choose-what-to-create">Choose what to create</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Choose from + Create</th>
+<th>Use it when you want to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>New Motif Set</td>
+<td>Put songs, dance changes and speed cues on a timeline.</td>
+</tr>
+<tr>
+<td>New Performance</td>
+<td>Have a particular emote start a song automatically.</td>
+</tr>
+<tr>
+<td>New Playlist</td>
+<td>Keep music playing while you switch dances yourself.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Consider a three-song show. If your music should continue no matter which dance you choose, create a playlist. If the chorus needs a particular dance at 01:12, create a set. If you only want one song whenever you start one emote, create a performance.</p>
+<p><strong>New Motif Set</strong> opens Track Manager in Studio or Music in Guided. If you already have a draft, choose <strong>Save and create</strong>, <strong>Discard and create</strong> or <strong>Keep editing</strong>. For a guided set exercise, see <a href="#first-rehearsal">First rehearsal</a>.</p>
+</section><section><h2 id="first-rehearsal">First rehearsal</h2>
+<p><strong>Goal</strong> — Start two different movements eight seconds apart and check the transition without sending a live emote. Use <em>Velvet Afterglow</em> and two different emotes your character can perform.</p>
+<ol>
+<li>Use <strong>Music Library → Add demo songs</strong> or open <strong>Music Library → Import music</strong> and choose a local track at least 20 seconds long. If your dance mod includes its own soundtrack, disable the bundled music before live playback.</li>
+<li>Go to <strong>Motif Sets → + New set</strong>. Give the set a name such as <em>First rehearsal</em>.</li>
+<li>In <strong>Track Manager → Songs</strong> or <strong>1 Music</strong>, click <strong>+ Add</strong> next to your track. A waveform appears. Choose <strong>Done</strong> in Studio or <strong>Next</strong> in Guided.</li>
+<li>Return to the start. In <strong>2 Movements</strong>, select <strong>Standard emotes</strong> and add the first dance. In Studio use <strong>+ Movement</strong>. Select the block, open <strong>Edit timing</strong> and set the start to <strong>0 ms</strong> and duration to <strong>8000 ms</strong>.</li>
+<li>Leave that block selected. Add the second movement. It should begin immediately after the first. Give it a duration of <strong>8000 ms</strong>. If the timeline extends beyond the music, check that you edited the duration of both blocks.</li>
+<li>Save the set. In Guided, choose <strong>3 Review</strong>. Choose <strong>Return to start → Run set → Rehearse</strong>.</li>
+</ol>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Playhead</th>
+<th>What to watch</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>00:00</td>
+<td>First cue appears. You hear the start of the song.</td>
+</tr>
+<tr>
+<td>00:08</td>
+<td>The cue changes to the second movement. Your character stays under your control.</td>
+</tr>
+<tr>
+<td>00:16</td>
+<td>There are no further dance cues. The song can keep playing.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Stop</strong> ends rehearsal. If the first cue never appeared, return to the beginning before opening Run set again. To perform the routine in game, read <a href="#run-a-set">Run a set</a>.</p>
+<h3 id="reading-times">Reading times</h3>
+<p>A <strong>playhead</strong> marks your position in the entire set. A <strong>block</strong> reserves time on the timeline. A <strong>loop</strong> is one pass through the animation. A <strong>cue</strong> asks for a movement to begin. A <strong>marker</strong> is a label for your own reference.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Time shown on the ruler</th>
+<th style="text-align: right;">Seconds</th>
+<th style="text-align: right;">Milliseconds for Edit timing</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>00:00.500</td>
+<td style="text-align: right;">0.5</td>
+<td style="text-align: right;">500</td>
+</tr>
+<tr>
+<td>00:08.000</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">8000</td>
+</tr>
+<tr>
+<td>01:12.500</td>
+<td style="text-align: right;">72.5</td>
+<td style="text-align: right;">72500</td>
+</tr>
+</tbody>
+</table></div>
+</section><section><h2 id="music-library">Music Library</h2>
+<h3 id="import-your-own-soundtrack">Import your own soundtrack</h3>
+<ol>
+<li>Choose <strong>Music Library → Import music</strong>. Select a local track or a group of tracks. Keep your originals until you have checked playback.</li>
+<li>Wait for import to finish. Motif checks whether each file can be read. When it imports a copy, a file with the same contents and extension already in its Music folder can be reused even if the original filename differs.</li>
+<li>Search for the song and play it. If you just added demos, choose <strong>Show all music</strong> to clear the demo filter. Use <strong>Refresh metadata</strong> if the displayed track details need another pass.</li>
+<li>Add the song to a set or playlist. If you selected a file directly during performance creation, check whether you used the local file or imported a copy before moving that original.</li>
+</ol>
+<p><strong>Example</strong> — Two different recordings called <em>Opening.wav</em> can both matter. Preview the intro and compare the running time before adding one. If you import an identical copy under a new name, look for the existing recording.</p>
+</section><section><h2 id="playlists-and-free-play">Playlists and Free Play</h2>
+<h3 id="build-a-warm-up-queue">Build a warm-up queue</h3>
+<ol>
+<li>Open <strong>Playlists</strong>. Enter <em>Warm-up</em> and choose <strong>Create playlist</strong>. Open the list if needed.</li>
+<li>Choose <strong>+ Tracks</strong>. Add <em>Velvet Afterglow</em> and <em>Tidal Light</em>. Use <strong>Up</strong> and <strong>Down</strong> to put the quieter opening first.</li>
+<li>Turn Shuffle off for this check. Choose <strong>Play</strong>. Switch dances while the music is playing. The queue keeps its place.</li>
+<li>Use <strong>Repeat</strong> if the queue should continue after the last entry. Use <strong>Shuffle</strong> to vary the remaining order. For an exact running order, leave Shuffle off.</li>
+<li>Duplicate the playlist before revising it for a second night. <strong>Remove</strong> takes an entry out of the list. Deleting a playlist is a separate action with confirmation.</li>
+</ol>
+<p><strong>Free Play</strong> starts from Music Library. Use it to try tracks from your current selection without making a saved queue. If the same few tracks keep returning, clear the search and Favorites filter before restarting Free Play.</p>
+</section><section><h2 id="one-dance-and-one-song">One dance and one song</h2>
+<p>Use <strong>+ Create → New Performance</strong>. A performance links an emote to audio. It can start when you perform that emote in game.</p>
+<ol>
+<li><strong>Movement.</strong> Choose <strong>Standard emotes</strong> to search by name, category, command or ID. Select an emote and adjust <strong>Loop seconds</strong> before choosing <strong>Next</strong>. The initial value is your fallback duration, usually 8 seconds. For a mod, choose <strong>Mod packs</strong> and select the pack, group, option and animation that match your Penumbra setup. If the emote ID is missing or incorrect, perform the dance in XIV and click <strong>Detect movement</strong> while it is active. Check the duration of one loop in seconds, then choose <strong>Next</strong>.</li>
+<li><strong>Soundtrack.</strong> Choose <strong>Choose file</strong> for music on your computer. In the library, <strong>Play</strong> lets you listen and <strong>Use</strong> selects a track for editing.</li>
+<li><strong>Fine-tune.</strong> Drag the violet handles to the desired section. <strong>Loop selection</strong> repeats the audio selection. <strong>Preview dance</strong> lets you hear when it will restart with the movement. Choose <strong>Review</strong>.</li>
+<li><strong>Review.</strong> Check the emote ID, track and loop length. <strong>Preview loop</strong> lets you listen once more. Saving disables any other active performance for that emote. Choose <strong>Save performance</strong>, mute the mod’s bundled music in Penumbra and restart the emote to test.</li>
+</ol>
+<h3 id="make-a-loop-sound-intentional">Make a loop sound intentional</h3>
+<p>Suppose the dance takes 16 seconds and the first downbeat in your song lands three seconds in. Try a selection from <strong>00:03 to 00:19</strong>. Listen through the join twice. If the beginning sounds right but the restart cuts a lyric, move both ends together and preview again. A short fade can soften the join. Fade times are in seconds.</p>
+<p>If two mod options use the same emote, switching the active mod in Penumbra can change the visible dance while the emote trigger stays the same. For deliberate switches inside one routine, use <a href="#emote-replacements">Emote Replacements</a>.</p>
+</section><section><h2 id="movement-library">Movement Library</h2>
+<p>Choose <strong>Standard emotes</strong> to browse named game emotes by category or search by name, command or ID. In Guided, open <strong>2 Movements</strong>. In Studio, open <strong>+ Movement</strong> or <strong>Track Manager → Movements</strong> and choose <strong>Standard emotes</strong> to add one. Your character still needs access to the emote. Active Penumbra replacements still apply. Check the block length when the game provides no duration.</p>
+<p>Choose <strong>Mod packs</strong> for installed animations. Start with the game emote name. Motif groups recognized race and intro variants within the same pack, group, option and motion, favoring the loop. Saved mappings and unresolved files stay separate. Turn on <strong>Show file variants</strong> to find a specific file or compare versions with different timing.</p>
+<h3 id="when-a-dance-is-missing">When a dance is missing</h3>
+<p>Try <strong>All animations</strong>, clear the search and favorites filters, then check hidden packs and options in Settings. If you see an entry in the library but cannot add it to a set, open its details and check the emote assignment. Marking a movement as a dance affects filtering only.</p>
+<p>For example, if two active performances use the same movement name with different IDs and the game offers no match, Motif leaves the ID unresolved. Perform the intended emote, capture it in the movement editor and save. Try the set picker again. A saved assignment takes priority over automatic suggestions.</p>
+<h3 id="edit-a-movement">Edit a movement</h3>
+<ol>
+<li>Choose a movement in <strong>Mod packs</strong>. Check its pack, option, assigned emote and loop duration in the summary.</li>
+<li>Enter a display name you can recognize mid-show, such as <em>Verse – slow turn</em>. This is a Motif nickname.</li>
+<li>Enter a measured loop duration in <strong>seconds</strong> or choose <strong>Use detected duration</strong>. Zero means unknown. For a loop lasting 14.333 seconds, enter <strong>14.333</strong> here. A 14.333-second block in Edit timing uses <strong>14333</strong>.</li>
+<li>To fix the emote, perform the intended animation in XIV and choose <strong>Capture emote</strong> while it is active. If the button is unavailable, wait for the game to report the emote. <strong>Use automatic ID</strong> repeats the lookup.</li>
+<li>Check <strong>Advanced details</strong> if two options look identical. Compare the pack, animation, file and race IDs. Enter a manual ID only if you know the correct one.</li>
+<li>Choose <strong>Save changes</strong>. Existing blocks retain their IDs. Check the block you plan to perform and relink it if necessary.</li>
+</ol>
+<h3 id="mark-a-movement-as-a-dance">Mark a movement as a dance</h3>
+<p>Motif recognizes Hum through its game emote mapping. If a replacement is missing, open <strong>Movement Library → Mod packs</strong>, enable <strong>All animations</strong>, find the option and open its editor. Check <strong>Mark as dance</strong> and choose <strong>Save changes</strong>. Turn All animations off to verify. Hidden options still stay hidden.</p>
+<p>If the emote is missing or wrong, perform the intended emote and choose <strong>Capture emote</strong> before saving. A valid assignment is required for the set picker. Marking a dance does not change the assigned emote. For a Hum conversion that actually replaces Bee’s Knees, keep the Bee’s Knees assignment.</p>
+<p>Use <strong>Advanced details</strong> to inspect file variants or enter an ID manually. <strong>Use detected duration</strong> restores the measured loop length. <strong>Reset to defaults</strong> previews the automatic settings until you save. Cancel leaves the previous mapping intact.</p>
+<h3 id="hide-and-restore-movements">Hide and restore movements</h3>
+<ol>
+<li>Open <strong>Movement Library → Mod packs</strong>. Expand a pack with <strong>+</strong> or search for a movement.</li>
+<li>Click <strong>Hide</strong> at the far right of the row. In <strong>Hide from browsing</strong>, check the name beside each choice before you click. The change takes effect immediately.</li>
+<li>Choose how much to hide. The choices depend on the row you opened.</li>
+</ol>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Choose</th>
+<th>What disappears from browsing</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Option</strong></td>
+<td>All animation files for that option, including its race variants. Other options stay visible.</td>
+</tr>
+<tr>
+<td><strong>Group</strong></td>
+<td>Every option in that group within the pack.</td>
+</tr>
+<tr>
+<td><strong>Pack</strong></td>
+<td>The entire mod pack.</td>
+</tr>
+</tbody>
+</table></div>
+<p>To keep one favorite dance from a pack, hide the unwanted <strong>Options</strong> individually. Even on a single file row, <strong>Option</strong> hides every file in that option.</p>
+<p>Hiding affects browsing in Motif, including the movement pickers in Sets. It leaves your Penumbra mods, saved mappings and existing Sets intact. <strong>Standard emotes</strong> do not have a Hide button.</p>
+<p><strong>To bring something back</strong>, open <strong>Settings</strong> and click <strong>Restore</strong> beside the entry in <strong>Hidden mod packs</strong> for a whole pack or <strong>Hidden categories and options</strong> for a group or option. Wait for the scan to finish after restoring a pack. If a movement is still missing, check whether its parent pack or group is also hidden. <strong>Show file variants</strong> and <strong>All animations</strong> respect hidden items.</p>
+</section><section><h2 id="motif-sets">Motif Sets</h2>
+<h3 id="find-a-saved-routine">Find a saved routine</h3>
+<p>Open <strong>Motif Sets</strong>. If an editor is open, use <strong>&lt; Sets</strong> to return to the list. Each card shows the total duration, track and movement counts, speed keys and the next scheduled appearance. The upper teal strip shows songs. Violet blocks below show when movements start and end. Gaps between blocks can hold the last dance.</p>
+<p>Search by set name or check <strong>Upcoming shows only</strong> to put your next appearance first. Each set appears once, even with several bookings. Choose <strong>Open set</strong> to edit or <strong>Schedule</strong> to book a show. Use <strong>Show all sets</strong> if a search returns no results.</p>
+<h3 id="delete-a-saved-set">Delete a saved set</h3>
+<p>On <strong>Motif Sets</strong>, click <strong>Delete</strong> on the card. Check its name and the number of linked bookings, then choose <strong>Confirm delete</strong> or <strong>Cancel</strong>. Deleting a set also removes its bookings. Your music stays in the library. To cancel a single show, use <strong>Edit → Remove</strong> on Home instead.</p>
+<h3 id="dance-without-music">Dance without music</h3>
+<p><strong>Dancing without a soundtrack</strong> — Choose <strong>Start without music</strong> in a new set, then add your first movement. The timeline grows to the end of the last dance. Use <strong>Preview timing</strong> to watch the playhead, or <strong>Run set</strong> to rehearse or perform. Pause and seek work without audio. You can add music later through <strong>1 Music</strong> or <strong>Track Manager</strong>. Intentional dance-only sets save without a warning. A set with a song that ends before the choreography still warns you.</p>
+<p><strong>Example for a live DJ</strong> — Add three movements lasting 16, 32 and 16 seconds. With no gaps the end time is <strong>01:04</strong>. Preview timing, pause at <strong>00:16</strong>, then seek to <strong>00:48</strong> to check your final cue. The DJ’s audio and Motif’s clock run independently. Agree on a count-in with the DJ.</p>
+</section><section><h2 id="editor-map">Editor map</h2>
+<h3 id="choose-a-layout">Choose a layout</h3>
+<p>Open <strong>Settings → Motif Sets layout</strong>. Your choice saves automatically for all sets. Return to <strong>Motif Sets</strong> to resume the same draft, playhead, selection and undo history.</p>
+<ul>
+<li><strong>Studio</strong> is available in Settings. Add music in Track Manager and choose <strong>Done</strong>. Wide windows put movements on the left, the timeline in the middle and the selected block on the right. Narrower windows move panels below the timeline. At the smallest size, expand <strong>Movement Library</strong> or use <strong>+ Movement</strong>.</li>
+<li><strong>Guided</strong> is the default for new layouts. Saved Studio choices stay in place. New sets open at <strong>1 Music</strong>. Add a song and choose <strong>Next</strong>, or choose <strong>Start without music</strong>. In <strong>2 Movements</strong>, add dances and adjust timing. Choose <strong>3 Review</strong> to check cue times, pick a starting point and open <strong>Run set</strong>. Select any available step to return to it. Sets with music open at <strong>2 Movements</strong>.</li>
+</ul>
+<p>Look directly below the timeline for <strong>Track Manager</strong>, <strong>Trim song</strong> and <strong>Snap</strong> while arranging dances. Zoom and pan remain above the tracks.</p>
+<p>In <strong>Guided → 2 Movements</strong>, choose <strong>Mod packs</strong>, <strong>Standard emotes</strong> or <strong>Performances</strong>. Search, then click <strong>+ Add</strong> beside a result. The browser stays open for your next choice. You can also drag a result onto the movement lane. A saved performance adds its movement while keeping the set soundtrack. <strong>Options</strong> contains the fallback duration and mod filters.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>What you want to do</th>
+<th>Where to look</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Rename or save</td>
+<td>Edit the name at the top. <strong>Save</strong> with an asterisk indicates unsaved changes.</td>
+</tr>
+<tr>
+<td>Try a variation</td>
+<td>Save first, then choose <strong>More → Duplicate</strong>.</td>
+</tr>
+<tr>
+<td>Remove a saved set</td>
+<td><strong>More → Delete saved set</strong>, then confirm. Music stays in the library.</td>
+</tr>
+<tr>
+<td>Add tracks or linked dance mods</td>
+<td><strong>Track Manager → Songs</strong> or <strong>Movements</strong>. <strong>Done</strong> returns to editing.</td>
+</tr>
+<tr>
+<td>Shorten music</td>
+<td>Click the waveform. Check the mint outline and the track number and title below the timeline before choosing <strong>Trim song</strong>. At a boundary the next song is selected.</td>
+</tr>
+<tr>
+<td>Find a precise moment</td>
+<td>Scroll over the timeline to zoom. Use <strong>Pan</strong> to move the visible window.</td>
+</tr>
+<tr>
+<td>Hear the soundtrack</td>
+<td><strong>Play preview</strong> plays audio from the playhead.</td>
+</tr>
+<tr>
+<td>Edit a dance</td>
+<td>Select its block. <strong>Movements</strong> shows the selected movement controls.</td>
+</tr>
+<tr>
+<td>Add a cue point, tempo or speed change</td>
+<td><strong>Timing</strong> groups markers, <strong>Beat grid</strong> and <strong>+ Speed</strong>.</td>
+</tr>
+<tr>
+<td>Recover an edit</td>
+<td><strong>Undo</strong> reverses the last edit. <strong>Redo</strong> restores it.</td>
+</tr>
+</tbody>
+</table></div>
+<p>If the editing tools are hidden, stop playback and close Track Manager. When a speed editor is open, apply or cancel the change first.</p>
+<h3 id="join-two-tracks">Join two tracks</h3>
+<p>Add two songs in playback order. Select the first waveform and check the highlighted song name before choosing <strong>Trim song</strong>. If you keep 30 seconds of the first song, the second begins at <strong>00:30</strong>. Rehearse from <strong>00:27</strong> to hear the join. After trimming or reordering songs, verify your blocks and markers against the new waveform.</p>
+</section><section><h2 id="choreography">Choreography</h2>
+<p>Below playback, choose <strong>Movements</strong> or <strong>Timing</strong>. The mint underline marks the active tab. The insertion time appears above the Guided results or beside the Studio movement controls. Select a block to reveal <strong>Split block</strong> and <strong>Repeat phrase</strong>. In Guided, use the large numbered buttons above the timeline to switch steps.</p>
+<h3 id="add-a-full-movement">Add a full movement</h3>
+<p>Select a block and use <strong>+ Add</strong> in Guided or <strong>+ Movement</strong> in Studio to insert directly after it. The new block becomes selected. Later movements shift only where needed, using available gaps. Music, markers and speed keys stay fixed. <strong>Undo</strong> reverses the insertion and its shifts in one step. If the dance extends beyond the music, the timeline grows to show the rest of the dance.</p>
+<p>With no block selected, Add uses the playhead. Drag a movement to an empty spot to place it manually. A new block uses one full known loop at normal speed. For example, a 172.167-second Ball Dance occupies 2 minutes and 52.167 seconds. The zoom level stays where you set it. Existing blocks keep their edits.</p>
+<p>Open <strong>Options</strong> in Guided or <strong>+ Movement</strong> in Studio to set <strong>If unknown (seconds)</strong>. This duration applies only when there is no duration, including an unlinked <strong>Current emote</strong>. If you need a shorter block, use <strong>Edit timing</strong> after placing it. <strong>Copy block</strong> preserves the edited length.</p>
+<h3 id="resizing-a-dance">Resizing a dance</h3>
+<p>Drag either edge and hold <strong>Shift</strong> for fine adjustments without snapping. Check the neighboring blocks before you resize. Move the next block first if you need more room.</p>
+<p>Applying or clearing a trim fits the block to one pass by default. Relinking a known source also fits its duration. In <strong>Edit timing</strong>, changing only <strong>Loop (ms)</strong> resizes an untrimmed block. Enter a different <strong>Duration (ms)</strong> at the same time to specify the length yourself.</p>
+<p>If a movement would cross another block, Motif shows the required and available times. Choose <strong>Fit to gap</strong> to shorten only this insertion, or <strong>Cancel insert</strong> and make room. Fitting preserves the source loop timing. If the start is occupied, choose an empty spot first.</p>
+<p>Drag the middle of a movement to move it. Drag an edge to resize it. For exact values choose <strong>Edit timing</strong>. Times are in milliseconds. A block must last at least 100 ms and cannot overlap another block.</p>
+<p><strong>Block duration</strong> determines when the next movement can take over. Shortening a block does not choose a different starting frame inside an animation. <strong>Trim song</strong> edits audio only. Gaps hold the previous dance, so an empty space does not create a rest.</p>
+<h3 id="insert-a-bridge-between-two-dances">Insert a bridge between two dances</h3>
+<p>Start with A from <strong>0–8 s</strong> and B from <strong>12–20 s</strong>. Select A and add a six-second bridge. The new block starts at <strong>8 s</strong>. Four seconds fit in the gap. B needs to move two seconds, so it now starts at <strong>14 s</strong>. Check the music and speed keys at the join. Undo once to return to the old arrangement.</p>
+<h3 id="repeat-a-chorus">Repeat a chorus</h3>
+<ol>
+<li>Select the first block of a phrase. Choose <strong>Repeat phrase</strong>.</li>
+<li>Set <strong>Blocks in phrase</strong> to the number of consecutive blocks. Set <strong>Extra copies</strong> to 2 for three performances in total.</li>
+<li>Tick <strong>Copy speed keys</strong> if the repeats need the same speed instructions. Check the destination time and choose <strong>Add copies</strong>.</li>
+<li>Rehearse from a few seconds before the first repeat. <strong>Undo</strong> removes the entire batch.</li>
+</ol>
+<p>Copies preserve linked dances and gaps inside the phrase. They start immediately after the final selected block. Copies can extend beyond the music. Existing movements, conflicting speed keys or ramps that cross the selection can prevent copying.</p>
+<h3 id="change-the-second-half-of-a-dance">Change the second half of a dance</h3>
+<p>Select a block, choose <strong>Split block</strong>, and enter an offset measured from its start. An offset of 4000 ms splits an eight-second block in half. Choose <strong>Split and select second half</strong>. Both halves initially use the original dance. <strong>Relink</strong> can choose another compatible replacement for the same emote. Splitting alone does not force the emote to restart.</p>
+<h3 id="finish-a-loop">Finish a loop</h3>
+<p>Use <strong>Finish loop</strong> when the next different dance should wait for a loop boundary. Verify <strong>Loop (ms)</strong> in <strong>Edit timing</strong>. Motif estimates the handoff using the speed instructions. If waiting would skip the following block, extend that block or turn off <strong>Finish loop</strong>.</p>
+</section><section><h2 id="trim-a-dance">Trim a dance</h2>
+<p>Choose the control that matches the edit you want.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Goal</th>
+<th>Control</th>
+<th>Time is measured from</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Start the chorus at a particular moment in the set</td>
+<td><strong>Edit timing</strong></td>
+<td>Start of the set</td>
+</tr>
+<tr>
+<td>Use the middle of a dance</td>
+<td><strong>Trim dance</strong></td>
+<td>Start of the animation loop</td>
+</tr>
+<tr>
+<td>Shorten the soundtrack</td>
+<td><strong>Trim song</strong></td>
+<td>Start of the source audio</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="pick-a-pose-visually">Pick a pose visually</h3>
+<p>Save your set before previewing. Preview uses the currently active in-game replacement for the selected emote. It does not prepare Emote Replacements. If several mods share an emote, first activate the intended one in your character’s Penumbra collection.</p>
+<ol>
+<li>Stop audio playback and restore any prepared slots. Open <strong>Movements</strong>, select a supported block and choose <strong>Trim dance</strong>.</li>
+<li>Choose <strong>Start in-game preview</strong> from idle. This requests a real emote that others may see. If the correct emote is already running, choose <strong>Preview current dance</strong>. Wait for the intro to finish and the live loop length to appear.</li>
+<li>Drag the lower part of the scrub strip until you see the first pose you want. Use <strong>− 1/30 s</strong> or <strong>+ 1/30 s</strong> for small adjustments. These are time steps, independent of the source frame rate. Choose <strong>Set In</strong>.</li>
+<li>Move to the end of the section and choose <strong>Set Out</strong>. The end is exclusive. Leave at least 250 ms between the two points. <strong>Full loop</strong> resets the draft to the entire live loop.</li>
+<li>Choose <strong>Loop selection</strong> to preview at the selected speed. Choose <strong>Hold pose</strong> or drag the strip to pause. This preview does not follow the song or set speed keys.</li>
+<li>Choose <strong>Apply range</strong>, then <strong>Save</strong>. Choose <strong>Cancel</strong> instead to discard the draft. <strong>Release pose</strong> leaves the draft open and lets the emote continue. Cancel the emote in XIV to stop dancing.</li>
+</ol>
+<p>The hold is local. Other players may see the ordinary dance. Closing the editor, changing emotes or reaching the two-minute limit releases the hold. You can restart preview from the same panel. If the wrong dance appears, release it and check the active replacement before applying the range.</p>
+<p>Saved dance trims apply automatically when performing. Clear a trim in the editor to play the full loop again.</p>
+<h3 id="detach-the-scrubber-or-hide-the-studio">Detach the scrubber or hide the studio</h3>
+<p>From <strong>Movements → Trim dance</strong>, choose <strong>Detach editor</strong> for a movable window beside the timeline, or <strong>Mini + hide studio</strong> to keep just the controller over XIV. Drag the title bar to move it. You can switch views before or during preview.</p>
+<ul>
+<li><strong>Restore studio</strong> or <strong>Edit range</strong> brings back the main window and the detached editor with your current selection. The command <code>/motif</code> also restores the studio.</li>
+<li>To keep the edit, choose <strong>Edit range → Apply range</strong>, then <strong>Save</strong> in the studio. <strong>Discard</strong> or the detached window’s close button abandons the draft and releases the pose. Use Mini instead of closing the main window to continue previewing.</li>
+<li>Drag the lower part of the strip to scrub. The white cursor shows the current pose. Hold <strong>Shift before pressing the mouse button</strong> for relative movement at 1/20 of normal sensitivity. This helps when searching backward through a long dance.</li>
+<li>Drag a mint handle at the top to adjust the start or end. The lighter section will loop. The end is exclusive, so its handle previews the last millisecond inside the selection. Use <strong>Set In</strong> and <strong>Set Out</strong> for closely spaced handles.</li>
+<li>Choose <strong>25%, 50%, 75% or 100%</strong> before or during <strong>Loop selection</strong>. Preview speed does not change the music, saved speed keys or performance speed.</li>
+</ul>
+<h3 id="example-repeat-a-14-second-section">Example — repeat a 14-second section</h3>
+<ol>
+<li>Select a movement in <strong>Motif Sets</strong>. In <strong>Movements</strong>, choose <strong>Trim dance</strong>. You can try this with Ball Dance (emote 103) or another supported loop lasting at least 38 seconds.</li>
+<li>Enter <strong>24000</strong> in <strong>Start (ms)</strong> and <strong>38000</strong> in <strong>End (ms)</strong>. These numbers stay the same even if the block begins several minutes into the set.</li>
+<li>Leave <strong>Match one pass at timeline speed</strong> on to fit 14 seconds at normal speed if space allows. Turn it off to keep your existing block length.</li>
+<li>Choose <strong>Apply range</strong> and <strong>Save</strong>. For a 30-second block at 100% speed, the timing preview covers two full passes and two seconds of the third. Gaps can hold the dance beyond the block.</li>
+<li>Choose <strong>Run set → Rehearse</strong> to check the clock. This shows the planned position without moving your character.</li>
+<li>Open <strong>Run set</strong>. Saved dance trims apply automatically. Choose <strong>Perform in game</strong> for the active mod or <strong>Emote Replacements</strong> for compatible linked replacements.</li>
+</ol>
+<p>The game's intro can play before Motif takes control of the matching loop. The range changes local playback only. It leaves the source file intact. Other players may see a different portion of the dance.</p>
+<p><strong>Speed matters.</strong> At 200%, a 14-second section takes seven seconds. At 50%, it takes 28 seconds. The one-pass checkbox follows the speed curve. To remove the range, open <strong>Trim dance → Clear range</strong>. If you resized the block, adjust its duration separately. Relinking a block clears its range.</p>
+<h3 id="which-dances-work">Which dances work?</h3>
+<p>Motif checks the active character animation against known loops. A replacement can support trimming without being eligible to host another dance. Always verify the actual mod on the character who will perform.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>What you see</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Manual timing or unknown loop</td>
+<td>Enter the times yourself. End defaults to the block length if the source length is unknown. Use at least 250 ms within the first hour and stay inside the actual loop.</td>
+</tr>
+<tr>
+<td>No verified character loop</td>
+<td>Check the emote assignment in Movement Library. Entering a duration cannot add a missing binding.</td>
+</tr>
+<tr>
+<td>Full loop plays</td>
+<td>Confirm the trim was saved and the active replacement matches the selected movement.</td>
+</tr>
+<tr>
+<td>Waiting for matching loop</td>
+<td>Let the intro finish. If the message persists, check that the active replacement matches the expected emote.</td>
+</tr>
+<tr>
+<td>Range exceeds the live loop</td>
+<td>Reduce End to the reported length or earlier. Different replacements can have different durations.</td>
+</tr>
+</tbody>
+</table></div>
+</section><section><h2 id="timing">Timing</h2>
+<h3 id="movement-duration-and-ripple-editing">Movement duration and Ripple Editing</h3>
+<p>Select a dance in Guided or Studio. The timing menu appears under Start, End and Duration. A 60-second dance takes 80 seconds at 75% or 40 seconds at 150%.</p>
+<ul>
+<li><strong>Full animation</strong> sizes the block for one pass of the source or trimmed range. Motif accounts for speed keys and gradual ramps. New dances with a known duration use this mode. Existing blocks matching one source pass are treated as Full on a speed edit. Opening an older set leaves its timing intact.</li>
+<li><strong>Fixed duration</strong> keeps the length you chose. Dragging an edge, entering a different duration or choosing Fit to gap normally selects this mode. Unknown durations start here. Enter <strong>Loop (ms)</strong> in Edit timing to supply a missing source length.</li>
+<li><strong>Fit to block</strong> plays one pass in the space you choose. Resize the block to recalculate its speed. For example, a 60-second source in an 80-second slot plays at 75%. Fit overrides speed keys inside that block, then the underlying curve resumes. Speeds outside 25–200% are rejected. Enable dance ranges when performing trimmed choreography.</li>
+</ul>
+<p><strong>Ripple Editing</strong> starts off. Enable it beside the timing menu or in the speed editor before applying a speed change. With Ripple on, later movements shift by the total change in duration, preserving gaps. Songs, speed keys and markers stay at their existing times. Use <strong>Reset at next movement</strong> to limit the speed change to one dance.</p>
+<p>With Ripple off, later movements stay anchored. An overlap with another movement cancels the edit. Make room, choose Fixed duration, or enable Ripple and retry. Undo and Redo cover the whole edit. The music tempo never changes.</p>
+<h3 id="work-out-the-length-before-you-edit">Work out the length before you edit</h3>
+<p>For a constant speed, divide the source duration by the speed multiplier. The following examples use a 24-second dance.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Desired effect</th>
+<th>Setting</th>
+<th style="text-align: right;">Time for one pass</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Stretch the phrase</td>
+<td>75%</td>
+<td style="text-align: right;">32 seconds</td>
+</tr>
+<tr>
+<td>Keep the original timing</td>
+<td>100%</td>
+<td style="text-align: right;">24 seconds</td>
+</tr>
+<tr>
+<td>Finish sooner</td>
+<td>150%</td>
+<td style="text-align: right;">16 seconds</td>
+</tr>
+<tr>
+<td>Fill a 20-second slot</td>
+<td>Fit to block, 20 seconds</td>
+<td style="text-align: right;">120% speed</td>
+</tr>
+</tbody>
+</table></div>
+<p>A ramp changes speed over time. For example, a four-second linear ramp from 100% to 150% advances the animation by five seconds. Check the transition in rehearsal and in a live test, especially after changing the length mode.</p>
+<h3 id="estimate-tempo-automatically">Estimate tempo automatically</h3>
+<p>Click the song on the timeline and open <strong>Timing → Beat grid</strong>. Motif analyzes the waveform locally, using up to the first 90 seconds of the trimmed track. Allow time for waveform loading. The meter defaults to four beats per bar for a new grid.</p>
+<p>Choose <strong>Use estimate</strong> to fill in the BPM and suggested downbeat. Check the pulse against the waveform. Use <strong>Half BPM</strong> or <strong>Double BPM</strong> if the pulse is off by a factor of two. To correct the downbeat, place the playhead on a clear accent before opening the panel and choose <strong>Use playhead</strong> after filling in the estimate. Choose <strong>Apply grid</strong> and save the set.</p>
+<p>Quiet introductions, syncopation and changing tempos can mislead the detector. Enter a manual value if the estimate is missing or drifts. Applying a grid does not change audio or movement lengths.</p>
+<h3 id="line-up-a-downbeat">Line up a downbeat</h3>
+<p>Move the playhead to a clear downbeat. Choose <strong>Timing → Beat grid → Use playhead</strong>. Enter the tempo and beats per bar, then <strong>Apply grid</strong>. Turn on <strong>Snap</strong> to align edits to nearby beats or named markers. At 120 BPM, eight beats last four seconds.</p>
+<p>The grid uses one tempo for the whole set. Check alignment again after trimming or rearranging songs. For tempo changes, use named markers or turn Snap off and place blocks manually.</p>
+<h3 id="mark-a-chorus">Mark a chorus</h3>
+<p>Click the ruler, open <strong>Timing</strong>, type <em>Chorus 1</em> and click <strong>+ Marker</strong>. Select a marker to rename or remove it. A marker is a reference point. It does not trigger a dance.</p>
+<h3 id="change-dance-speed">Change dance speed</h3>
+<p>Choose <strong>Timing → + Speed</strong>. Pick 100% for normal speed, 50% for half speed or 150% for one and a half times normal. <strong>Gradual</strong> lets you enter a ramp duration in seconds. <strong>Reset at next movement</strong> returns to normal at the next movement. Otherwise the speed carries forward. Choose <strong>Add key</strong> or <strong>Apply</strong>.</p>
+<p>Speed keys affect animation playback. Music keeps its original tempo. Rehearsal displays the intended values. To edit overlapping keys, select a speed key and use <strong>Jump to key</strong>.</p>
+<h3 id="dancing-past-the-music">Dancing past the music</h3>
+<p>Add a dance at its full length even when the soundtrack is shorter. The amber <strong>No music</strong> section shows where the soundtrack ends. You can add another track, drag a block edge, or open <strong>Trim dance</strong> to select the section you want.</p>
+<p>Select a block that crosses the end of the music and choose <strong>End at music</strong> to shorten it in one step. This switches to Fixed duration and preserves the source loop and trim range. The button requires at least 100 ms of music in that block. Move any later speed keys, ramps or markers inside the new end first. Use Undo to restore the full block.</p>
+<p>To keep a silent ending, choose <strong>Save</strong> and review the duration without music. <strong>Save anyway</strong> keeps the full choreography. <strong>Cancel</strong> returns to editing. Preview, rehearsal and performance continue through the silent section. Pause and seek still work. At the end, cancel the last emote in XIV if needed.</p>
+<p>Back up sets.json before downgrading. Older builds may reject a library that includes dances extending beyond the soundtrack.</p>
+</section><section><h2 id="run-a-set">Run a set</h2>
+<p><strong>Waiting for your first dance?</strong> If your character changes idle poses during the lead-in, Motif may report a movement change and stop. Set your XIV idle pose delay longer than the wait to the first dance, or start at the first cue. Motif leaves your game settings alone.</p>
+<p><strong>Run set</strong> starts from the playhead. Choose <strong>Return to start</strong> for the whole routine. Check the first cue and any quick-change warning.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Choice</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Rehearse</td>
+<td>Plays local music and displays cues. No game emotes or speed changes.</td>
+</tr>
+<tr>
+<td>Emote Replacements</td>
+<td>Opens readiness checks for linked replacements that share an emote. Preparation and live playback are separate steps.</td>
+</tr>
+<tr>
+<td>Perform in game</td>
+<td>Requests real emotes using the currently active mod for each emote. Other players may see the emotes.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Use rehearsal to test cue order without triggering emotes. <strong>Perform in game</strong> issues live emotes that other people may see. Pick a <a href="#choose-how-to-share-a-performance">sharing mode</a> before performing.</p>
+<h3 id="mini-player-for-a-running-set">Mini player for a running set</h3>
+<p>In <strong>Settings</strong>, adjust <strong>Mini Player background opacity</strong> from 30% to 100%. Move the player where you want it, then enable <strong>Lock Mini Player position</strong>. Unlock it to move it again. The cue countdown turns violet at five seconds and amber at two.</p>
+<p>For automatic switching, enable <strong>Open Mini Player when the first live dance starts</strong> in <strong>Settings</strong> or the <strong>Run set</strong> dialog. This preference starts off and is saved across sessions. During a live run, including emote replacements, the controller opens once the first dance is confirmed. Rehearsal and preview stay in Studio. If you return to Studio, later cues leave it open.</p>
+<p>During a set preview, rehearsal or performance, click <strong>Mini Player</strong> in the center of the bottom controls or type <code>/motif live</code>. Closing the main Studio window during set playback also switches to the mini player. Drag its title bar to move it.</p>
+<p>The mini player shows elapsed and remaining time. Rehearsal and live playback also show the current cue and a countdown to the next one. Use <strong>Pause</strong>, <strong>Resume</strong>, <strong>Mute</strong> or <strong>Volume</strong> without opening Studio. Pausing the soundtrack and cues does not freeze the in-game dance. If cues are suspended, <strong>Music only</strong> resumes audio and <strong>Resume cues</strong> rejoins the choreography.</p>
+<ul>
+<li><strong>Open studio</strong> or <code>/motif</code> restores the full editor without restarting the set. Use the full editor to seek.</li>
+<li><strong>Stop</strong> ends music and future cues. <strong>Stop + restore</strong> in Studio or <strong>Stop slots</strong> in the mini window also restores emote replacements. Cancel the last dance in XIV.</li>
+<li>Closing the mini window with <strong>X</strong> stops playback and closes Motif. At the end of a set the mini window stays small.</li>
+</ul>
+<h3 id="if-you-change-or-cancel-a-dance">If you change or cancel a dance</h3>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>How to recover</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Stop set</td>
+<td>Music and cues stop. Choose a starting point and run again.</td>
+</tr>
+<tr>
+<td>Pause set</td>
+<td>Use <strong>Resume cues</strong> to rejoin at the paused position.</td>
+</tr>
+<tr>
+<td>Keep music, suspend cues</td>
+<td>The song continues. Choose <strong>Resume cues</strong> when ready.</td>
+</tr>
+<tr>
+<td>Rejoin at next cue if idle</td>
+<td>Motif tries once at the next cue. If another emote is active or the window passes, resume manually.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Drag the bottom seek bar and release to jump. Motif selects the movement for that moment, including a held dance in a gap. For an enabled dance range, Motif also estimates the position inside the selected section using elapsed time and speed keys. Exact frame alignment is not guaranteed. <strong>Stop</strong> ends audio and future cues. Cancel the final emote in XIV.</p>
+</section><section><h2 id="emote-replacements">Emote Replacements</h2>
+<p><strong>Two dances on /hum or /confirm</strong> — Add the two distinct mod options from the movement library. For existing blocks, use <strong>Link dance</strong> or <strong>Relink</strong> on each one. Both should have the same emote ID (187 for Hum or 188 for Confirm) and different linked loop files. Repeating the same linked movement does not require an extra slot.</p>
+<p><strong>Looping Cheer replacements</strong> — For two different mods on the same looping Cheer, link each mod to a separate block. Leave one other unlocked looping Cheer unused as a spare. Three different mods on the same Cheer need two spares. Check the props and animation on a viewer before a show. Plain <code>/cheer</code> is a one-shot and cannot be routed this way.</p>
+<p>Supported Cheer commands include <code>/cheeronblue</code>, <code>/cheerwaveyellow</code>, <code>/cheerjumpred</code>, <code>/cheeronbright</code>, <code>/cheerwaveviolet</code>, <code>/cheerjumpgreen</code>, <code>/cheerrhythmred</code>, <code>/cheerlightyellow</code>, <code>/cheeronorange</code>, <code>/cheerwavepink</code>, <code>/cheerjumpindigo</code>, <code>/cheerrhythmviolet</code>, <code>/cheerrhythmbright</code>, <code>/cheerlightblue</code>, <code>/cheerlightgreen</code>.</p>
+<p>Motif accepts 32 other standard loop sources in addition to its dance hosts. If a mod is missing from the dance filter, enable <strong>All animations</strong> and use <strong>Mark as dance</strong>. A start animation alone cannot supply a loop. Compatible files, shared character paths and an unlocked spare dance are required. Test on a dedicated collection first.</p>
+<p>Choose <strong>Emote Replacements</strong> when two different mods replace the same dance. Motif temporarily assigns the dances to separate in-game emotes. For example, a verse and chorus may both replace Bee's Knees. Standard playback uses the same active replacement for both.</p>
+<ol>
+<li>Add each replacement from <strong>Track Manager → Movements</strong>. For an older block, select it and choose <strong>Link dance</strong> or <strong>Relink</strong>.</li>
+<li>Choose <strong>Run set → Emote Replacements</strong>. Check the proposed host emotes, tracks, movement files and timing. A host is an unlocked dance Motif can temporarily use for another replacement.</li>
+<li>Use <strong>Rehearse without changes</strong> to preview the routed cues. Return to Emote Replacements for a live run.</li>
+<li>Confirm the Penumbra collection is dedicated to your character. Temporary redirects affect everyone using that collection. If it is shared, back out before preparing.</li>
+<li>Cancel any current emote. Choose <strong>Prepare slots and redraw</strong>. Wait until your character is fully visible and the paths are verified.</li>
+<li>Confirm the live emote prompt and choose <strong>Perform prepared set</strong>. Keep Motif Sets open during playback.</li>
+<li>Choose <strong>Stop and restore</strong> when finished. Cancel any remaining dance in XIV. Follow any restoration notice before preparing another set.</li>
+</ol>
+<p>There is no fixed four-dance limit. Capacity depends on the supported dance families, unlocked hosts, emotes reserved elsewhere in the set and compatible character animation files.</p>
+<h3 id="example-for-a-verse-and-chorus">Example for a verse and chorus</h3>
+<p>Both <em>Verse</em> and <em>Chorus</em> replace Bee’s Knees. If you use ordinary playback, you may see the same active replacement twice. Link each block to its intended file, review the proposed alternate emote and rehearse. Prepare the temporary replacements only after confirming the dedicated collection. After restoration, check that your usual Bee’s Knees replacement is back.</p>
+</section><section><h2 id="choose-how-to-share-a-performance">Choose how to share a performance</h2>
+<p>Open <strong>Run set</strong> and choose <strong>Performance mode</strong>. Start with <strong>Local</strong> for a first run. If you already created a room, choose <strong>Close room and change mode</strong> before switching. Rehearsal stays local. Ordinary in-game emotes and any other sync plugins still work independently.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Performance mode</th>
+<th>Who hears the music?</th>
+<th>Who gets dance timing?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Local</td>
+<td>You</td>
+<td>Motif shares no timing</td>
+</tr>
+<tr>
+<td>Compatible Sync</td>
+<td>You</td>
+<td>Compatible paired viewers receive speed via LivePose</td>
+</tr>
+<tr>
+<td>Motif Live</td>
+<td>You and room listeners</td>
+<td>Room listeners if you enable timing</td>
+</tr>
+<tr>
+<td>Hybrid</td>
+<td>You and room listeners</td>
+<td>Compatible pairs receive speed and room listeners can receive timing</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="compatible-sync">Compatible Sync</h3>
+<p><strong>Compatible Sync shares your entire current LivePose state with potentially all connected pairs, including people outside a private room.</strong> Only enable it when comfortable sharing that state. No Motif room, audio or automatic position correction is included in Compatible Sync alone.</p>
+<ol>
+<li>Enable Simple Heels and LivePose on the performer and start at normal speed. Use a willing paired viewer with compatible sync software. To isolate this path, leave Motif Live disconnected on the viewer.</li>
+<li>Choose <strong>Compatible Sync</strong> or <strong>Hybrid</strong>, then check <strong>Allow automatic pose sharing for this set run</strong>. For Hybrid, also prepare a broadcast room as described below. Choose <strong>Perform in game</strong> or complete Emote Replacements.</li>
+<li>Test sustained 75%, 100% and 185.9% cues. Motif sends whole percentages (186% for 185.9%). During ramps it samples changes at most twice per second. The counter measures local tag updates. Only the viewer can confirm delivery.</li>
+<li>Pause during a slow cue and verify normal speed. Resume and verify the cue returns. <strong>Stop sharing pose</strong> leaves the performance running with local speed control. <strong>End broadcast</strong> ends the room only. Stop the set to finish both.</li>
+<li>Motif tries to return LivePose to 100% on interruption or stop. If the plugin becomes unavailable, the character disappears or another tool changes the override, check speed manually. Use the LivePose GUI to restore normal speed and confirm with your partner. Previously shared data cannot be recalled.</li>
+</ol>
+<p>Hybrid viewers should use 0.7.4.1 or later before enabling speed following. Motif checks the target's LivePose tag periodically and pauses its own slot control when it sees a custom speed or cannot decode the tag. Brief overlap is possible. If playback looks too fast or slow, stop following speed and listen to audio only. Loop correction requires sharing timing and position.</p>
+<p><strong>Example for two audience members</strong> — One viewer already receives your shared LivePose data. Another only wants the music. In Hybrid mode the first may see speed changes without a room code. The second joins the room and can leave speed following off. Ending the audio broadcast does not stop pose sharing. Use <strong>Stop sharing pose</strong> separately or stop the whole set.</p>
+</section><section><h2 id="join-a-show">Join a show</h2>
+<ol>
+<li>Ask the performer for the relay address and the <strong>room code</strong>. You do not need the host key or a copy of the songs.</li>
+<li>In <strong>Motif Live</strong>, paste the address and audience code. Select <strong>Watch &amp; Listen</strong>. A connected room can be quiet until the host starts.</li>
+<li>Set your own volume. If you just want music, you’re done. You can browse other pages while listening.</li>
+<li>To compare timing, target the consenting performer and choose <strong>Compare current target</strong>. Keep them targeted. If the room is audio-only, the performer must create another room with timing enabled.</li>
+<li>Choose <strong>Leave room</strong> to disconnect. Do this before testing a different room.</li>
+</ol>
+<h3 id="audience-mini-player-and-volume">Audience mini player and volume</h3>
+<p>When connected, browse other pages or close Studio to switch to the small audience player. You can also choose <strong>Mini player</strong> in the bottom bar when no other local track is playing. <strong>Open Motif</strong> returns to Studio. Choose <strong>Leave room</strong> or close the audience mini player to disconnect.</p>
+<p><strong>Volume</strong> and <strong>Mute</strong> control all Motif audio on your computer, including the live stream. The volume slider on Motif Live, the bottom player and the audience mini player use the same setting. If you start local music while listening, you can hear both sources.</p>
+<p>Performers can adjust <strong>Broadcast level</strong> in Run Set or beside the on-air controls during a performance. It starts at 100% for each new run. Lower it to reduce the audio sent to every listener. At zero, the room stays connected in silence. Listeners may hear changes after a short buffering delay. Your local mute and volume remain independent.</p>
+<h3 id="compare-and-follow-a-dancer">Compare and follow a dancer</h3>
+<p>Keep the same person targeted for both readings.</p>
+<ol>
+<li>Hold 100%, 75% and 125% for several seconds each. Compare planned speed with the local animation slot on each plateau. A planned 75% and observed 100% gives a gap of +25 percentage points. If the emote differs, wait for the transition or check the target.</li>
+<li>Set time is sampled when preparing audio. Audio packet time marks the packet start. Neither measures network delay or exact animation phase. Samples arrive about four times per second. Comparison alone leaves the animation unchanged and cannot identify which sync plugin delivered a change.</li>
+</ol>
+<p>Speed alone works with the 0.7.3.0 relay. After comparing, confirm you have the correct performer targeted. Matching emote IDs alone cannot establish identity. Enable <strong>Follow performer animation speed</strong> to change how that dance plays on your PC. Leave it off for read-only comparison. No PlayerSync or Simple Heels integration is required for speed following. Custom dance assets still need to be available locally.</p>
+<ul>
+<li>Keep the performer targeted while browsing or listening in the mini player. Switching targets stops following. To stop manually, choose <strong>Stop following speed</strong>, choose <strong>Stop comparing</strong>, or use <strong>Stop following speed</strong> in the mini player.</li>
+<li>Motif follows samples between 25% and 200% on a matching timeline. Ramps update about four times a second. Speed alone cannot align animation frames.</li>
+<li>On pause, stale timing or a mismatch, Motif waits for matching samples. It attempts to restore the original speed only while the same player, emote, timeline and last applied speed still match. If the slot returns to 100%, Motif retries while following and counts normal speed resets. This can also override another tool deliberately restoring 100%. Stop following before using other speed controls. A different unexpected speed stops following. Check the local slot before re-enabling.</li>
+<li>Test at 75%, 100% and 185.9%. During 75%, turn following off and check that the local slot returns to 100% while music continues.</li>
+</ul>
+<h3 id="correct-loop-drift">Correct loop drift</h3>
+<ol>
+<li>Update the relay and both plugins. Before creating a room, enable <strong>Share dance timing</strong> and <strong>Share loop position and duration</strong>. The room receives elapsed loop time and duration in milliseconds. No animation files are transferred.</li>
+<li>Join during the dance, target the performer, compare and follow speed. Check <strong>Loop gap</strong> before enabling <strong>Correct loop drift</strong>. Positive means the viewer is behind by the shortest path around the loop. A slot snapshot can show 100% between retries even when movement visibly speeds up.</li>
+<li>Correction requires matching emotes, verified loops and equal durations. After two consecutive gaps of at least 140 ms in the same direction, Motif can reposition the local animation. It waits at least 1.5 seconds between corrections. A visible jump is possible. Turning correction off leaves speed following active and keeps the current position.</li>
+<li>Network transit and audio device latency are unmeasured. Treat the gap as an estimate. If the count climbs continually or movement jumps repeatedly, turn correction off. A matching duration cannot establish that both clients loaded identical mods.</li>
+</ol>
+<p><strong>Example</strong> — If the dancer is at 0.05 s in a 10-second loop while you see 9.95 s, the difference across the loop boundary is just 0.10 s. This is below the correction threshold. A single snapshot is not an end-to-end latency measurement.</p>
+</section><section><h2 id="host-a-broadcast">Host a broadcast</h2>
+<p>Use the 0.7.3.3 relay for this build. For a private rehearsal start with two PCs and a single invited listener. The relay operator can access the audio. Share only music you have permission to broadcast.</p>
+<h3 id="prepare-the-room">Prepare the room</h3>
+<ol>
+<li>Start the relay using the included README. For local tests, the default address is <strong><a href="http://127.0.0.1:17871">http://127.0.0.1:17871</a></strong>. Different PCs need a shared HTTPS relay. Use only a trusted relay and keep its private host key to yourself.</li>
+<li>As performer, open a set and choose <strong>Run set → Performance mode → Motif Live</strong>. Enter the relay address and host key. Confirm you have permission to share every track. Choose <strong>Create broadcast room</strong>.</li>
+<li>Choose <strong>Copy room code</strong>. Send that invitation and the shared relay address privately to listeners. Anyone with a valid code can listen. The unused room expires after five minutes.</li>
+<li>As listener, open <strong>Motif Live</strong>, enter the relay address and the code under <strong>Audience room code</strong>, then choose <strong>Watch &amp; Listen</strong>. You can browse other pages while listening. The waiting room is quiet until the performer starts.</li>
+<li>As performer, choose <strong>Perform in game</strong> or finish the <strong>Emote Replacements</strong> workflow and perform. Rehearsing closes the prepared room and stays local. Look for <strong>ON AIR</strong> in the player. The count updates once audio starts.</li>
+<li>To listen from the middle, join with the same code. Listeners follow the current set position, including trimmed tracks, song changes, pauses, seeks and silent choreography. The audience hears buffered audio with a short delay. The displayed position is the received timestamp.</li>
+<li>Each listener controls <strong>Volume</strong> and <strong>Mute</strong> on their own PC. The performer's local volume and mute do not affect the stream. <strong>End broadcast</strong> leaves the local performance running. Stopping the performance or reaching the end closes the room. <strong>Leave room</strong> disconnects a listener.</li>
+</ol>
+<h3 id="decide-what-to-share">Decide what to share</h3>
+<ul>
+<li><strong>Audio</strong> carries the set’s selected soundtrack in quarter-second packets. Motif does not capture your microphone or the game’s sound mix.</li>
+<li><strong>Share dance timing</strong> adds the confirmed emote ID, planned speed and set time.</li>
+<li><strong>Share loop position and duration</strong> adds the current animation clock for supported loops. Both participants need compatible versions.</li>
+<li><strong>Compatible Sync</strong> is separate. It can share the full current LivePose state with existing pairs outside your room. Keep it off for a private audio-only broadcast.</li>
+</ul>
+<h3 id="check-the-connection">Check the connection</h3>
+<p>A relay on your PC can be tested at <code>http://127.0.0.1:17871</code>. On a second PC that address points back to the listener. Use a shared HTTPS address for a remote test. If you use a private network, confirm that both machines are connected and authorized. Keep the Node relay and any foreground proxy running.</p>
+<p>If the host restarts the relay, create a fresh room. A generated host key can also change. Send listeners the new audience code privately. Never include the host key in a screenshot or bug report. See <strong>relay/README.md</strong> in the source archive for setup and limits.</p>
+<h3 id="try-a-standalone-demo">Try a standalone demo</h3>
+<p>On <strong>Motif Live</strong>, enter the host key and choose <strong>Create demo room</strong>. Copy the code for your listeners, choose an original song, then <strong>Broadcast demo</strong>. You hear the returned audio. Demo hosts must stay on Motif Live while broadcasting. Listeners can browse and use the mini player.</p>
+</section><section><h2 id="scheduling">Scheduling</h2>
+<ol>
+<li>Save your Motif Set. On <strong>Home</strong>, select the performance date and choose <strong>+ Booking</strong>. You can also choose <strong>Schedule</strong> beside a saved set or <strong>More → Schedule</strong> in the editor.</li>
+<li>Choose the set, enter the club and either a location note or a housing address, and check the date (YYYY-MM-DD) and local time (24-hour HH:mm). For a 9 PM show, enter <strong>21:00</strong>. Save the booking.</li>
+<li>On Home, mint dots mark booked days. Select a day to see its bookings in time order. Click the time and set name to open the editor. If another draft has unsaved changes, choose <strong>Save and open</strong> or <strong>Keep editing</strong>.</li>
+</ol>
+<p>Bookings use local clock time and never start playback automatically. Add another booking to use the same set at a second venue. To reschedule, choose <strong>Edit</strong> on the original booking. Removing a booking leaves the set intact.</p>
+<p>Renaming a set keeps its bookings. Duplicating a set leaves the dates with the original. Deleting a set removes its bookings. Back up <strong>sets.json</strong> before switching to an older build that cannot preserve bookings.</p>
+<h3 id="travel-to-a-booking">Travel to a booking</h3>
+<ol>
+<li>On <strong>Home</strong>, select the booked day and choose <strong>Edit</strong>. Existing location notes stay in place. For travel, add the address separately under <strong>Lifestream travel</strong>.</li>
+<li>Choose the <strong>Server</strong> and <strong>Housing district</strong>, then type the ward (1–30) and plot (1–60). Check the command preview and save the booking.</li>
+<li>When you are ready to travel, choose <strong>Take me there</strong> on the Home booking. Hover to preview the command. For example, Balmung, Mist, ward 1, plot 30 sends <code>/li Balmung mist 1 30</code> to Lifestream. Travel begins only on click. Lifestream handles the trip and any travel restrictions.</li>
+</ol>
+<p>If you see <strong>Enable Lifestream</strong>, enable the plugin in Dalamud. For venues without a house, choose <strong>Clear address</strong> and enter directions in <strong>Location or notes</strong>. Motif never sends notes as commands.</p>
+<p><strong>Example</strong> — Book <em>Friday opener</em> for Friday at 21:30 local time. Select Friday on Home, open the booking and check the set name. If the venue moves, edit the address on the booking. Your choreography stays the same. Confirm local time with remote dancers before the event.</p>
+</section><section><h2 id="backup-and-recovery">Backup and recovery</h2>
+<h3 id="settings-and-recovery-points">Settings and recovery points</h3>
+<p>Open <strong>Settings</strong> and expand <strong>Backup &amp; Restore</strong>. Finish your set, stop playback and wait for imports and scans to finish. Save your edits first. If you see a temporary redirect warning, resolve it before restoring.</p>
+<ul>
+<li><strong>Back up now</strong> saves the existing sets and bookings, playlists, movement mappings, performance assignments and preferences in a ZIP under <strong>Backups</strong> in the Motif configuration folder.</li>
+<li><strong>Export ZIP...</strong> lets you choose another folder. Enable <strong>Include music in export</strong> to include supported audio inside Motif's Music folder, including hidden copies. Keep external songs and Penumbra mods separately. Linked folders, cover caches and redirect recovery tickets are excluded.</li>
+<li>On the first launch of a different plugin version, Motif backs up existing saved data before importing or loading the library. It keeps five automatic archives. Manual and pre-restore archives stay until you remove them. Automatic backups exclude music. If a backup fails, preserve a separate copy and reload to retry.</li>
+</ul>
+<p><strong>Example</strong> — Before updating, export your library with music to another drive. Keep that ZIP private. It may contain audio, local paths, performance names and venue details.</p>
+<h3 id="restore-a-saved-library">Restore a saved library</h3>
+<ol>
+<li>Choose <strong>Review</strong> beside a recovery point or <strong>Choose backup...</strong> for a trusted Motif ZIP.</li>
+<li>Check the date, version, list of documents and song count. Restoring a listed document replaces it in full. For example, restoring an older sets.json also replaces its bookings. Documents absent from the archive stay as they are.</li>
+<li>Choose <strong>Cancel restore</strong> to leave everything alone, or <strong>Confirm restore</strong> to proceed. Motif checks file contents and backs up existing saved documents first. A song at the same path with different contents blocks the restore. Existing songs are never overwritten.</li>
+<li>Wait for the result. After success disable and re-enable Motif in Dalamud, then check your set, music, movement mappings and schedule. When moving computers, check your Penumbra folder and external paths in Settings.</li>
+</ol>
+<p><strong>Alpha 0.8.0</strong> also checks for unfinished performance assignments and preferences. If Motif finds <code>assignments.json.tmp</code> at startup, it locks performance saves and permanent music deletion. If it finds <code>browser.json.tmp</code>, settings changes are temporary. The last saved file and the unfinished draft can contain different work. An automatic backup does not include the draft.</p>
+<p>For example, if your most recent emote pairing is missing after a crash, unload Motif and copy the whole profile, including Music, Backups and every .tmp and .bak file, to a separate dated folder. Keep that copy untouched. Compare the saved and unfinished files on a disposable copy. Only move an unfinished file aside after preserving it. Reload Motif and confirm which edits survived before saving again. Never replace the saved file blindly with a draft.</p>
+<p>If you see an unfinished save warning, preserve the entire profile and the .tmp file before moving the unfinished save out of the active folder. After an interrupted restore, leave <strong>Backups/RestorePending</strong> in place. Motif attempts rollback before loading the library. If another program has changed a file, keep all copies and seek help before retrying.</p>
+<h3 id="before-updating">Before updating</h3>
+<ol>
+<li>Finish your performance and choose <strong>Stop and restore</strong> if using Emote Replacements. Resolve any pending restore message first.</li>
+<li>Close the game or unload Motif after playback stops. Locate Motif’s plugin configuration folder in your XIVLauncher profile. Look for the files below. The folder containing the development DLL is a separate location.</li>
+<li>Copy the entire configuration folder, including <strong>Music</strong> and its subfolders, to a dated backup. Keep your Penumbra mods separately. If you used external audio, keep the originals as well.</li>
+<li>After the update, verify one playlist, one saved set, one edited movement and one booking before deleting any old copy.</li>
+</ol>
+<div class="table"><table>
+<thead>
+<tr>
+<th>File or folder</th>
+<th>What you would miss</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>sets.json</code></td>
+<td>Timelines and linked bookings</td>
+</tr>
+<tr>
+<td><code>movements.json</code></td>
+<td>Movement nicknames, assignments, duration overrides, favorites and manual dance marks</td>
+</tr>
+<tr>
+<td><code>assignments.json</code></td>
+<td>Single-emote performances</td>
+</tr>
+<tr>
+<td><code>playlists.json</code></td>
+<td>Saved queues</td>
+</tr>
+<tr>
+<td><code>browser.json</code></td>
+<td>Preferences and exclusions</td>
+</tr>
+<tr>
+<td><code>Music</code></td>
+<td>Imported copies and generated tracks</td>
+</tr>
+<tr>
+<td><code>motif-lab-recovery.json</code></td>
+<td>Information about an outstanding temporary redirect, when present</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="if-a-restore-is-pending">If a restore is pending</h3>
+<p>Keep the recovery file. Enable <strong>Settings → Advanced → Show Movement Lab</strong> and check restoration status. Avoid preparing another set or replacing the configuration folder until the temporary redirects are resolved. If you need help, report the exact message and how the performance ended.</p>
+<p>For an ordinary backup restore after a bad update, keep a separate copy of the current folder first. With Motif unloaded and no recovery pending, restore the complete matching backup. Reopen Motif and check the same four items. If files are missing, avoid saving over the affected set while you investigate.</p>
+<h3 id="retry-after-repairing-a-playlist-or-set-file">Retry after repairing a playlist or set file</h3>
+<p>In the development build, a damaged playlist or set catalog locks changes to that catalog. Keep a separate copy of the entire folder, including the damaged file and any backup. If a performance or temporary redirect is active, stop and restore it first.</p>
+<ol>
+<li>Check the affected filename. Playlists use <strong>playlists.json</strong> and Motif Sets use <strong>sets.json</strong>. The matching <strong>.bak</strong> file, when present, contains an earlier version.</li>
+<li>Restore a known good copy under the original filename. Keep the backup intact. An older copy may be missing recent edits.</li>
+<li>On <strong>Playlists</strong>, choose <strong>Retry loading playlists</strong>. On <strong>Motif Sets</strong>, choose <strong>Retry loading sets</strong>. Each button rereads its own file. Neither automatically replaces your data.</li>
+<li>Check the playlist order or set timeline and scheduled dates before saving. If the file is missing or still unreadable, the retry keeps changes locked. Keep your backups and avoid editing the damaged file in place.</li>
+</ol>
+</section><section><h2 id="troubleshooting">Troubleshooting</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>First thing to check</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Only the last few cues play</td>
+<td>Run set uses the current playhead. Choose <strong>Return to start</strong>.</td>
+</tr>
+<tr>
+<td>Music plays but the character stands still</td>
+<td>Preview and rehearsal are local. Check the selected playback mode.</td>
+</tr>
+<tr>
+<td>Two blocks play the same replacement</td>
+<td>Verify the linked files differ and use Emote Replacements.</td>
+</tr>
+<tr>
+<td>Emote Replacements is absent</td>
+<td>Check for different linked replacements of the same supported emote. Repeating one linked dance does not require slots.</td>
+</tr>
+<tr>
+<td>Not enough hosts</td>
+<td>Review locked dances, hosts already used in the set and missing loop files. Try fewer conflicting replacements.</td>
+</tr>
+<tr>
+<td>A transition is late</td>
+<td>Check <strong>Finish loop</strong>, loop duration and the quick-change warning.</td>
+</tr>
+<tr>
+<td>No room to add a block</td>
+<td>Move the playhead into empty space, shorten a neighbor or add music.</td>
+</tr>
+<tr>
+<td>A song is missing</td>
+<td>Restore the local audio file before starting the set.</td>
+</tr>
+<tr>
+<td>Restoration is pending</td>
+<td>Enable <strong>Settings → Advanced → Show Movement Lab</strong> and check <strong>Movement Lab</strong> for recovery status before starting another performance.</td>
+</tr>
+<tr>
+<td>Hum or another replacement is missing</td>
+<td>Enable All animations, check the assignment, then use Mark as dance. Check hidden groups if it still does not appear.</td>
+</tr>
+<tr>
+<td>I can hear the set but cannot follow speed</td>
+<td>Check timing sharing, your selected target and whether the viewer has an existing LivePose override.</td>
+</tr>
+<tr>
+<td>Audio works on the host only</td>
+<td>Check the listener’s network access and relay address before trying a fresh room code.</td>
+</tr>
+<tr>
+<td>The first dance is interrupted during a long intro</td>
+<td>Increase XIV’s idle animation delay beyond the lead-in or start the first cue earlier.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Playback reports an MMDeviceEnumeratorComObject cast error.</strong> Version 0.6.8.7 automatically tries opening the default Windows playback device directly. Keep your existing music and try <strong>Music Library → Play</strong> again. If playback still fails, note the time and exact error. Check the Dalamud log for <strong>Motif audio</strong> to see whether the fallback ran.</p>
+<p><strong>A live set stops unexpectedly.</strong> Search the Dalamud log for <strong>Motif cue</strong>. Entries show the playhead time in milliseconds, expected and observed emote IDs, and the interruption policy. During Emote Replacements, an idle reading starting within 1.5 seconds of the first confirmed dance gets up to 900 ms to recover. Later idle readings use 300 ms. A different nonzero emote still triggers the chosen policy immediately. Motif does not resend a cancelled dance.</p>
+<h3 id="send-a-useful-bug-report">Send a useful bug report</h3>
+<p>Include your version, editor layout, performance mode, expected behavior, actual behavior and the smallest repeatable example. Say whether the issue appears on the performer, a listener or both. Redact character names, account details, private paths, room codes and host keys.</p>
+<blockquote>
+<p><strong>Example report</strong> — “0.7.4.6, Guided, Local, dance-only. Add two eight-second blocks. Rehearse from 00:00, pause at 00:07 and resume. I expected the second cue at 00:08. The first cue stayed selected. Reproduced twice.”</p>
+</blockquote>
+</section><section><h2 id="advanced-tests">Advanced tests</h2>
+<h3 id="show-movement-lab">Show Movement Lab</h3>
+<p>Movement Lab is hidden by default, including after an upgrade. For experimental tests, sync diagnostics or recovery, open <strong>Settings → Advanced</strong> and check <strong>Show Movement Lab</strong>. The sidebar updates immediately. Clear the checkbox to hide it again. Motif saves this choice across restarts.</p>
+<p>You can use the Movement Library, trim dances, run emote replacements and share a set while Movement Lab is hidden.</p>
+<h3 id="test-livepose-sharing-without-a-room">Test LivePose sharing without a room</h3>
+<p>This optional experiment requires Simple Heels with LivePose enabled on the performer. Pair with a willing viewer using compatible sync software. Leave Motif Live disconnected. The viewer can test without Motif. <strong>Publishing replaces your local LivePose tag. Existing sync services may share your full pose with all connected pairs.</strong> Use only when comfortable sharing that state.</p>
+<ol>
+<li>Start at normal speed. Dance and run <code>/heels livepose speed 50</code>. Keep the LivePose GUI closed.</li>
+<li>Open <strong>Movement Lab → Sync check</strong>. Under <strong>Manual publish test</strong>, check <strong>Share my current pose and speed once</strong> and choose <strong>Publish current LivePose</strong>.</li>
+<li>Check the status and ask the viewer what changed. Local verification only confirms the tag on your computer. It cannot establish remote delivery or which service carried it.</li>
+<li>Return to normal with <code>/heels livepose speed 100</code> and repeat publication. If necessary restore normal speed in the LivePose GUI. Closing the lab does not reset speed or retract previously shared data.</li>
+</ol>
+<p>No automatic set updates are sent through this experiment. The existing Motif Live relay stays on 0.7.3.3.</p>
+<h3 id="group-sync-test">Group sync test</h3>
+<p>Enable <strong>Settings → Advanced → Show Movement Lab</strong> to reveal this developer option.</p>
+<ol>
+<li>Open a saved set with several movements. Choose <strong>Run set</strong>, check <strong>Group sync test (local rehearsal only)</strong> and select <strong>Rehearse</strong>.</li>
+<li>Stay in the full player. The leader follows your audio. A and B simulate the same set with 60 ms and 320 ms delivery delays. Each row shows a projected position, difference from your playhead, speed and cue.</li>
+<li>Pause, resume or drag the playback slider and release. B should react later than A. Both should settle near the leader. The difference in milliseconds measures timeline position, not connection latency.</li>
+<li>Choose <strong>Drop updates for 3 seconds</strong>. After 1.5 seconds without fresh timing data each follower shows <strong>Stale</strong>. Updates resume automatically. Check that both recover at the current cue.</li>
+<li>Stop rehearsal to end the simulation. Uncheck the option for ordinary rehearsal.</li>
+</ol>
+<p>This is a local timing test on one PC. It needs no Simple Heels, network or partner. No characters are controlled, files shared or rooms created online. It cannot measure internet latency or confirm visible synchronization between players.</p>
+</section><section><h2 id="about-motif">About Motif</h2>
+<p>Open <strong>About Motif</strong> below Settings to check the installed version, read the credits, or expand <strong>Third-party licenses</strong>. The plugin ZIP includes <strong>THIRD-PARTY-NOTICES.txt</strong> and <strong>NAudio-LICENSE.txt</strong>.</p>
+<p><em>Inspired by Inara M.</em><br />
+<em>Stay Shiny.</em></p>
+<p>With thanks to Yuuki S., Sebastriel S., and anyone who has ever heard a song and been unable to stop themselves from moving.</p>
+</section><section><h2 id="release-notes">Release notes</h2>
+<p><strong>0.8.0 Alpha</strong> adds recovery checks for interrupted saves and protects music referenced by saved work. Rehearse a copy of an existing set before performing.</p>
+<h3 id="earlier-builds">Earlier builds</h3>
+<p>Use the chapters above for current controls.</p>
+<ul>
+<li><p><strong>0.7.4.7</strong> highlights movement search in Guided and Studio. It also counts the final partial waveform bucket toward the size limit and checks backup metadata before restoring files.</p>
+</li>
+<li><p><strong>0.7.4.6</strong> adds 15 looping Cheer variants and 32 other standard loop sources for Emote Replacements, including /hum and /confirm, and keeps saved loop timing when a mod file becomes unavailable. Without a saved duration, New Performance offers a rescan or manual timing. The source includes the expanded automated tests and in-game checklist.</p>
+</li>
+<li><p><strong>0.7.4.5</strong> recognizes Hum, adds Mark as dance and simplifies the movement editor, Create menu and Mini Player opacity control.</p>
+</li>
+<li><p><strong>0.7.4.4</strong> adds set cards with timeline previews, search and upcoming bookings, a reordered sidebar, page introductions and changing Home messages.</p>
+</li>
+<li><p><strong>0.7.4.3</strong> adds music-free sets, defaults to Guided for new layouts, applies saved trims automatically and renames Performance Slots to Emote Replacements.</p>
+</li>
+<li><p><strong>0.7.4.2</strong> hides Movement Lab by default and groups sharing choices in the Performance mode menu.</p>
+</li>
+<li><p><strong>0.7.4.1</strong> adds per-run Compatible Sync, Hybrid mode and listener checks for LivePose speed overrides.</p>
+</li>
+<li><p><strong>0.7.4.0</strong> adds an opt-in manual LivePose publication test.</p>
+</li>
+<li><p><strong>0.7.3.3</strong> adds opt-in loop timing, drift correction and an audio-only status message.</p>
+</li>
+<li><p><strong>0.7.3.2</strong> retries normal speed resets and adds explicit follow and stop buttons.</p>
+</li>
+<li><p><strong>0.7.3.1</strong> adds experimental viewer-side speed following for the selected performer.</p>
+</li>
+<li><p><strong>0.7.3.0</strong> adds optional read-only speed comparison alongside live audio.</p>
+</li>
+<li><p><strong>0.7.2.1</strong> keeps listeners connected across pages, adds an audience mini player and separates local volume from Broadcast level.</p>
+</li>
+<li><p><strong>0.7.2.0</strong> adds private audio broadcasting for Motif Sets. Both listener and performer need the new plugin. Update the relay before creating a set room.</p>
+</li>
+<li><p><strong>0.7.1.3</strong> allows silent endings with a save warning and adds End at music. Credits now use surname initials.</p>
+</li>
+<li><p><strong>0.7.1.2</strong> adds speed-aware timing, Fit to block and optional Ripple Editing. Plugin and relay code use AGPL-3.0-only.</p>
+</li>
+<li><p><strong>0.7.1.1</strong> adds the About page, credits and third-party license notices.</p>
+</li>
+<li><p><strong>0.7.1.0</strong> introduces Motif Live private demo audio rooms with a separate relay.</p>
+</li>
+<li><p><strong>0.7.0.0</strong> adds an optional group timing simulation in rehearsal with two delayed followers and an interruption test.</p>
+</li>
+<li><p><strong>0.6.9.1</strong> adds optional Lifestream travel for bookings and confirmed deletion from the Motif Sets list.</p>
+</li>
+<li><p><strong>0.6.9.0</strong> adds a Home calendar, bookings for saved sets, Mini Player position lock and opacity, cue colors and an idle countdown reminder.</p>
+</li>
+<li><p><strong>0.6.8.7</strong> adds a second way to open the default Windows playback device when NAudio reports a cast error.</p>
+</li>
+<li><p><strong>0.6.8.6</strong> adds live cue diagnostics and a short startup grace period for Emote Replacements.</p>
+</li>
+<li><p><strong>0.6.8.5</strong> enlarges the playback controls and adds automatic Mini Player opening for live sets.</p>
+</li>
+<li><p><strong>0.6.8.4</strong> adds a floating mini player for running sets.</p>
+</li>
+<li><p><strong>0.6.8.3</strong> adds the Guided movement browser and moves track controls below the timeline.</p>
+</li>
+<li><p><strong>0.6.8.2</strong> adds six optional Motif Originals demo songs.</p>
+</li>
+<li><p><strong>0.6.8.1</strong> enlarges Guided steps and groups playback and editing controls below the timeline.</p>
+</li>
+<li><p><strong>0.6.8.0</strong> adds Studio and Guided under Settings → Motif Sets layout.</p>
+</li>
+<li><p><strong>0.6.7.12</strong> updated the Motif logo and clarified performance volume and fade units.</p>
+</li>
+<li><p><strong>0.6.7.11</strong> added standard emotes to Performance creation and insertion after a selected block.</p>
+</li>
+<li><p><strong>0.6.7.10</strong> added standard emotes, compact mod choices and automatic block fitting.</p>
+</li>
+<li><p><strong>0.6.7.9</strong> added folder browsing, labeled volume controls, set creation from the sidebar and step-by-step performance guidance.</p>
+</li>
+<li><p><strong>0.6.7.8</strong> added automatic full-length movement placement, optional gap fitting and tempo suggestions.</p>
+</li>
+<li><p><strong>0.6.7.7</strong> added the detached editor, Mini controller, precision dragging, range handles and preview speeds.</p>
+</li>
+<li><p><strong>0.6.7.6</strong> added experimental visual scrubbing, pose hold, In and Out points, and loop preview.</p>
+</li>
+<li><p><strong>0.6.7.5</strong> expanded trimming to named and special emotes.</p>
+</li>
+<li><p><strong>0.6.7.4</strong> added duration estimates for predictive, spline and quantized animation files, plus manual timing.</p>
+</li>
+<li><p><strong>0.6.7.3</strong> introduced experimental local dance ranges.</p>
+</li>
+<li><p><strong>0.6.7.2</strong> highlighted the song selected for audio trimming.</p>
+</li>
+<li><p><strong>0.6.7.1</strong> separated movement and timing tools and redesigned Run set.</p>
+</li>
+</ul>
+</section></main></div><a id="top" href="#start">↑ Top</a>
+<script>
+const q=document.querySelector('#q'),chapters=[...document.querySelectorAll('main section')],links=[...document.querySelectorAll('nav a')];
+const corpus=chapters.map(s=>s.textContent.toLowerCase().replace(/\s+/g,' '));
+function filter(){
+ const words=q.value.toLowerCase().trim().split(/\s+/);let n=0;
+ chapters.forEach((s,i)=>{const ok=words.every(w=>corpus[i].includes(w));s.hidden=links[i].hidden=!ok;if(ok)n++});
+ document.querySelector('#none').hidden=n>0;
+ document.querySelector('#count').textContent=q.value.trim()?n+' matching sections':'Browse all chapters';
+}
+q.addEventListener('input',()=>{filter();window.scrollTo(0,0)});
+q.addEventListener('keydown',e=>{if(e.key==='Enter'){const a=links.find(x=>!x.hidden);if(a)a.click()}});
+document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;
+ const target=document.getElementById(a.hash.slice(1));if(target?.closest('section[hidden]')){q.value='';filter()}});
+function active(){const section=document.getElementById(location.hash.slice(1))?.closest('section');links.forEach((l,i)=>l.classList.toggle('active',chapters[i]===section))}
+window.addEventListener('hashchange',active);filter();active();
+</script></body></html>
