@@ -1708,9 +1708,15 @@ public static unsafe void Journey(string root,string mode,string dll){
  if(mode=="slashCommand"){
  CommandInfo command=null;
  using var q=WithServices(Path.Combine(root,"command"),new(),register:value=>command=value);
- q.packs=MappedFixture(root).packs;q.visible=false;command.Handler("/motif","live");Check(q.visible&&!q.miniSet);
+ q.packs=MappedFixture(root).packs;q.visible=false;
+ command.Handler("/motif","");Check(q.visible,"first command opens Studio");
+ command.Handler("/motif","");Check(!q.visible,"second command closes Studio");
+ command.Handler("/motif","  ");Check(q.visible,"reopen");
+ q.miniStudio=true;command.Handler("/motif","");Check(q.visible&&!q.miniStudio,"restore hidden editor");
+ command.Handler("/motif","live");Check(q.visible&&!q.miniSet);
  q.OpenSet(r with{Audio=[],DanceOnly=true});q.page=10;q.PreviewSet(0);command.Handler("/motif"," LIVE ");
- Check(q.miniSet&&q.hearing);command.Handler("/motif","");Check(q.visible&&!q.miniSet&&q.hearing);return;}
+ Check(q.miniSet&&q.hearing);command.Handler("/motif","");Check(q.visible&&!q.miniSet&&q.hearing);
+ command.Handler("/motif","");Check(q.miniSet&&q.hearing,"close Studio without stopping playback");return;}
  if(mode=="failedLabRelease"){
  var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"mock")).FullName);
  q.labConsent=true;q.BeginLab(0);q.LabTick(10,true);q.LabTick(20,true);Check(q.labPhase==2);

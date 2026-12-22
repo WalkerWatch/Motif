@@ -398,7 +398,11 @@ public sealed partial class Plugin:IDalamudPlugin {
  var protectedStartup=TryUpgradeBackup(config);
  try{if(protectedStartup&&Legacy.Import(config))message="Imported your Encore library and settings.";}catch(Exception e){message="Import incomplete. Original files preserved. "+e.Message;}home=Path.Combine(config,"Music");Directory.CreateDirectory(home);
  settings=Path.Combine(Path.GetDirectoryName(home),"assignments.json");
- LoadProfile();if(!protectedStartup)profileNotice+=" "+backupNote;InitLab();c.AddHandler("/motif",new CommandInfo((_,args)=>{if(args.Trim().Equals("live",StringComparison.OrdinalIgnoreCase)&&CanMinimizeSet)MinimizeSet();else Show();}){HelpMessage="Open Motif. Use /motif live during a set for the mini player."});
+ LoadProfile();if(!protectedStartup)profileNotice+=" "+backupNote;InitLab();c.AddHandler("/motif",new CommandInfo((_,args)=>{
+ if(args.Trim().Equals("live",StringComparison.OrdinalIgnoreCase)&&CanMinimizeSet)MinimizeSet();
+ else if(string.IsNullOrWhiteSpace(args)&&visible&&!miniSet&&!miniStudio){visible=false;FinishStudioFrame();}
+ else Show();
+ }){HelpMessage="Open or close Motif. Use /motif live during a set for the mini player."});
  p.UiBuilder.Draw+=Draw;p.UiBuilder.OpenMainUi+=Show;f.Update+=Tick;
  }
  // Reserve a new staging file exclusively. A previous draft may be the only
@@ -446,6 +450,10 @@ public sealed partial class Plugin:IDalamudPlugin {
  prefs.Volume=float.IsFinite(prefs.Volume)?Math.Clamp(prefs.Volume,0,1):.65f;
  prefs.MiniOpacity=Math.Clamp(prefs.MiniOpacity,30,100);
  ReadBook();ReadSets();LoadLinks();master=prefs.Volume;root=prefs.Root;all=prefs.All;
+ }
+ // Share the title-bar close behavior so a running set keeps playing.
+ void FinishStudioFrame(){
+ if(!visible&&page==10&&work!=null&&hearing){visible=true;MinimizeSet();}if(!visible){EndCast();if(!Listening)LeaveLive();RestoreLab("Window closed.");ReleaseItem();CancelTest();EndSetAudio();}if(!visible&&preview&&queue==null&&!(free&&playing?.Id==0))Stop();
  }
  void Show(){if(backupJob!=null||reloadNeeded){visible=true;return;}if(!visible&&page==6)NextGreeting();RestoreSetWindow();miniStudio=false;visible=true;Tracks();if(packs.Count==0&&scan==null)Scan();}
  
@@ -6629,7 +6637,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing,Pt(9,8));vars++;
  if(miniSet){try{MiniSetWindow();}catch(Exception e){RestoreSetWindow();RestoreLab("Mini player error.");Stop();message=e.Message;}return;}
  if(!miniStudio){bool show=ImGui.Begin("Motif   /   Performance studio###MotifStudio",ref visible,ImGuiWindowFlags.NoScrollbar|ImGuiWindowFlags.NoScrollWithMouse);
- try{if(show)Panel();}catch(Exception e){RestoreLab("UI error.");Stop();message=e.Message;}finally{ImGui.End();if(!visible&&page==10&&work!=null&&hearing){visible=true;MinimizeSet();}if(!visible){EndCast();if(!Listening)LeaveLive();RestoreLab("Window closed.");ReleaseItem();CancelTest();EndSetAudio();}if(!visible&&preview&&queue==null&&!(free&&playing?.Id==0))Stop();}
+ try{if(show)Panel();}catch(Exception e){RestoreLab("UI error.");Stop();message=e.Message;}finally{ImGui.End();FinishStudioFrame();}
  } try{FloatingEditor();}catch(Exception e){CloseFloat();feedback=e.Message;}if(poseBlock!=null&&(!poseDrawn||!visible))ReleasePose(); }finally{ImGui.PopStyleVar(vars);ImGui.PopStyleColor(colors);}
  }
 
