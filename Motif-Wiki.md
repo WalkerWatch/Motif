@@ -454,7 +454,7 @@ For automatic switching, enable **Open Mini Player when the first live dance sta
 
 During a set preview, rehearsal or performance, click **Mini Player** in the center of the bottom controls or type `/motif live`. Closing the main Studio window during set playback also switches to the mini player. Drag its title bar to move it.
 
-The mini player shows elapsed and remaining time. Rehearsal and live playback also show the current cue and a countdown to the next one. Use **Pause**, **Resume**, **Mute** or **Volume** without opening Studio. Pausing the soundtrack and cues does not freeze the in-game dance. If cues are suspended, **Music only** resumes audio and **Resume cues** rejoins the choreography.
+The mini player shows elapsed and remaining time. Rehearsal and live playback also show the current cue, a countdown to the next dance and the next scheduled expression. The expression countdown pauses with playback and hides while cues are suspended. Use **Pause**, **Resume**, **Mute** or **Volume** without opening Studio. Pausing the soundtrack and cues does not freeze the in-game dance. If cues are suspended, **Music only** resumes audio and **Resume cues** rejoins the choreography.
 
 - **Open studio** or `/motif` restores the full editor without restarting the set. Use the full editor to seek.
 - **Stop** ends music and future cues. **Stop + restore** in Studio or **Stop slots** in the mini window also restores emote replacements. Cancel the last dance in XIV.
@@ -472,6 +472,10 @@ The mini player shows elapsed and remaining time. Rehearsal and live playback al
 Drag the bottom seek bar and release to jump. Motif selects the movement for that moment, including a held dance in a gap. For an enabled dance range, Motif also estimates the position inside the selected section using elapsed time and speed keys. Exact frame alignment is not guaranteed. **Stop** ends audio and future cues. Cancel the final emote in XIV.
 
 ## Emote Replacements
+
+Open **Run set** to check which files Penumbra resolves for linked dance loops. A warning can mean a disabled mod, a different option or a higher priority mod on any listed character path. After changing Penumbra, click **Recheck dances**. Check unsupported animations and unlinked emotes manually.
+
+For example, if your chosen Hum loop loses to another mod, choose **Prepare selected dances**. Review the listed loops and confirm your dedicated collection before preparing. Motif uses temporary file redirects and restores them when stopped. Your permanent mod settings stay untouched. **Perform in game** uses your current collection as it stands.
 
 **Two dances on /hum or /confirm** — Add the two distinct mod options from the movement library. For existing blocks, use **Link dance** or **Relink** on each one. Both should have the same emote ID (187 for Hum or 188 for Confirm) and different linked loop files. Repeating the same linked movement does not require an extra slot.
 
