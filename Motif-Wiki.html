@@ -48,7 +48,7 @@ code{font: .94em Consolas,monospace;color:#a8eee1;background:#272a36;padding:2px
 <a href="#about-motif"><small>22</small>About Motif</a>
 <a href="#release-notes"><small>23</small>Release notes</a></nav></aside>
 <main><div id="none" hidden>No matching chapters. Try a shorter phrase or clear the search.</div><section id="guide"><h1 id="motif-user-guide">Motif user guide</h1>
-<p><strong>0.8.3 · Alpha · By Cilian</strong></p>
+<p><strong>0.8.3.1 · Alpha · By Cilian</strong></p>
 <p>Type <code>/motif</code> to open Studio and type it again to close. During set playback, closing Studio switches to the mini player. Type <code>/motif</code> again to restore Studio. Start with the thing you want to do tonight. If you’re trying the plugin for the first time, you can rehearse a short set using only the included music and two standard emotes.</p>
 <div class="table"><table>
 <thead>
@@ -101,7 +101,7 @@ code{font: .94em Consolas,monospace;color:#a8eee1;background:#272a36;padding:2px
 <ol>
 <li>Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.</li>
 <li>For a manual development build, extract the <strong>plugin ZIP</strong> into a dedicated folder. Keep the files together. Add the extracted <code>Motif.dll</code> to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.</li>
-<li>Open <code>/motif</code>. Check <strong>About Motif</strong> for the installed version. This guide covers 0.8.3. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.</li>
+<li>Open <code>/motif</code>. Check <strong>About Motif</strong> for the installed version. This guide covers 0.8.3.1. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.</li>
 <li>Before changing versions, <a href="#backup-and-recovery">back up your library</a>. If you use a manual build, keep the last working folder until you verify the new one.</li>
 </ol>
 <h3 id="choose-what-you-need">Choose what you need</h3>
@@ -323,7 +323,7 @@ code{font: .94em Consolas,monospace;color:#a8eee1;background:#272a36;padding:2px
 <li>Choose <strong>Generate set</strong>. Review the duration and selections. <strong>Regenerate</strong> tries a new arrangement. <strong>Open in editor</strong> creates a normal unsaved set. Adjust blocks, rehearse and save when ready.</li>
 </ol>
 <p>For a 20-minute show with a DJ, select <strong>20 min → Live DJ → Standard dances → Generate set</strong>. For a show with your own music, keep trimming enabled to fill the slot. Disable trimming to use only whole tracks. If the songs finish early, the dances finish with them. The optional final fade lasts up to three seconds. Source files stay unchanged.</p>
-<p><strong>Minimum animation length</strong> defaults to <strong>Any length</strong>. Choose 1, 2, 3 or 5 minutes, or type a custom minimum in seconds (for example, 90 for a minute and a half). A two-minute minimum requires a known pass of at least 120 seconds. Short loops and unknown lengths are skipped. Choose <strong>Any length</strong> for Standard dances. A qualifying animation can still be cut short to fit the set.</p>
+<p><strong>Minimum animation length</strong> defaults to <strong>Any length</strong>. Choose 1, 2, 3 or 5 minutes, or type a custom minimum in seconds (for example, 90 for a minute and a half). A two-minute minimum requires a known pass of at least 120 seconds. Motif checks unread animation files in the background and generates the set automatically when the check finishes. Short loops and unknown lengths are skipped. Choose <strong>Any length</strong> for Standard dances. A qualifying animation can still be cut short to fit the set.</p>
 <p>Small libraries can repeat. Quick sets use fixed durations at normal speed, favor known loops and use 45 seconds as a starting point for unknown loops. The final dance fills the remaining time. Select a block to change its timing mode. If no songs appear, let indexing finish and check for missing files. If no dances qualify, check your mappings or try <strong>Standard dances</strong>.</p>
 <h3 id="find-a-saved-routine">Find a saved routine</h3>
 <p>Open <strong>Motif Sets</strong>. If an editor is open, use <strong>&lt; Sets</strong> to return to the list. Each card shows the total duration, track and movement counts, speed keys and the next scheduled appearance. The upper teal strip shows songs. Violet blocks below show when movements start and end. Gaps between blocks can hold the last dance.</p>
@@ -402,7 +402,7 @@ code{font: .94em Consolas,monospace;color:#a8eee1;background:#272a36;padding:2px
 </section><section><h2 id="choreography">Choreography</h2>
 <p>Below playback, choose <strong>Movements</strong> or <strong>Timing</strong>. The mint underline marks the active tab. The insertion time appears above the Guided results or beside the Studio movement controls. Select a block to reveal <strong>Split block</strong> and <strong>Repeat phrase</strong>. In Guided, use the large numbered buttons above the timeline to switch steps.</p>
 <h3 id="edit-a-movement-1">Edit a movement</h3>
-<p>Select a dance to open the movement inspector. Type <strong>00:35.315</strong> in Start and press Enter to move it to 35.315 seconds. Change End or Duration to resize it. A manual resize switches Full animation to Fixed duration. Fit to block keeps fitting the pass to the new length.</p>
+<p>Select a dance to open the movement inspector. The timeline and inspector show your custom display name or the linked mod name. Look beside the emote in the inspector for the selected variant. Type <strong>00:35.315</strong> in Start and press Enter to move it to 35.315 seconds. Change End or Duration to resize it. A manual resize switches Full animation to Fixed duration. Fit to block keeps fitting the pass to the new length.</p>
 <p>Choose <strong>Fixed duration</strong> to keep the time slot, <strong>Full animation</strong> to play one pass at the current speed, or <strong>Fit to block</strong> to adjust playback speed. A 60-second pass needs 375% speed for a 16-second block. Motif accepts 25–200%, so trim the animation to 32 seconds or lengthen the block to at least 30 seconds.</p>
 <p>Open <strong>Animation range</strong> to trim or correct the loop length, <strong>Speed</strong> to edit a starting key, <strong>Transitions</strong> to finish a loop, or <strong>Advanced</strong> to check the source and relink compatible dances.</p>
 <h3 id="add-facial-expressions">Add facial expressions</h3>
@@ -962,6 +962,7 @@ code{font: .94em Consolas,monospace;color:#a8eee1;background:#272a36;padding:2px
 <em>Stay Shiny.</em></p>
 <p>With thanks to Yuuki S., Sebastriel S., and anyone who has ever heard a song and been unable to stop themselves from moving.</p>
 </section><section><h2 id="release-notes">Release notes</h2>
+<p><strong>0.8.3.1 Alpha</strong> fixes minimum animation length checks for unread dances in Quick Sets. The timeline and inspector now use custom labels or mod names and the inspector keeps variant details.</p>
 <p><strong>0.8.3 Alpha</strong> adds a Penumbra dance check, temporary loop priority, mini player expression countdowns and a minimum animation length for Quick Sets. Dance titles are clearer and /motif toggles Studio.</p>
 <p><strong>0.8.2 Alpha</strong> adds Quick Motif Sets, drag-to-reorder dances, editable movement timing and a facial expression lane.</p>
 <p><strong>0.8.1 Alpha</strong> adds song fades, dance expressions, larger editing controls and edge snapping when dragging dances. Test facial expressions in game before a show.</p>

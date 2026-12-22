@@ -28,7 +28,8 @@ Func<ushort,bool> testUnlock;
 struct GameDouble{
  public bool A,B,Accept;
  public ushort Last;
- public bool IsEmoteUnlocked(ushort id)=>id==216?A:id==174&&B;
+ public bool Gold;
+ public bool IsEmoteUnlocked(ushort id)=>id==119?Gold:id==216?A:id==174&&B;
  public bool CanExecuteEmote(ushort id)=>IsEmoteUnlocked(id);
  public bool ExecuteEmote(ushort id){Last=id;return Accept;}
 }

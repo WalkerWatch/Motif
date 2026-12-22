@@ -23,7 +23,7 @@ using Dalamud.Plugin.Services;
 using Dalamud.Game.Command;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-[assembly:System.Reflection.AssemblyVersion("0.8.3.0")]
+[assembly:System.Reflection.AssemblyVersion("0.8.3.1")]
 namespace Motif;
 // Scan results describe a file and its targets. Multiple race variants may refer to one physical file.
 // Keep per-user edits in MovementLink so a rescan cannot erase a nickname or explicit ID.
@@ -4540,7 +4540,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(i==chosen)draw.AddLine(P(m.At,100),P(end,100),U(Violet),3*s);
  draw.AddLine(P(end,106),P(end,139),U(Violet),3*s);
  int left=Math.Max(m.At,windowStart);float room=X(Math.Min(end,windowStart+span))-X(left)-14*s;
- if(room>26*s)draw.AddText(P(left,room>160*s?101:112)+Pt(7,0),U(White),Fit((Fitted(m)?$"Fit {FitRate(m):0.#}%  ":m.Wait?"~ ":"")+DanceTitle(m.Name),room));
+ if(room>26*s)draw.AddText(P(left,room>160*s?101:112)+Pt(7,0),U(White),Fit((Fitted(m)?$"Fit {FitRate(m):0.#}%  ":m.Wait?"~ ":"")+DanceLabel(m).Title,room));
  if(room>160*s)draw.AddText(P(left,123)+Pt(7,0),U(White),Stamp(m.Length)+$"  /  {PreviewCurve().Value(m.At):0.#}%");
  }
  if(work.Marks.Length==0)draw.AddText(p+Pt(8,155+extra),U(Muted),"Markers");
@@ -4678,16 +4678,15 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(field!=0&&length<100){feedback="Keep at least 100 ms of this dance.";return;}
  ReplaceMove(field==0?m with{At=value}:m with{Length=length,Timing=Fitted(m)?TimingMode.Fit:TimingMode.Fixed});
  }
- static string DanceTitle(string name){
- var pieces=name.Split(" / ");
- // Only interpret the standard pack / option / motion layout. Never rewrite saved keys.
- if(pieces.Length!=3)return name;
- var pack=pieces[0].Trim();
- var option=pieces[1].Trim();
- if(System.Text.RegularExpressions.Regex.IsMatch(option,@"(?i)^(?:base|default|/[a-z0-9_]+)?$"))return pack;
- if(System.Text.RegularExpressions.Regex.IsMatch(option,@"^(?:#?\d+|/.*)$"))return pack+" - "+option;
- // Strip padded catalogue indices while preserving titles like "2 Phut Hon".
- return System.Text.RegularExpressions.Regex.Replace(option,@"^0\d{2,}\s+(?=\S)","");
+ // Resolve the library identity at display time so saved routines retain their original labels.
+ (string Title,string Variant) DanceLabel(Move m){
+ if(!string.IsNullOrEmpty(m.SourceKey)&&ItemByKey(m.SourceKey) is {} item){
+ string alias=links.GetValueOrDefault(item.Key)?.Alias;
+ return (string.IsNullOrWhiteSpace(alias)?item.Source.Name:alias,item.Source.Option);
+ }
+ // Older sets may only have a saved "pack / option / motion" label.
+ var parts=m.Name.Split(" / ");
+ return parts.Length==3?(parts[0].Trim(),parts[1].Trim()):(m.Name,"");
  }
  void InspectBlock(){
  var m=work.Moves[chosen];int estimate=m.LoopMs;
@@ -4696,9 +4695,9 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(item!=null)estimate=LoopMillis(Measure(item.Source.File,links.GetValueOrDefault(item.Key)?.Seconds??0));
  }
  Tint($"MOVEMENT   /   {chosen+1:00}",Violet);
- string title=DanceTitle(m.Name),pack=m.Name.Split(" / ")[0].Trim();
+ var (title,variant)=DanceLabel(m);
  Title(Fit(title,W/1.15f),1.15f);Explain(m.Name.Replace("%","%%"));
- Tint(Fit((title.StartsWith(pack,StringComparison.Ordinal)?"":pack+"   /   ")+GameLabel(m.Id),W));
+ Tint(Fit(GameLabel(m.Id)+(variant==""?"":"   /   "+variant),W));
  float col=(W-2*ImGui.GetStyle().ItemSpacing.X)/3;
  void TimingCell(string title,int ms,int i){
  if(i>0)Same();
@@ -5522,20 +5521,41 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(quickFade)clips[^1]=clips[^1] with{FadeOut=Math.Min(3,clips[^1].Ms/1000f)};
  return clips.ToArray();
  }
+ // Only file I/O runs off-thread. Library filters and game unlock checks stay on the UI thread.
+ Task quickRead;
+ IEnumerable<LibraryItem> QuickCandidates()=>BrowserItems()
+ .Where(x=>!quickStars||links.GetValueOrDefault(x.Key)?.Star==true).Where(DanceMatch);
+ float QuickSeconds(LibraryItem item){
+ float saved=links.GetValueOrDefault(item.Key)?.Seconds??0;
+ if(LoopMillis(saved)>0)return saved;
+ if(measured.TryGetValue(item.Source.File,out var cached))return cached;
+ return item.Source.Seconds;
+ }
+ void ReadQuickLengths(){
+ var cache=measured;
+ var files=QuickCandidates().Where(x=>LoopMillis(QuickSeconds(x))==0&&!cache.ContainsKey(x.Source.File))
+ .Select(x=>x.Source.File).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+ if(files.Length==0)return;
+ quickRead=Task.Run(()=>{
+ foreach(var file in files){
+ float seconds;
+ try{seconds=Engine.Duration(file);}catch{seconds=0;}
+ cache.TryAdd(file,seconds);
+ }});
+ }
  Move[] QuickPool(){
  if(quickStandard&&quickMinSeconds>0)throw new IOException("Standard dances have no measured length. Choose Any length or switch to All dances.");
  if(quickStandard)return DanceHosts.Where(h=>Available(h.Id)).Select(h=>new Move(h.Id,h.Name,0,45000)).ToArray();
  if(scan!=null)throw new IOException("Movement scan in progress. Try again when it finishes.");
  // Pick only one variant per unlocked emote. Active mods decide what plays.
- var groups=BrowserItems().Where(x=>!quickStars||links.GetValueOrDefault(x.Key)?.Star==true)
- .Where(DanceMatch)
+ var groups=QuickCandidates()
  // Filter before grouping so a short variant cannot hide a qualifying one.
- .Where(x=>quickMinSeconds==0||LoopMillis(Measure(x.Source.File,links.GetValueOrDefault(x.Key)?.Seconds??0))>=quickMinSeconds*1000)
+ .Where(x=>quickMinSeconds==0||LoopMillis(QuickSeconds(x))>=quickMinSeconds*1000)
  .GroupBy(EffectiveId).Where(g=>g.Key is >0 and <=65535&&Available((ushort)g.Key));
  var pool=new List<Move>();
  foreach(var g in groups){
  var item=g.OrderByDescending(x=>links.GetValueOrDefault(x.Key)?.Seconds>0).ThenBy(x=>Random.Shared.Next()).First();
- int loop=LoopMillis(Measure(item.Source.File,links.GetValueOrDefault(item.Key)?.Seconds??0));
+ int loop=LoopMillis(quickMinSeconds>0?QuickSeconds(item):Measure(item.Source.File,links.GetValueOrDefault(item.Key)?.Seconds??0));
  int span=loop==0?45000:Math.Min(120000,loop*Math.Max(1,45000/loop));
  pool.Add(new Move(g.Key,DisplayMovement(item),0,span,false,loop){SourceKey=item.Key});
  }
@@ -5563,7 +5583,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  return draft;
  }
  void QuickPanel(){
- if(StudioAction("< Sets")){quickOpen=false;return;}
+ if(StudioAction("< Sets")){quickOpen=false;quickRead=null;return;}
  Gap();Title("Quick Motif Set",1.25f);
  ImGui.TextWrapped("Pick your time and soundtrack. Generate a draft, then make it your own.");
  var before=(quickMinSeconds,quickMinutes,quickSeconds,quickMusic,quickPlaylist,quickStars,quickStandard,quickTrim,quickFade);
@@ -5594,8 +5614,16 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  JoinRow(176);if(StudioAction("Standard dances",176,quickStandard)){quickStandard=true;quickStars=false;}
  ImGui.TextWrapped("Uses unlocked emotes at normal speed. Active mods determine the dance you see. Songs and dances can repeat to fill your time.");
  QuickMinimum();
- if(!before.Equals((quickMinSeconds,quickMinutes,quickSeconds,quickMusic,quickPlaylist,quickStars,quickStandard,quickTrim,quickFade))){quickDraft=null;quickNote="";}
- Gap();if(StudioAction(quickDraft==null?"Generate set":"Regenerate",165,true)){
+ if(!before.Equals((quickMinSeconds,quickMinutes,quickSeconds,quickMusic,quickPlaylist,quickStars,quickStandard,quickTrim,quickFade))){quickDraft=null;quickNote="";quickRead=null;}
+ Gap();
+ bool generate=quickRead!=null;
+ if(!generate&&StudioAction(quickDraft==null?"Generate set":"Regenerate",165,true)){
+ generate=true;
+ if(quickMinSeconds>0&&!quickStandard&&scan==null)ReadQuickLengths();
+ }
+ if(quickRead is {IsCompleted:false}){ImGui.TextWrapped("Checking animation lengths... Your set will generate automatically.");return;}
+ if(generate){
+ quickRead=null;
  try{quickDraft=GenerateQuick();quickNote="";}
  catch(IOException ex){quickNote=ex.Message;quickDraft=null;}
  }

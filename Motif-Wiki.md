@@ -1,6 +1,6 @@
 # Motif user guide
 
-**0.8.3 · Alpha · By Cilian**
+**0.8.3.1 · Alpha · By Cilian**
 
 Type `/motif` to open Studio and type it again to close. During set playback, closing Studio switches to the mini player. Type `/motif` again to restore Studio. Start with the thing you want to do tonight. If you’re trying the plugin for the first time, you can rehearse a short set using only the included music and two standard emotes.
 
@@ -22,7 +22,7 @@ Type `/motif` to open Studio and type it again to close. During set playback, cl
 
 1. Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.
 2. For a manual development build, extract the **plugin ZIP** into a dedicated folder. Keep the files together. Add the extracted `Motif.dll` to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.
-3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.8.3. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
+3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.8.3.1. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
 4. Before changing versions, [back up your library](#backup-and-recovery). If you use a manual build, keep the last working folder until you verify the new one.
 
 ### Choose what you need
@@ -188,7 +188,7 @@ Open **Motif Sets → Quick Motif Set**. Choose **15 min**, **20 min**, **30 min
 
 For a 20-minute show with a DJ, select **20 min → Live DJ → Standard dances → Generate set**. For a show with your own music, keep trimming enabled to fill the slot. Disable trimming to use only whole tracks. If the songs finish early, the dances finish with them. The optional final fade lasts up to three seconds. Source files stay unchanged.
 
-**Minimum animation length** defaults to **Any length**. Choose 1, 2, 3 or 5 minutes, or type a custom minimum in seconds (for example, 90 for a minute and a half). A two-minute minimum requires a known pass of at least 120 seconds. Short loops and unknown lengths are skipped. Choose **Any length** for Standard dances. A qualifying animation can still be cut short to fit the set.
+**Minimum animation length** defaults to **Any length**. Choose 1, 2, 3 or 5 minutes, or type a custom minimum in seconds (for example, 90 for a minute and a half). A two-minute minimum requires a known pass of at least 120 seconds. Motif checks unread animation files in the background and generates the set automatically when the check finishes. Short loops and unknown lengths are skipped. Choose **Any length** for Standard dances. A qualifying animation can still be cut short to fit the set.
 
 Small libraries can repeat. Quick sets use fixed durations at normal speed, favor known loops and use 45 seconds as a starting point for unknown loops. The final dance fills the remaining time. Select a block to change its timing mode. If no songs appear, let indexing finish and check for missing files. If no dances qualify, check your mappings or try **Standard dances**.
 
@@ -254,7 +254,7 @@ Below playback, choose **Movements** or **Timing**. The mint underline marks the
 
 ### Edit a movement
 
-Select a dance to open the movement inspector. Type **00:35.315** in Start and press Enter to move it to 35.315 seconds. Change End or Duration to resize it. A manual resize switches Full animation to Fixed duration. Fit to block keeps fitting the pass to the new length.
+Select a dance to open the movement inspector. The timeline and inspector show your custom display name or the linked mod name. Look beside the emote in the inspector for the selected variant. Type **00:35.315** in Start and press Enter to move it to 35.315 seconds. Change End or Duration to resize it. A manual resize switches Full animation to Fixed duration. Fit to block keeps fitting the pass to the new length.
 
 Choose **Fixed duration** to keep the time slot, **Full animation** to play one pass at the current speed, or **Fit to block** to adjust playback speed. A 60-second pass needs 375% speed for a 16-second block. Motif accepts 25–200%, so trim the animation to 32 seconds or lengthen the block to at least 30 seconds.
 
@@ -742,6 +742,8 @@ Open **About Motif** below Settings to check the installed version, read the cre
 With thanks to Yuuki S., Sebastriel S., and anyone who has ever heard a song and been unable to stop themselves from moving.
 
 ## Release notes
+
+**0.8.3.1 Alpha** fixes minimum animation length checks for unread dances in Quick Sets. The timeline and inspector now use custom labels or mod names and the inspector keeps variant details.
 
 **0.8.3 Alpha** adds a Penumbra dance check, temporary loop priority, mini player expression countdowns and a minimum animation length for Quick Sets. Dance titles are clearer and /motif toggles Studio.
 
