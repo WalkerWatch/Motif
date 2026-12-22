@@ -3,24 +3,24 @@
     "Author": "Cilian",
     "Name": "Motif",
     "InternalName": "Motif",
-    "AssemblyVersion": "0.8.1.0",
+    "AssemblyVersion": "0.8.2.0",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
     "Punchline": "Every movement deserves a soundtrack.",
     "Description": "Choreograph dances, build timed sets and share music with an audience in Motif Live. Open /motif to get started. Windows only.",
-    "Changelog": "0.8.1 Alpha adds per-song fades, ending previews, timed facial expressions, larger editing controls and dance edge snapping. Back up your profile including Music before upgrading. Test expressions in game before performing.",
+    "Changelog": "0.8.2 Alpha adds Quick Motif Sets, drag-to-reorder dances, editable movement timing and a facial expression lane. Back up your profile including Music before upgrading. Test expressions in game before performing.",
     "Tags": [
       "music",
       "dance"
     ],
-    "IconUrl": "https://github.com/WalkerWatch/Motif/releases/download/v0.8.1/icon.png",
+    "IconUrl": "https://github.com/WalkerWatch/Motif/releases/download/v0.8.2/icon.png",
     "RepoUrl": "https://github.com/WalkerWatch/Motif",
-    "DownloadLinkInstall": "https://github.com/WalkerWatch/Motif/releases/download/v0.8.1/Motif-0.8.1.0.zip",
-    "DownloadLinkUpdate": "https://github.com/WalkerWatch/Motif/releases/download/v0.8.1/Motif-0.8.1.0.zip",
-    "DownloadLinkTesting": "https://github.com/WalkerWatch/Motif/releases/download/v0.8.1/Motif-0.8.1.0.zip",
+    "DownloadLinkInstall": "https://github.com/WalkerWatch/Motif/releases/download/v0.8.2/Motif-0.8.2.0.zip",
+    "DownloadLinkUpdate": "https://github.com/WalkerWatch/Motif/releases/download/v0.8.2/Motif-0.8.2.0.zip",
+    "DownloadLinkTesting": "https://github.com/WalkerWatch/Motif/releases/download/v0.8.2/Motif-0.8.2.0.zip",
     "IsHide": false,
     "IsTestingExclusive": false,
-    "LastUpdate": "1797954736",
+    "LastUpdate": "1797960960",
     "DownloadCount": 0
   }
 ]
