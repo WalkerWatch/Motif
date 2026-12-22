@@ -1,5 +1,6 @@
 // Extra test adapter compiled only in the integration harness.
 sealed class JournalApi : IRedirect {
+ public PackState Settings(string pack)=>null;
  public int Removal, Adds, Reply;
  public string Original="base.pap";
  public bool ThrowResolve;

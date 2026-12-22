@@ -340,10 +340,29 @@ public static unsafe void Boundary(string root,string mode){
  if(channel=="Penumbra.GetCollectionForObject.V5")return (mode!="collectionInvalid",true,(id,"Dancer"));
  if(channel=="Penumbra.GetCollection")return mode=="collectionAbsent"?null:(mode=="collectionDefault"?id:Guid.NewGuid(),"Standard");
  if(channel=="Penumbra.GetModDirectory")return mode=="collectionBlank"?" ":mode=="collectionMissing"?Path.Combine(root,"unknown"):root;
+ if(channel=="Penumbra.GetAvailableModSettings.V5")return new Dictionary<string,(string[],int)>{["Dance"]=(["A"],0)};
+ if(channel=="Penumbra.QueryTemporaryModSettings.V5"){
+ (bool,bool,int,Dictionary<string,List<string>>)? temp=(false,true,2,new());
+ return ((string)a[1]=="locked"?19:0,(string)a[1]=="busy"?temp:null,"");}
+ if(channel=="Penumbra.SetTemporaryModSettings.V5"){
+ var settings=((bool,bool,int,IReadOnlyDictionary<string,IReadOnlyList<string>>))a[3];
+ Check((Guid)a[0]==id&&!settings.Item1&&settings.Item2&&settings.Item3==LabPriority&&settings.Item4["Dance"].Single()=="A"&&(int)a[5]==123);
+ return 0;}
+ if(channel=="Penumbra.RemoveTemporaryModSettings.V5"){Check((Guid)a[0]==id&&(int)a[3]==123);return 0;}
+ if(channel=="Penumbra.GetCurrentModSettings.V5"){
+ Check((Guid)a[0]==id&&!(bool)a[3]);
+ (bool,int,Dictionary<string,List<string>>,bool)? data=(true,0,new(),false);
+ return ((string)a[1]=="missing"?1:0,(string)a[1]=="unset"?null:data);}
  if(channel=="Penumbra.ResolvePlayerPath")return "resolved";
  Check((Guid)a[1]==id&&(int)a[^1]==LabPriority&&a[0].Equals("Test"),"redirect parameters");
  return channel=="Penumbra.AddTemporaryMod.V5"?3:4;});});
  var redirect=new PenumbraRedirect(api);
+ Check(redirect.Settings("missing")==null);
+ Check(redirect.Free(id,"free")&&!redirect.Free(id,"busy")&&!redirect.Free(id,"locked"));
+ Check(redirect.Groups("mod")["Dance"].Item1.Single()=="A");
+ Check(redirect.Enable(id,new("mod",new Dictionary<string,IReadOnlyList<string>>{["Dance"]=new[]{"A"}}),123)==0);
+ Check(redirect.Clear(id,"mod",123)==0);
+ if(mode=="collectionValid")Check(redirect.Settings("mod").Enabled&&!redirect.Settings("unset").Enabled);
  try{
  var c=redirect.Context();Check(mode=="collectionValid"&&c.Id==id&&c.Folder==root&&c.Name=="Dancer");
  Check(redirect.Add(id,"Test",new())==3&&redirect.Remove(id,"Test")==4&&redirect.Resolve("test")=="resolved");}

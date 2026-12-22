@@ -23,7 +23,7 @@ using Dalamud.Plugin.Services;
 using Dalamud.Game.Command;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-[assembly:System.Reflection.AssemblyVersion("0.8.3.1")]
+[assembly:System.Reflection.AssemblyVersion("0.8.4.0")]
 namespace Motif;
 // Scan results describe a file and its targets. Multiple race variants may refer to one physical file.
 // Keep per-user edits in MovementLink so a rescan cannot erase a nickname or explicit ID.
@@ -2666,7 +2666,17 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  transition.Step(live,TimeNow(),paused,Environment.TickCount64,SendDance);
  }
  // Movement Lab only. One unique tag, one collection, no permanent Penumbra settings.
+ sealed record PackState(bool Enabled,Dictionary<string,List<string>> Options);
+ sealed record PackChange(string Pack,IReadOnlyDictionary<string,IReadOnlyList<string>> Options);
+ interface IPackApi{
+ PackState Saved(Guid id,string pack);
+ IReadOnlyDictionary<string,(string[] Names,int Type)> Groups(string pack);
+ bool Free(Guid id,string pack);
+ int Enable(Guid id,PackChange change,int key);
+ int Clear(Guid id,string pack,int key);
+ }
  interface IRedirect{
+ PackState Settings(string pack);
  (Guid Id,string Name,string Folder) Context();
  int Add(Guid id,string tag,Dictionary<string,string> paths);
  int Remove(Guid id,string tag);
@@ -2675,7 +2685,18 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  const int LabPriority=987654;
  // Keep Penumbra IPC calls behind IRedirect. The smoke harness substitutes an in-memory adapter
  // so restoration tests never modify a user collection.
- sealed class PenumbraRedirect(IDalamudPluginInterface api):IRedirect{
+ sealed class PenumbraRedirect(IDalamudPluginInterface api):IRedirect,IPackApi{
+ public IReadOnlyDictionary<string,(string[],int)> Groups(string pack)=>
+ api.GetIpcSubscriber<string,string,IReadOnlyDictionary<string,(string[],int)>>("Penumbra.GetAvailableModSettings.V5").InvokeFunc(pack,"");
+ public bool Free(Guid id,string pack){
+ var (code,current,_)=api.GetIpcSubscriber<Guid,string,string,int,(int,(bool,bool,int,Dictionary<string,List<string>>)?,string)>("Penumbra.QueryTemporaryModSettings.V5").InvokeFunc(id,pack,"",0);
+ return code==0&&current==null;
+ }
+ public int Enable(Guid id,PackChange change,int key)=>
+ api.GetIpcSubscriber<Guid,string,string,(bool,bool,int,IReadOnlyDictionary<string,IReadOnlyList<string>>),string,int,int>("Penumbra.SetTemporaryModSettings.V5")
+ .InvokeFunc(id,change.Pack,"",(false,true,LabPriority,change.Options),"Motif Set",key);
+ public int Clear(Guid id,string pack,int key)=>
+ api.GetIpcSubscriber<Guid,string,string,int,int>("Penumbra.RemoveTemporaryModSettings.V5").InvokeFunc(id,pack,"",key);
  public (Guid Id,string Name,string Folder) Context(){
  var (valid,_,collection)=api.GetIpcSubscriber<int,(bool,bool,(Guid,string))>("Penumbra.GetCollectionForObject.V5").InvokeFunc(0);
  var standard=api.GetIpcSubscriber<byte,(Guid,string)?>("Penumbra.GetCollection").InvokeFunc(224);
@@ -2687,9 +2708,21 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  public int Add(Guid id,string tag,Dictionary<string,string> paths)=>
  api.GetIpcSubscriber<string,Guid,Dictionary<string,string>,string,int,int>("Penumbra.AddTemporaryMod.V5").InvokeFunc(tag,id,paths,"",LabPriority);
  public int Remove(Guid id,string tag)=>api.GetIpcSubscriber<string,Guid,int,int>("Penumbra.RemoveTemporaryMod.V5").InvokeFunc(tag,id,LabPriority);
+ public PackState Settings(string pack){
+ var (valid,_,collection)=api.GetIpcSubscriber<int,(bool,bool,(Guid,string))>("Penumbra.GetCollectionForObject.V5").InvokeFunc(0);
+ if(!valid)return null;
+ return Saved(collection.Item1,pack);
+ }
+ public PackState Saved(Guid id,string pack){
+ var (code,current)=api.GetIpcSubscriber<Guid,string,string,bool,(int,(bool,int,Dictionary<string,List<string>>,bool)?)>("Penumbra.GetCurrentModSettings.V5").InvokeFunc(id,pack,"",false);
+ if(code!=0)return null;
+ return current is {} v?new(v.Item1,v.Item3):new(false,new());
+ }
  public string Resolve(string path)=>api.GetIpcSubscriber<string,string>("Penumbra.ResolvePlayerPath").InvokeFunc(path);
  }
  sealed record LabTicket(Guid Collection,Guid Token){
+ public string[] Packs{get;init;}=[];
+ public int LockKey{get;init;}
  [System.Text.Json.Serialization.JsonIgnore]public string Tag=>"Motif.Lab."+Token.ToString("N");
  }
  // Write the recovery ticket before applying temporary redirects. A crash between those operations
@@ -2718,11 +2751,35 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  int code=api.Add(id,ticket.Tag,paths);
  if(code!=0)throw new InvalidOperationException("Penumbra refused the redirect ("+code+").");
  }
+ // Save every intended target before the first IPC call. Recovery can retry a partial batch.
+ public void Activate(Guid id,PackChange[] changes,Dictionary<string,string> paths){
+ if(Applied)throw new IOException("Restore the previous preparation first.");
+ var packs=(IPackApi)api;
+ var ticket=new LabTicket(id,Guid.NewGuid()){Packs=changes.Select(c=>c.Pack).ToArray(),LockKey=System.Security.Cryptography.RandomNumberGenerator.GetInt32(1,int.MaxValue)};
+ File.WriteAllText(journal+".tmp",JsonSerializer.Serialize(ticket));File.Move(journal+".tmp",journal);
+ Ticket=ticket;Active=paths;Original=null;
+ foreach(var change in changes){
+ if(!packs.Free(id,change.Pack)||packs.Enable(id,change,ticket.LockKey)!=0)
+ throw new IOException("Could not reserve "+change.Pack+". Check for temporary settings in Penumbra.");
+ }
+ }
  public bool Restore(){
  if(Ticket==null)return true;
  try{
+ if(Ticket.Packs.Length>0){
+ if(Ticket.LockKey<=0)throw new IOException("Invalid recovery key.");
+ bool pending=false;
+ foreach(var pack in Ticket.Packs){
+ try{
+ // 19 means a different lock owns the pack. Never clear another plugin's settings.
+ pending|=((IPackApi)api).Clear(Ticket.Collection,pack,Ticket.LockKey) is not (0 or 1 or 2 or 3 or 19);
+ }catch{pending=true;}
+ }
+ if(pending)throw new IOException("Temporary pack removal incomplete.");
+ }else{
  int code=api.Remove(Ticket.Collection,Ticket.Tag);
  if(code!=0&&code!=1&&code!=2)throw new IOException("Penumbra response "+code);
+ }
  File.Delete(journal);Ticket=null;Active=null;
  Status="Motif redirect removed.";
  try{
@@ -2763,11 +2820,14 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  lab=new(penApi,Path.Combine(Path.GetDirectoryName(home),"motif-lab-recovery.json"));
  try{lab.Load();if(lab.Applied){beeView=true;labInfo="Recovery pending.";}}catch(Exception e){labInfo=e.Message;}
  }
- void RestoreLab(string reason){bool wasPair=PairMode;if(wasPair){compatChoice=compatConsent=false;EndCast();}if(wasPair){pendingPair=null;pairLive=false;blocked=live;EndSetAudio();}if(syncView){ClearSync();syncView=false;}EndRate(reason);
+ void RestoreLab(string reason){
+ bool wasPack=labPhase>=20;
+ if(wasPack){preparedRun=null;EndSetAudio();EndCast();feedback=reason;}
+ bool wasPair=PairMode;if(wasPair){compatChoice=compatConsent=false;EndCast();}if(wasPair){pendingPair=null;pairLive=false;blocked=live;EndSetAudio();}if(syncView){ClearSync();syncView=false;}EndRate(reason);
  if(lab==null)return;
  Guid originalCollection=lab.Ticket?.Collection??testCollection;bool active=labPhase!=0||lab.Applied;
  labPhase=0;labConsent=false;triggerBee=false;testCollection=Guid.Empty;
- if(active){labInfo=reason;lab.Restore();nextRetry=Environment.TickCount64+5000;}if(slotFile!=null||redrawSent)ReleaseSlots(originalCollection);if(wasPair)feedback=reason+" "+(lab.Applied?"Restore pending. Enable Show Movement Lab in Settings to check recovery.":slotCleanup);
+ if(active){labInfo=reason;lab.Restore();nextRetry=Environment.TickCount64+5000;}if(slotFile!=null||redrawSent)ReleaseSlots(originalCollection);if(wasPair||wasPack)feedback=reason+" "+(lab.Applied?"Restore pending. Enable Show Movement Lab in Settings to check recovery.":slotCleanup);
  }
  void ClearLab(){
  RestoreLab("Movement list changed.");beeOptions=null;beeA=beeB=null;labPaths=[];
@@ -2834,6 +2894,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  if(labPhase==0){
  if(lab.Applied&&now>=nextRetry)RestoreLab("Retrying cleanup.");
  return;}
+ if(labPhase>=20){PackTick(now,loggedIn);return;}
  if(labPhase>=10){SlotTick(now,loggedIn);return;}if(!loggedIn||!visible||page!=9||!beeView){RestoreLab("Test ended.");return;}
  try{
  if(now-lastContextCheck>=400){CheckContext();lastContextCheck=now;}
@@ -4803,6 +4864,12 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  d.AddText(p+Pt(16,23),U(White),"Drop your first song here");
  if(hot&&ImGui.IsMouseReleased(ImGuiMouseButton.Left))DropTrack(0);
  }
+ string MovementNote(string key)=>links.GetValueOrDefault(key??"")?.Notes??"";
+ void NoteTip(string note,string caption){
+ ImGui.BeginTooltip();ImGui.PushTextWrapPos(420*s);
+ ImGui.TextUnformatted(caption+"\n\nMovement notes\n"+note);
+ ImGui.PopTextWrapPos();ImGui.EndTooltip();
+ }
  void RackRow(string f,int index,MovementChoice danceItem=null,string compact=null){
  bool order=index>=0;
  var p=ImGui.GetCursorScreenPos();float w=W,h=56*s;
@@ -4819,7 +4886,11 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  string title=danceItem!=null?(string.IsNullOrWhiteSpace(danceItem.Label)?danceItem.Name:danceItem.Label+" / "+danceItem.Name):(missing?"Missing track":Song(f));
  string detail=danceItem!=null?$"Emote {danceItem.Id}"+(danceItem.Category==""?"":"  /  "+danceItem.Category):missing?"Restore local file":TrackCredit(f);
  int ms=danceItem!=null?(int)(danceItem.Seconds*1000):order?work.Audio[index].Ms:f!=null&&tags.TryGetValue(f,out var tag)?tag.Ms:0;
- if(hover&&!Carrying)Explain((title+"  /  "+detail).Replace("%","%%"));
+ var note=MovementNote(danceItem?.SourceKey);
+ if(note!="")detail="Notes  /  "+detail;
+ if(hover&&!Carrying){
+ if(note!="")NoteTip(note,title);else Explain((title+"  /  "+detail).Replace("%","%%"));
+ }
  ImGui.SetCursorScreenPos(p+Pt(1,7));if(danceItem!=null)Cover(40*s,40*s,Seed(danceItem.Name));else Art(40*s,40*s,missing?null:f);
  float space=w-action-53*s;
  d.AddText(p+Pt(48,6),U(White),Fit((order?$"{index+1:00}  ":"")+(compact??title),space));
@@ -4882,7 +4953,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  else ImGui.SetTooltip(heldDance!=null?"Drop on the movement lane":"Drop on the audio lane or in set order");
  }
  }
- sealed record MovementLink(int Id,string Alias,float Seconds,bool Star,string Source="",bool MarkedDance=false);
+ sealed record MovementLink(int Id,string Alias,float Seconds,bool Star,string Source="",bool MarkedDance=false){public string Notes{get;init;}="";}
  sealed record GameEmote(int Id,string Name,string Category,string Command){
  public bool Matches(string term)=>term==""||Has(Name,term)||Has(Category,term)||Has(Command,term)||Has("Emote "+Id,term);
  }
@@ -5028,7 +5099,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  sealed record LibraryItem(string Key,Dance Source,string Search,string PackKey);
  sealed record MovementChoice(int Id,string Name,string Label="",float Seconds=0,string Lookup="",string Category="",string Pap="",string SourceKey="");
  Dictionary<string,MovementLink> links=new();
- string linkPath="",linkError="",libQuery="",libGroup="",aliasText="",libraryNotice="",mappingFilter="";
+ string linkPath="",linkError="",libQuery="",libGroup="",aliasText="",movementNotes="",libraryNotice="",mappingFilter="";
  bool favoritesOnly,mappedOnly,showOther,mapShelf,returnToSet;
  int mapId;
  float loopTime;
@@ -5202,13 +5273,14 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(!Accept(m,quickFind))continue;
  if(++n>30){Tint("Search to narrow results or open Track Manager.");break;}
  var sec=Measure(m.Pap,m.Seconds);if(sec<0){Tint(Fit(m.Name,265*s)+" / Reading loop...");continue;}if(ImGui.Selectable(Fit(m.Name,265*s)+"  /  "+m.Id+"  /  "+LoopText(sec)+"###quick"+n)){AddFromLibrary(m.Id,m.Name,NextLength(sec),LoopMillis(sec),m.SourceKey);break;}
+ if(ImGui.IsItemHovered()&&MovementNote(m.SourceKey) is {Length:>0} note)NoteTip(note,m.Name);
  }
  }
 
  float detectedLoop;
  bool markDance;
  void PickMovement(LibraryItem item){
- picked=item;var v=links.GetValueOrDefault(item.Key);aliasText=v?.Alias??"";mapId=v?.Id??0;loopTime=v?.Seconds??0;libraryNotice="";
+ picked=item;var v=links.GetValueOrDefault(item.Key);movementNotes=v?.Notes??"";aliasText=v?.Alias??"";mapId=v?.Id??0;loopTime=v?.Seconds??0;libraryNotice="";
  markDance=v?.MarkedDance==true;
  detectedLoop=item.Source.Seconds;
  if(detectedLoop<=0)try{detectedLoop=Engine.Duration(item.Source.File);}catch{detectedLoop=0;}
@@ -5254,7 +5326,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }
  bool SaveMapping(){
  if(picked==null||mapId<0||(mapId==0&&origin!="Unmapped")||mapId>65535||!float.IsFinite(loopTime)||loopTime<0||loopTime>3600){libraryNotice="Enter an emote ID from 1 to 65535 and loop seconds from 0 to 3600.";return false;}
- bool ok=WriteLink(picked.Key,new(mapId,aliasText.Trim(),loopTime,links.GetValueOrDefault(picked.Key)?.Star==true,origin,markDance));
+ bool ok=WriteLink(picked.Key,new(mapId,aliasText.Trim(),loopTime,links.GetValueOrDefault(picked.Key)?.Star==true,origin,markDance){Notes=movementNotes.Trim()});
  if(ok)libraryNotice=mapId==0?"Saved. Assign an emote to use this movement in a set.":"Changes saved. Existing blocks keep their IDs.";
  return ok;
  }
@@ -5375,6 +5447,9 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  },0x302941);
  Gap(4);Accent("Movement details");
  Text("Display name");ImGui.SetNextItemWidth(Math.Min(W,490*s));ImGui.InputTextWithHint("##alias",d.Name,ref aliasText,96);
+ Text("Movement notes");
+ ImGui.InputTextMultiline("##movementNotes",ref movementNotes,2048,new V(W,ImGui.GetTextLineHeightWithSpacing()*3.6f));
+ Tint("Hover over this movement in Motif Sets to read your notes.");
  Text("Loop duration in seconds");ImGui.SetNextItemWidth(125*s);ImGui.InputFloat("##loopSeconds",ref loopTime,0,0,"%.3f");
  Same();if(Btn("Use detected duration"))loopTime=detectedLoop;
  Explain("Use 0 for an unknown duration.");
@@ -5638,7 +5713,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  ImGui.TextWrapped("Nothing is saved yet. Open the editor to adjust timing, rehearse and save.");
  foreach(var m in result.Moves.Take(5))Tint(Fit(Stamp(m.At)+"   "+m.Name,W-6*s));
  }
- void SetPage(){timelineHover=false;if(PairMode&&!pairLive){PairPanel();return;}if(pairLive){Tint("EMOTE REPLACEMENTS   /   LIVE",Mint);Same();if(Btn("Stop and restore")){RestoreLab("Stopped.");return;}SlotStatus($"A   {pendingPair.First.Name} {pendingPair.First.Id}",beeA,slotsVerifiedA);ShowHosts();SetTimelineReadOnly();return;}
+ void SetPage(){timelineHover=false;if(labPhase>=20){PackPanel();return;}if(PairMode&&!pairLive){PairPanel();return;}if(pairLive){Tint("EMOTE REPLACEMENTS   /   LIVE",Mint);Same();if(Btn("Stop and restore")){RestoreLab("Stopped.");return;}SlotStatus($"A   {pendingPair.First.Name} {pendingPair.First.Id}",beeA,slotsVerifiedA);ShowHosts();SetTimelineReadOnly();return;}
  if(setError!=""){ImGui.TextWrapped(setError);if(Btn("Retry loading sets"))ReadSets();return;}
  if(work==null){
  Title("Motif Sets");
@@ -6447,11 +6522,26 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  else if(run.Suspended&&run.Policy==Intervention.Pause)ToggleSetPause();
  }
  // Snapshot on open or explicit refresh. Never query Penumbra every draw frame.
+ // Only inspect saved options after the actual resolved animation differs.
+ // Temporary redirects may already supply the right file with the pack disabled.
+ string DanceReason(LibraryItem item){
+ try{
+ var state=penApi.Settings(item.PackKey);
+ if(state==null)return "Pack settings unavailable.";
+ if(!state.Enabled)return "Mod disabled in saved settings.";
+ var d=item.Source;
+ if(state.Options.TryGetValue(d.Group,out var selected)&&!selected.Contains(d.Option))
+ return $"Option not selected in saved settings ({d.Group} / {d.Option}).";
+ return "Another file currently wins.";
+ }catch{return "Could not read pack settings.";}
+ }
+ bool danceDetails;
+ int routedCount;
  readonly HashSet<int> priorityIds=new();
  readonly List<string> danceIssues=new();
  int linkedDances;
  void CheckDances(){
- priorityIds.Clear();danceIssues.Clear();linkedDances=0;
+ packNotice="";priorityIds.Clear();danceIssues.Clear();linkedDances=routedCount=0;
  try{
  foreach(var m in work.Moves.DistinctBy(m=>(m.Id,m.SourceKey))){
  if(string.IsNullOrWhiteSpace(m.SourceKey))continue;
@@ -6463,12 +6553,98 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(EffectiveId(item)!=m.Id){danceIssues.Add(m.Name+" - emote link changed. Relink this block.");continue;}
  string[] paths=h==null?[]:Bases(item,h);
  if(paths.Length==0){
- if(item.Source.Paths.Length==0||!item.Source.Paths.All(Matches))danceIssues.Add(m.Name+" - check this animation manually in Penumbra.");
+ if(item.Source.Paths.Length==0||!item.Source.Paths.All(Matches))danceIssues.Add(m.Name+" - "+DanceReason(item)+" Check this animation manually in Penumbra.");
  continue;}
  if(paths.All(k=>Matches(Dest(k,h))))continue;
- priorityIds.Add(m.Id);danceIssues.Add(m.Name+" - another file wins on one or more loop paths.");
+ priorityIds.Add(m.Id);routedCount++;danceIssues.Add(m.Name+" - "+DanceReason(item)+" Review temporary loop replacement.");
  }
- }catch{priorityIds.Clear();danceIssues.Add("Penumbra check incomplete. Check your collection and retry.");}
+ }catch{priorityIds.Clear();routedCount=0;danceIssues.Add("Penumbra check incomplete. Check your collection and retry.");}
+ }
+ // Plan the whole set before writing. One Penumbra option can affect several later cues.
+ static PackChange PlanPack(IPackApi api,Guid id,string pack,IEnumerable<Dance> dances){
+ var saved=api.Saved(id,pack)??throw new IOException("Rescan the missing pack "+pack);
+ var options=saved.Options.ToDictionary(x=>x.Key,x=>(IReadOnlyList<string>)x.Value.ToArray());
+ var available=api.Groups(pack);
+ foreach(var group in dances.GroupBy(d=>d.Group)){
+ var wanted=group.Select(d=>d.Option).Distinct().ToArray();
+ if(group.Key=="Default"&&wanted.SequenceEqual(new[]{"Base"}))continue;
+ if(!available.TryGetValue(group.Key,out var meta)||wanted.Except(meta.Names).Any())
+ throw new IOException("Rescan and check the option in "+pack+" / "+group.Key);
+ if(meta.Type==0&&wanted.Length==1)options[group.Key]=wanted;
+ else if(meta.Type==1)options[group.Key]=(options.GetValueOrDefault(group.Key)??[]).Union(wanted).ToArray();
+ else throw new IOException("Incompatible options in "+pack+" / "+group.Key+". Try Emote Replacements.");
+ }
+ return new(pack,options);
+ }
+ Sequence preparedRun;
+ int preparedFrom;
+ string packNotice;
+ void PreparePacks(Sequence plan,int at,long now){
+ packNotice="";
+ try{
+ if(lab==null||lab.Applied||labPhase!=0||live!=0||scan!=null)throw new IOException("Finish scanning, restore changes and return to idle first.");
+ var ctx=penApi.Context();
+ var paths=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+ var items=new List<LibraryItem>();
+ foreach(var move in work.Moves.DistinctBy(m=>(m.Id,m.SourceKey))){
+ if(string.IsNullOrWhiteSpace(move.SourceKey))continue;
+ var item=ItemByKey(move.SourceKey);
+ if(item==null||EffectiveId(item)!=move.Id)throw new IOException("Relink "+move.Name+" before preparation.");
+ var d=item.Source;CheckPap(ctx.Folder,d.File);
+ if(d.Paths.Length==0)throw new IOException("Rescan "+d.Name+" to locate its animation.");
+ foreach(var path in d.Paths){
+ if(paths.TryGetValue(path,out var other)&&!RedirectSession.Same(other,d.File))
+ throw new IOException("Two dances need the same animation path. Use Emote Replacements.");
+ paths[path]=d.File;
+ }
+ items.Add(item);
+ }
+ var api=(IPackApi)penApi;
+ var changes=items.GroupBy(i=>i.PackKey).Where(g=>g.Any(i=>i.Source.Paths.Any(k=>!RedirectSession.Same(penApi.Resolve(k),i.Source.File))))
+ .Select(g=>PlanPack(api,ctx.Id,g.Key,g.Select(i=>i.Source))).ToArray();
+ if(changes.Length==0)throw new IOException("No pack changes needed. Recheck dances.");
+ foreach(var change in changes)if(!api.Free(ctx.Id,change.Pack))throw new IOException("Existing temporary settings on "+change.Pack+". Restore them first.");
+ testCollection=ctx.Id;testRoot=ctx.Folder;CheckContext();
+ preparedRun=plan;preparedFrom=at;labPhase=20;labDue=now+5000;
+ lab.Activate(ctx.Id,changes,paths);
+ labInfo="Verifying selected animations before redraw...";
+ }catch(Exception e){
+ if(labPhase==20)RestoreLab(e.Message);
+ packNotice=e.Message;
+ }
+ }
+ // 20 waits for resolution, 21 for redraw, 22 for consent to start, 23 monitors playback.
+ void PackTick(long now,bool logged){
+ try{
+ if(!visible||page!=10)throw new IOException("Left Motif Sets.");
+ if(labPhase==21&&now<labDue)return;
+ if(!logged)throw new IOException("Character unavailable.");
+ if(labPhase==23){
+ if(!hearing||sequence!=preparedRun)throw new IOException("Performance ended.");
+ if(now-lastContextCheck<500)return;
+ }else if(now>=labDue&&labPhase==22)throw new IOException("Preparation expired.");
+ CheckContext();lastContextCheck=now;
+ if(!lab.Matches(lab.Active)){
+ if(labPhase==20&&now<labDue)return;
+ throw new IOException("Selected animation could not be verified. Check conflicts in Penumbra.");
+ }
+ if(labPhase==20){
+ redrawPlayer();redrawSent=true;labPhase=21;labDue=now+3500;labInfo="Waiting for your character to return.";
+ }else if(labPhase==21){labPhase=22;labDue=now+120000;labInfo="Verified. Return to idle before starting.";}
+ }catch(Exception e){RestoreLab(e.Message);}
+ }
+ void PackPanel(){
+ Tint("TEMPORARY PACK SETTINGS",Mint);
+ foreach(var name in lab.Ticket.Packs)ImGui.TextUnformatted(name);
+ ImGui.TextWrapped(labInfo);
+ if(Btn("Stop and restore")){RestoreLab("Stopped.");return;}
+ if(labPhase==22&&live==0&&MainButton("Start prepared set")){
+ PackTick(Environment.TickCount64,true);
+ if(labPhase!=22)return;
+ labPhase=23;StartSet(preparedRun,preparedFrom);
+ if(!hearing)RestoreLab(feedback);
+ }
+ if(labPhase==23)SetTimelineReadOnly();
  }
  void ShowRun(){
  int at=head>=work.Length?0:head;
@@ -6511,9 +6687,18 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  int conflicts=groups.Count(g=>g.Select(m=>m.SourceKey).Distinct().Count()>1);
  bool missing=groups.Any(g=>g.Any(m=>string.IsNullOrWhiteSpace(m.SourceKey)));
  if(linkedDances>0){
- Tint($"Penumbra   /   {linkedDances} linked dances   /   {danceIssues.Count} to check",danceIssues.Count==0?Mint:Amber);
+ Tint($"Performance readiness   /   {linkedDances} linked   /   {routedCount} replacement candidates   /   {danceIssues.Count-routedCount} to check",danceIssues.Count==0?Mint:Amber);
  if(Btn("Recheck dances"))CheckDances();
- foreach(var issue in danceIssues)ImGui.TextWrapped(issue.Replace("%","%%"));
+ if(danceIssues.Count>0){Same();if(Btn(danceDetails?"Hide details":"Show details"))danceDetails=!danceDetails;}
+ if(danceDetails)foreach(var issue in danceIssues)ImGui.TextWrapped(issue.Replace("%","%%"));
+ if(danceIssues.Count>0){
+ ImGui.TextWrapped("Use a dedicated collection. Motif temporarily enables linked packs, selects options, raises priority and redraws you. Stop restores your settings.");
+ if(MainButton("Prepare temporary pack settings")){
+ PreparePacks(plan,at,Environment.TickCount64);
+ if(labPhase==20){ImGui.CloseCurrentPopup();return;}
+ }
+ if(!string.IsNullOrEmpty(packNotice))ImGui.TextWrapped(packNotice.Replace("%","%%"));
+ }
  if(priorityIds.Count>0&&MainButton("Prepare selected dances")){OpenPair(at,priorityIds);ImGui.CloseCurrentPopup();return;}
  }
  if(conflicts>0||missing){

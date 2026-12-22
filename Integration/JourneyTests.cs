@@ -451,6 +451,8 @@ public sealed class JourneyTests
     [InlineData("faceBlank")]
     [InlineData("faceRight")]
     [InlineData("faceTool")]
+    [InlineData("temporaryPacks")]
+    [InlineData("movementNotes")]
     [InlineData("runCheck")]
     [InlineData("expressions")]
     [InlineData("songFades")]

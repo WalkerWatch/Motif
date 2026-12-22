@@ -1,6 +1,6 @@
 # Motif user guide
 
-**0.8.3.1 · Alpha · By Cilian**
+**0.8.4 · Alpha · By Cilian**
 
 Type `/motif` to open Studio and type it again to close. During set playback, closing Studio switches to the mini player. Type `/motif` again to restore Studio. Start with the thing you want to do tonight. If you’re trying the plugin for the first time, you can rehearse a short set using only the included music and two standard emotes.
 
@@ -22,7 +22,7 @@ Type `/motif` to open Studio and type it again to close. During set playback, cl
 
 1. Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.
 2. For a manual development build, extract the **plugin ZIP** into a dedicated folder. Keep the files together. Add the extracted `Motif.dll` to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.
-3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.8.3.1. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
+3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.8.4. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
 4. Before changing versions, [back up your library](#backup-and-recovery). If you use a manual build, keep the last working folder until you verify the new one.
 
 ### Choose what you need
@@ -149,6 +149,12 @@ For example, if two active performances use the same movement name with differen
 4. To fix the emote, perform the intended animation in XIV and choose **Capture emote** while it is active. If the button is unavailable, wait for the game to report the emote. **Use automatic ID** repeats the lookup.
 5. Check **Advanced details** if two options look identical. Compare the pack, animation, file and race IDs. Enter a manual ID only if you know the correct one.
 6. Choose **Save changes**. Existing blocks retain their IDs. Check the block you plan to perform and relink it if necessary.
+
+### Keep movement notes
+
+Carrie suggested keeping reminders beside each movement. Open the movement, type a note such as “Intro lasts 8 seconds. Start on the second beat.” and choose **Save changes**. In Motif Sets, look for **Notes** on the movement row and hover over the name to read it. The compact movement picker also shows notes on hover.
+
+Notes belong to the library entry. They never change playback timing. To remove a note, clear the field and save. **Reset to defaults** keeps the note.
 
 ### Mark a movement as a dance
 
@@ -475,6 +481,21 @@ Drag the bottom seek bar and release to jump. Motif selects the movement for tha
 
 Open **Run set** to check which files Penumbra resolves for linked dance loops. A warning can mean a disabled mod, a different option or a higher priority mod on any listed character path. After changing Penumbra, click **Recheck dances**. Check unsupported animations and unlinked emotes manually.
 
+In **Run Set**, choose **Show details** under **Performance readiness** to see why a linked animation needs attention. Motif checks the file Penumbra resolves first. If it differs, Motif checks saved pack settings for disabled mods and unselected options. Choose **Recheck dances** after making changes in Penumbra. Unlinked blocks are outside this check.
+
+### Prepare temporary pack settings
+
+Use **Prepare temporary pack settings** if a linked dance is disabled or the wrong variant plays. Use a dedicated character collection. Stop dancing before you prepare. Everyone using that collection can be affected until Motif restores it.
+
+1. Choose **Run set → Show details**. Check the movement links first. Unlinked emotes keep using the active collection.
+2. Choose **Prepare temporary pack settings**. Motif temporarily enables affected packs, selects options and raises the priority of the **entire pack**. This can also affect unrelated files in the pack. Other saved option groups are carried over.
+3. Wait for verification and a character redraw. Check your appearance. Choose **Start prepared set** within two minutes or **Stop and restore** to cancel.
+4. When playback ends or you leave Sets, Motif requests removal of its temporary settings. If Penumbra is offline, bring it back online so cleanup can retry. Check your character after the restoration redraw.
+
+For example, a disabled dance pack with **Dance → Mantra** and **Outfit → Blue** can temporarily play Mantra with Blue preserved. A multi-choice group keeps its current choices and adds the required options. If two dances need different single-choice options or the same animation path, try **Emote Replacements** for supported loops instead. Motif leaves another tool’s temporary settings alone.
+
+If verification fails, check your pack options and conflicts in Penumbra. **Perform in game** still uses your current settings without preparing packs.
+
 For example, if your chosen Hum loop loses to another mod, choose **Prepare selected dances**. Review the listed loops and confirm your dedicated collection before preparing. Motif uses temporary file redirects and restores them when stopped. Your permanent mod settings stay untouched. **Perform in game** uses your current collection as it stands.
 
 **Two dances on /hum or /confirm** — Add the two distinct mod options from the movement library. For existing blocks, use **Link dance** or **Relink** on each one. Both should have the same emote ID (187 for Hum or 188 for Confirm) and different linked loop files. Repeating the same linked movement does not require an extra slot.
@@ -742,6 +763,8 @@ Open **About Motif** below Settings to check the installed version, read the cre
 With thanks to Yuuki S., Sebastriel S., and anyone who has ever heard a song and been unable to stop themselves from moving.
 
 ## Release notes
+
+**0.8.4 Alpha** adds movement notes and optional temporary Penumbra pack preparation. Check your character after preparation and restoration.
 
 **0.8.3.1 Alpha** fixes minimum animation length checks for unread dances in Quick Sets. The timeline and inspector now use custom labels or mod names and the inspector keeps variant details.
 

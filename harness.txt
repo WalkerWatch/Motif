@@ -532,9 +532,24 @@ test.free=true;test.ToggleShuffle(true);var pool=new[]{"A","B","C","D"};string c
 
 
 
- sealed class MockRedirect(string root):IRedirect{
+ sealed class MockRedirect(string root):IRedirect,IPackApi{
+ public bool busy,deny,rejectPack;
+ public int clearCode,activeKey;
+ public Dictionary<string,(string[],int)> groups=new(){["Dance"]=(["Base","Other"],0)};
+ public PackState Saved(Guid id,string pack)=>state;
+ public IReadOnlyDictionary<string,(string[],int)> Groups(string pack)=>groups;
+ public bool Free(Guid id,string pack)=>!busy;
+ public int Enable(Guid id,PackChange change,int key){if(rejectPack)return 19;activeKey=key;return 0;}
+ public int Clear(Guid id,string pack,int key){
+ if(deny)throw new IOException();
+ if(activeKey!=key)return 19;
+ if(clearCode==0){activeKey=0;Map.Clear();}
+ return clearCode;
+ }
  public Guid Collection=Guid.NewGuid();
  public Dictionary<string,string> Map=new();
+ public PackState state;
+ public PackState Settings(string pack)=>state;
  public int Adds,Removals;
  public bool failRemove,badResolve,reject;
  public string owner;
