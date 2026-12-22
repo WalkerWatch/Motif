@@ -96,7 +96,10 @@ test('distribution plans isolate the Alpha and tester feeds without building', t
 
 test('Alpha metadata and user-facing version agree with the release preview',()=>{
   const manifest=JSON.parse(read('Motif.json'));
-  const version=manifest.AssemblyVersion.split('.').slice(0,3).join('.');
+  const publicVersion=value=>value.replace(/\.0$/, '');
+  assert.equal(publicVersion('0.8.3.0'),'0.8.3');
+  assert.equal(publicVersion('0.8.3.1'),'0.8.3.1');
+  const version=publicVersion(manifest.AssemblyVersion);
   assert.ok(read('Motif.cs').includes('By Cilian    /    Alpha    '));
   assert.ok(read('README.md').includes('Motif '+version+' Alpha'));
   for(const file of ['Motif-Wiki.md','Motif-Wiki.html']) assert.ok(read(file).includes(version+' · Alpha'));
