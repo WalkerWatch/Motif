@@ -17,6 +17,8 @@ bool BeginSchedulePopup(string label){
  if(!shown||!clipSchedule)return shown;
  ImGui.EndPopup();return false;
 }
+bool ObserveStamp(string name,ref string value,int length,ImGuiInputTextFlags flags)=>
+ TrackControl(name,ImGui.InputText(name,ref value,length,flags));
 void CopyTestCode(string code)=>copiedCode=code;
 bool ObserveMini(string title,ref bool open,ImGuiWindowFlags flags){
  bool draw=ImGui.Begin(title,ref open,flags);
@@ -414,8 +416,9 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.packs=[new("Pack","Pack",seed.beeOptions.Select(x=>x.Source).ToList())];
  p.gameMotions=new(){["dance16_loop"]=[216]};p.InvalidateLibrary();
  foreach(var item in p.LibraryItems().ToList())p.WriteLink(item.Key,new(216,"Alias",1,true));
- Hit(p.InspectBlock,"Link dance");var name=widgets.First(x=>x.Name.Contains("###link")).Name;Hit(p.InspectBlock,name);
- Check(!string.IsNullOrEmpty(p.work.Moves[0].SourceKey));return;}
+ Hit(p.InspectBlock,"Advanced");Hit(p.InspectBlock,"Link dance");var name=widgets.First(x=>x.Name.Contains("###link")).Name;Hit(p.InspectBlock,name);
+ Check(!string.IsNullOrEmpty(p.work.Moves[0].SourceKey));
+ var linked=p.work;Hit(p.InspectBlock,"Relink");Check(p.work==linked&&widgets.Any(w=>w.Name.Contains("###link")),"reopen compatible links without changing the block");return;}
  if(mode=="blockRemove"||mode=="blockCopy"){Hit(p.InspectBlock,mode=="blockRemove"?"Remove block":"Copy block");Check(p.work.Moves.Length==(mode=="blockRemove"?2:4));}
  else{
  Hit(p.InspectBlock,"Edit timing");
@@ -482,6 +485,60 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.Edit(mix);p.dance=new Dance("Fine","local",3,"Group","Base","dance16","",true);
  Action fine=()=>p.Fine(true);p.end=0;Frame(fine);p.end=2;p.assignmentsLocked=true;Frame(fine);p.assignmentsLocked=false;
  Hit(fine,"Save performance");Check(p.page==3&&p.mixes.Single().End==2000);return;}
+ if(mode=="movementInspector"){
+ p.OpenSet(r);p.chosen=0;
+ var first=r.Moves[0];
+ foreach(var invalid in new[]{"1","x:01","35791:00","1:x","1:60","00:01.099"}){
+ p.CommitStamp(first,1,invalid);Check(p.work==r&&p.past.Count==0&&p.feedback!="",invalid);}
+ p.CommitStamp(first,0,"00:00.250");Check(p.work.Moves[0].At==250);
+ p.CommitStamp(p.work.Moves[0],1,"00:01.250");Check(p.work.Moves[0].Length==1000);
+ p.CommitStamp(p.work.Moves[0],2,"00:01.500");Check(p.work.Moves[0].Length==1500);
+ p.CommitStamp(p.work.Moves[0],2,"00:03.000");Check(p.work.Moves[0].Length==1500&&p.feedback!="");
+ Action inspect=p.InspectBlock;
+ void EnterTime(string value){
+ Hit(inspect,"##stampDuration");
+ foreach(char c in value)io.AddInputCharacter(c);
+ Frame(inspect);io.AddKeyEvent(ImGuiKey.Enter,true);Frame(inspect);io.AddKeyEvent(ImGuiKey.Enter,false);Frame(inspect);}
+ EnterTime("");EnterTime("00:01.800");
+ Check(p.work.Moves[0].Length==1800,"typed duration "+p.work.Moves[0].Length);
+ foreach(int loop in new[]{100,5000})Frame(()=>p.TimingOptions(p.work.Moves[0],loop));
+ p.chosen=1;Hit(p.InspectBlock,"Fit to block");Check(Fitted(p.work.Moves[1]));
+ p.CommitStamp(p.work.Moves[1],2,"00:00.250");Check(p.work.Moves[1].Length==2000&&p.feedback.Contains("25%"));
+ Hit(p.InspectBlock,"Speed");Frame(p.InspectBlock);Check(!widgets.Any(w=>w.Name=="Edit starting speed"));
+ Hit(p.InspectBlock,"Fixed duration");Hit(p.InspectBlock,"Animation range");Hit(p.InspectBlock,"Edit starting speed");
+ Check(p.speedEdit&&p.keyTime==3000);
+ Check(DanceTitle("Pack / Dance / file")=="Dance");
+ width=365;p.chosen=0;Frame(p.InspectBlock);return;}
+ if(mode=="faceTool"){
+ p.OpenSet(r);p.timingTools=true;p.rack=false;p.guideStep=1;
+ Action tools=()=>p.EditorBody(false);
+ p.head=50;Hit(tools,"+ Expression");Check(p.feedback.Contains("inside"));
+ p.head=1300;Hit(tools,"+ Expression");Frame(tools);Check(p.chosen==0&&p.expressionOffset==300);return;}
+ if(mode is "faceLane" or "faceBlank" or "faceRight"){
+ var m=r.Moves[0].WithExpression(100,216).WithExpression(700,174);
+ p.OpenSet(r with{Moves=[m],Speeds=[new(3000,75)]});
+ V origin=default;float span=1;
+ Action line=()=>{origin=ImGui.GetCursorScreenPos();span=p.W-2*p.s;p.SetTimeline();};
+ Frame(line);Frame(line);
+ V AtFace(int t)=>origin+new V(span*t/10000f,167*p.s);
+ if(mode=="faceBlank"){
+ Frame(line,AtFace(1050));Frame(line,AtFace(1050),1);Frame(line,AtFace(1050),0);
+ Check(p.expressionOffset is >=35 and <=65,"empty area "+p.expressionOffset);return;}
+ if(mode=="faceRight"){
+ Frame(line,AtFace(1550));io.AddMouseButtonEvent(1,true);Frame(line,AtFace(1550));io.AddMouseButtonEvent(1,false);Frame(line,AtFace(1550));
+ Check(p.expressionOffset is >=535 and <=565,"right click "+p.expressionOffset);return;}
+ Frame(line,AtFace(500));Frame(line,AtFace(1050));
+ p.faceDrag=m;Frame(()=>p.SetTimeline(true),AtFace(1200));Check(p.faceDrag==null);
+ p.faceDrag=m;p.chosen=-1;Frame(line);Check(p.faceDrag==null);
+ p.faceDrag=r.Moves[1];p.chosen=0;Frame(line);Check(p.faceDrag==null);
+ Frame(line,AtFace(2300));Frame(line,AtFace(1200));Frame(line,AtFace(1200),1);
+ Frame(line,AtFace(1450));Frame(line,AtFace(1450),0);
+ Check(p.work.Moves[0].Expressions[0].OffsetMs is >=340 and <=360&&p.past.Count==1,"drag");
+ p.Travel(false);p.chosen=0;p.MoveFace(m,100,700);Check(p.work.Moves[0]==m&&p.feedback.Contains("already"));
+ Frame(line,AtFace(1800));Frame(line,AtFace(1800),1);Frame(line,AtFace(1800),0);Frame(line);
+ Check(p.expressionOffset==700&&widgets.Any(w=>w.Name=="At start"),"edit");
+ p.chosen=-1;Frame(line);
+ return;}
  if(mode=="expressions"){
  p.standard=[new(216,"Smile","Face","/smile"),new(174,"Beam","Face","/beam"),new(42,"Wave","General","/wave")];
  p.standardIndex=p.standard.ToDictionary(v=>v.Id);
@@ -594,9 +651,9 @@ public static unsafe void Journey(string root,string mode,string dll){
  q.transition.Arm(103,216,0,5);Hit(q.MovementLab,"Cancel test");Check(!q.transition.Active);return;}
  if(mode=="timing"){
  p.OpenSet(r);p.chosen=1;Action timing=()=>p.TimingOptions(p.work.Moves[1],2000);
- Hit(timing,"##durationMode");Hit(timing,"Fit to block");Check(Fitted(p.work.Moves[1]));
- Hit(timing,"##durationMode");Hit(timing,"Fixed duration");Check(!Fitted(p.work.Moves[1]));
- p.chosen=0;Action empty=()=>p.TimingOptions(p.work.Moves[0],0);Hit(empty,"##durationMode");Hit(empty,"Full animation");Check(p.feedback.Contains("loop"));return;}
+ Hit(timing,"Fit to block");Check(Fitted(p.work.Moves[1]));
+ Hit(timing,"Fixed duration");Check(!Fitted(p.work.Moves[1]));
+ p.chosen=0;Action empty=()=>p.TimingOptions(p.work.Moves[0],0);Hit(empty,"Full animation");Check(p.feedback.Contains("loop"));return;}
  if(mode=="location"){
  p.worldNames=["Alpha","Beta"];Hit(p.AddressFields,"##world");Hit(p.AddressFields,"Beta");
  Hit(p.AddressFields,"##district");Hit(p.AddressFields,"Mist");p.ward="30";p.plot="60";Check(p.Route(p.Destination())=="/li Beta mist 30 60");return;}
@@ -1574,7 +1631,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  if(mode=="sourceEstimate"){
  var q=MappedFixture(root);var item=q.LibraryItems().First();q.links[item.Key]=new(216,"",2,false);
  q.OpenSet(r with{Moves=[r.Moves[0] with{SourceKey=item.Key}]});q.chosen=0;width=430;
- Hit(q.InspectBlock,"check:Finish loop");Check(q.work.Moves[0].Wait);
+ Hit(q.InspectBlock,"Transitions");Hit(q.InspectBlock,"check:Finish loop");Check(q.work.Moves[0].Wait);
  q.chosen=-1;Frame(()=>q.ChoreoTools(false));return;}
  if(mode=="quickChoices"){
  p.OpenSet(r);p.available=Enumerable.Range(1,31).Select(i=>new MovementChoice(216,"Test "+i,"",1)).ToArray();
@@ -1826,7 +1883,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  q.OpenSet(r);q.chosen=0;
  q.library=Enumerable.Range(0,15).Select(i=>q.beeA with{Key="key"+i}).ToList();
  q.autoIds=q.library.ToDictionary(x=>x.Key,x=>216);
- Hit(q.InspectBlock,"Link dance");var choices=widgets.Where(x=>x.Name.Contains("###link")).ToArray();Check(choices.Length==12);
+ Hit(q.InspectBlock,"Advanced");Hit(q.InspectBlock,"Link dance");var choices=widgets.Where(x=>x.Name.Contains("###link")).ToArray();Check(choices.Length==12);
  Hit(q.InspectBlock,choices[0].Name);q.readLoop?.GetAwaiter().GetResult();Check(!string.IsNullOrEmpty(q.work.Moves[0].SourceKey));return;}
  if(mode=="slotUnmeasured"){
  var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"unknown")).FullName);

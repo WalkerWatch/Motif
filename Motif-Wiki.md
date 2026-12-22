@@ -250,11 +250,21 @@ Choose **Apply trim**, then save the set. Changing fades alone leaves all cues i
 
 Below playback, choose **Movements** or **Timing**. The mint underline marks the active tab. The insertion time appears above the Guided results or beside the Studio movement controls. Select a block to reveal **Split block** and **Repeat phrase**. In Guided, use the large numbered buttons above the timeline to switch steps.
 
+### Edit a movement
+
+Select a dance to open the movement inspector. Type **00:35.315** in Start and press Enter to move it to 35.315 seconds. Change End or Duration to resize it. A manual resize switches Full animation to Fixed duration. Fit to block keeps fitting the pass to the new length.
+
+Choose **Fixed duration** to keep the time slot, **Full animation** to play one pass at the current speed, or **Fit to block** to adjust playback speed. A 60-second pass needs 375% speed for a 16-second block. Motif accepts 25–200%, so trim the animation to 32 seconds or lengthen the block to at least 30 seconds.
+
+Open **Animation range** to trim or correct the loop length, **Speed** to edit a starting key, **Transitions** to finish a loop, or **Advanced** to check the source and relink compatible dances.
+
 ### Add facial expressions
+
+Place the playhead inside a dance and choose **Timing → + Expression**. The first cue reveals a rose lane under the dances. Click a cue to change its face, drag it horizontally to adjust its time within that dance, or right-click to insert at the pointer. The shaded area is a five-second guide clipped at the next cue or dance end. It does not set the face duration in XIV.
 
 Select a dance in Guided or Studio and open **Expressions**. Choose **At start** for the opening face. For a later change, use **At playhead** or enter the time from the start of that dance in milliseconds. Click a face to save the cue in your draft. Pick another face at the same time to replace it. **Remove** deletes a cue. Save the set when finished.
 
-For example, start a dance at **00:12** with **/smile** at **0 ms**. Add **/beam** at **8000 ms** to beam at **00:20**. The mint dots move with the dance. Splitting the dance puts each cue in the correct half. Shortening the block keeps later cues marked **outside block** and skips them until the block is extended again.
+For example, start a dance at **00:12** with **/smile** at **0 ms**. Add **/beam** at **8000 ms** to beam at **00:20**. The rose diamonds move with the dance. Splitting the dance puts each cue in the correct half. Shortening the block keeps later cues marked **outside block** and skips them until the block is extended again.
 
 **Perform** requests each expression once, after the dance is confirmed. XIV controls how long the face lasts and some animations override it. **Rehearse** sends no emotes. Starting partway through a dance skips earlier expressions.
 
