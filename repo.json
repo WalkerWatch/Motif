@@ -3,24 +3,24 @@
     "Author": "Cilian",
     "Name": "Motif",
     "InternalName": "Motif",
-    "AssemblyVersion": "0.8.3.1",
+    "AssemblyVersion": "0.8.4.0",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
     "Punchline": "Every movement deserves a soundtrack.",
     "Description": "Choreograph dances, build timed sets and share music with an audience in Motif Live. Open /motif to get started. Windows only.",
-    "Changelog": "0.8.3.1 Alpha fixes Quick Sets rejecting qualifying dances before their lengths were read. Timeline and inspector labels now favor custom names or mod titles. Variant details appear beside the emote. Back up your profile including Music before updating.",
+    "Changelog": "0.8.4 Alpha adds Movement Library notes with hover previews in Sets and optional temporary Penumbra pack preparation in Run Set. Use a dedicated collection and verify your appearance after each redraw. Back up your profile including Music before updating.",
     "Tags": [
       "music",
       "dance"
     ],
-    "IconUrl": "https://github.com/WalkerWatch/Motif/releases/download/v0.8.3.1/icon.png",
+    "IconUrl": "https://github.com/WalkerWatch/Motif/releases/download/v0.8.4/icon.png",
     "RepoUrl": "https://github.com/WalkerWatch/Motif",
-    "DownloadLinkInstall": "https://github.com/WalkerWatch/Motif/releases/download/v0.8.3.1/Motif-0.8.3.1.zip",
-    "DownloadLinkUpdate": "https://github.com/WalkerWatch/Motif/releases/download/v0.8.3.1/Motif-0.8.3.1.zip",
-    "DownloadLinkTesting": "https://github.com/WalkerWatch/Motif/releases/download/v0.8.3.1/Motif-0.8.3.1.zip",
+    "DownloadLinkInstall": "https://github.com/WalkerWatch/Motif/releases/download/v0.8.4/Motif-0.8.4.0.zip",
+    "DownloadLinkUpdate": "https://github.com/WalkerWatch/Motif/releases/download/v0.8.4/Motif-0.8.4.0.zip",
+    "DownloadLinkTesting": "https://github.com/WalkerWatch/Motif/releases/download/v0.8.4/Motif-0.8.4.0.zip",
     "IsHide": false,
     "IsTestingExclusive": false,
-    "LastUpdate": "1797966235",
+    "LastUpdate": "1797972938",
     "DownloadCount": 0
   }
 ]
