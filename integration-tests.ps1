@@ -61,6 +61,7 @@ $modified=$modified.Replace('if(File.ReadAllText(temp)!=text)', 'Plugin.Simulate
 # Isolate clipboard writes and unlock checks from Windows and the live character.
 $modified=$modified.Replace('ImGui.SetClipboardText(', 'CopyTestCode(').Replace('Available(pendingPair.First.Id)&&pendingPair.Used.All(h=>Available(h.Id))','testUnlock(pendingPair.First.Id)&&pendingPair.Used.All(h=>testUnlock(h.Id))')
 $modified=$modified.Replace('bool draw=ImGui.Begin("Motif   /   Audience','bool draw=ObserveMini("Motif   /   Audience').Replace('bool draw=ImGui.Begin("Motif   /   Set player','bool draw=ObserveMini("Motif   /   Set player')
+$modified=$modified.Replace('ImGui.InputText("##stamp"+title,ref value,16,','ObserveStamp("##stamp"+title,ref value,16,')
 $modified=$modified.Replace('ImGui.InputTextWithHint(key,hint,ref query,120)','ObserveSearch(key,hint,ref query,120)').Replace('ImGui.InputTextWithHint("##findSets"', 'ObserveSearch("##findSets"')
 $modified=$modified.Replace('ImGui.InputFloat(label,ref value,0,0,"%.3f")','TrackControl("field:"+label,ImGui.InputFloat(label,ref value,0,0,"%.3f"))')
 foreach($inputCall in 'ImGui.InputInt("In (ms)",ref cutIn,0)','ImGui.InputInt("Out (ms)",ref cutOut,0)','ImGui.InputInt("Emote ID",ref mapId)','ImGui.InputText("Search options",ref search,200)'){

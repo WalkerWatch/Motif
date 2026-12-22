@@ -1,6 +1,6 @@
 # Motif user guide
 
-**0.8.1 · Alpha · By Cilian**
+**0.8.2 · Alpha · By Cilian**
 
 Open Motif with `/motif`. Start with the thing you want to do tonight. If you’re trying the plugin for the first time, you can rehearse a short set using only the included music and two standard emotes.
 
@@ -22,7 +22,7 @@ Open Motif with `/motif`. Start with the thing you want to do tonight. If you’
 
 1. Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.
 2. For a manual development build, extract the **plugin ZIP** into a dedicated folder. Keep the files together. Add the extracted `Motif.dll` to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.
-3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.8.1. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
+3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.8.2. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
 4. Before changing versions, [back up your library](#backup-and-recovery). If you use a manual build, keep the last working folder until you verify the new one.
 
 ### Choose what you need
@@ -178,6 +178,18 @@ Hiding affects browsing in Motif, including the movement pickers in Sets. It lea
 
 ## Motif Sets
 
+### Build a Quick Motif Set
+
+Open **Motif Sets → Quick Motif Set**. Choose **15 min**, **20 min**, **30 min** or enter minutes and seconds. A slot can run from one second to three hours.
+
+1. Choose **My music** for the Music Library or a playlist. Choose **Live DJ** to fill your slot with dancing only.
+2. Pick **All dances** for visible mapped dances, **Favorites** for starred ones or **Standard dances** for unlocked game dances. Your active mods still determine what plays. Quick sets use one variant per emote, so you can start without configuring replacements.
+3. Choose **Generate set**. Review the duration and selections. **Regenerate** tries a new arrangement. **Open in editor** creates a normal unsaved set. Adjust blocks, rehearse and save when ready.
+
+For a 20-minute show with a DJ, select **20 min → Live DJ → Standard dances → Generate set**. For a show with your own music, keep trimming enabled to fill the slot. Disable trimming to use only whole tracks. If the songs finish early, the dances finish with them. The optional final fade lasts up to three seconds. Source files stay unchanged.
+
+Small libraries can repeat. Quick sets use fixed durations at normal speed, favor known loops and use 45 seconds as a starting point for unknown loops. The final dance fills the remaining time. Select a block to change its timing mode. If no songs appear, let indexing finish and check for missing files. If no dances qualify, check your mappings or try **Standard dances**.
+
 ### Find a saved routine
 
 Open **Motif Sets**. If an editor is open, use **< Sets** to return to the list. Each card shows the total duration, track and movement counts, speed keys and the next scheduled appearance. The upper teal strip shows songs. Violet blocks below show when movements start and end. Gaps between blocks can hold the last dance.
@@ -238,11 +250,21 @@ Choose **Apply trim**, then save the set. Changing fades alone leaves all cues i
 
 Below playback, choose **Movements** or **Timing**. The mint underline marks the active tab. The insertion time appears above the Guided results or beside the Studio movement controls. Select a block to reveal **Split block** and **Repeat phrase**. In Guided, use the large numbered buttons above the timeline to switch steps.
 
+### Edit a movement
+
+Select a dance to open the movement inspector. Type **00:35.315** in Start and press Enter to move it to 35.315 seconds. Change End or Duration to resize it. A manual resize switches Full animation to Fixed duration. Fit to block keeps fitting the pass to the new length.
+
+Choose **Fixed duration** to keep the time slot, **Full animation** to play one pass at the current speed, or **Fit to block** to adjust playback speed. A 60-second pass needs 375% speed for a 16-second block. Motif accepts 25–200%, so trim the animation to 32 seconds or lengthen the block to at least 30 seconds.
+
+Open **Animation range** to trim or correct the loop length, **Speed** to edit a starting key, **Transitions** to finish a loop, or **Advanced** to check the source and relink compatible dances.
+
 ### Add facial expressions
+
+Place the playhead inside a dance and choose **Timing → + Expression**. The first cue reveals a rose lane under the dances. Click a cue to change its face, drag it horizontally to adjust its time within that dance, or right-click to insert at the pointer. The shaded area is a five-second guide clipped at the next cue or dance end. It does not set the face duration in XIV.
 
 Select a dance in Guided or Studio and open **Expressions**. Choose **At start** for the opening face. For a later change, use **At playhead** or enter the time from the start of that dance in milliseconds. Click a face to save the cue in your draft. Pick another face at the same time to replace it. **Remove** deletes a cue. Save the set when finished.
 
-For example, start a dance at **00:12** with **/smile** at **0 ms**. Add **/beam** at **8000 ms** to beam at **00:20**. The mint dots move with the dance. Splitting the dance puts each cue in the correct half. Shortening the block keeps later cues marked **outside block** and skips them until the block is extended again.
+For example, start a dance at **00:12** with **/smile** at **0 ms**. Add **/beam** at **8000 ms** to beam at **00:20**. The rose diamonds move with the dance. Splitting the dance puts each cue in the correct half. Shortening the block keeps later cues marked **outside block** and skips them until the block is extended again.
 
 **Perform** requests each expression once, after the dance is confirmed. XIV controls how long the face lasts and some animations override it. **Rehearse** sends no emotes. Starting partway through a dance skips earlier expressions.
 
@@ -262,7 +284,7 @@ Applying or clearing a trim fits the block to one pass by default. Relinking a k
 
 If a movement would cross another block, Motif shows the required and available times. Choose **Fit to gap** to shorten only this insertion, or **Cancel insert** and make room. Fitting preserves the source loop timing. If the start is occupied, choose an empty spot first.
 
-Drag the middle of a movement to move it. If you trim dance A and leave a gap, drag B slightly over A. B lines up exactly with the end of A, even with **Snap** off. Dragging right into the next dance works the same way. Neither dance changes length. You can still drag across another dance into an open space. Drag an edge to resize it. For exact values choose **Edit timing**. Times are in milliseconds. A block must last at least 100 ms and cannot overlap another block.
+Drag the middle of a movement to move it. If you trim dance A and leave a gap, drag B slightly over A. B lines up exactly with the end of A, even with **Snap** off. Dragging right into the next dance works the same way. Neither dance changes length. To change the order, drag the middle of a dance past the center of its neighbor. If the gap is too small, the preview shows which dances will shift to make room. Release to commit the new order or use **Undo** to reverse the whole move. Expression cues follow their dance. Music, markers and speed keys stay in place. You can still drag across another dance into an open space. Drag an edge to resize it. For exact values choose **Edit timing**. Times are in milliseconds. A block must last at least 100 ms and cannot overlap another block.
 
 **Block duration** determines when the next movement can take over. Shortening a block does not choose a different starting frame inside an animation. **Trim song** edits audio only. Gaps hold the previous dance, so an empty space does not create a rest.
 
@@ -714,6 +736,8 @@ Open **About Motif** below Settings to check the installed version, read the cre
 With thanks to Yuuki S., Sebastriel S., and anyone who has ever heard a song and been unable to stop themselves from moving.
 
 ## Release notes
+
+**0.8.2 Alpha** adds Quick Motif Sets, drag-to-reorder dances, editable movement timing and a facial expression lane.
 
 **0.8.1 Alpha** adds song fades, dance expressions, larger editing controls and edge snapping when dragging dances. Test facial expressions in game before a show.
 
