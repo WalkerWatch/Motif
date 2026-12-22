@@ -178,6 +178,18 @@ Hiding affects browsing in Motif, including the movement pickers in Sets. It lea
 
 ## Motif Sets
 
+### Build a Quick Motif Set
+
+Open **Motif Sets → Quick Motif Set**. Choose **15 min**, **20 min**, **30 min** or enter minutes and seconds. A slot can run from one second to three hours.
+
+1. Choose **My music** for the Music Library or a playlist. Choose **Live DJ** to fill your slot with dancing only.
+2. Pick **All dances** for visible mapped dances, **Favorites** for starred ones or **Standard dances** for unlocked game dances. Your active mods still determine what plays. Quick sets use one variant per emote, so you can start without configuring replacements.
+3. Choose **Generate set**. Review the duration and selections. **Regenerate** tries a new arrangement. **Open in editor** creates a normal unsaved set. Adjust blocks, rehearse and save when ready.
+
+For a 20-minute show with a DJ, select **20 min → Live DJ → Standard dances → Generate set**. For a show with your own music, keep trimming enabled to fill the slot. Disable trimming to use only whole tracks. If the songs finish early, the dances finish with them. The optional final fade lasts up to three seconds. Source files stay unchanged.
+
+Small libraries can repeat. Quick sets use fixed durations at normal speed, favor known loops and use 45 seconds as a starting point for unknown loops. The final dance fills the remaining time. Select a block to change its timing mode. If no songs appear, let indexing finish and check for missing files. If no dances qualify, check your mappings or try **Standard dances**.
+
 ### Find a saved routine
 
 Open **Motif Sets**. If an editor is open, use **< Sets** to return to the list. Each card shows the total duration, track and movement counts, speed keys and the next scheduled appearance. The upper teal strip shows songs. Violet blocks below show when movements start and end. Gaps between blocks can hold the last dance.

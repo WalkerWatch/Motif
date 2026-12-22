@@ -602,8 +602,56 @@ public static unsafe void Journey(string root,string mode,string dll){
  Hit(p.AddressFields,"##district");Hit(p.AddressFields,"Mist");p.ward="30";p.plot="60";Check(p.Route(p.Destination())=="/li Beta mist 30 60");return;}
  if(mode=="modeCombo"){
  p.OpenSet(r);Hit(p.CompatibilitySetup,"##performanceMode");Hit(p.CompatibilitySetup,ModeLabels[1]);Check(p.RunMode==1);return;}
- if(mode is "setNew" or "setFind" or "setMore" or "setRemove" or "setUndo" or "setSave"){
+ if(mode is "quickSet" or "quickMusic" or "setNew" or "setFind" or "setMore" or "setRemove" or "setUndo" or "setSave"){
  p.page=10;
+ if(mode is "quickSet" or "quickMusic"){
+ GameDouble game=new(){A=true,B=true};testGame=&game;
+ try{
+ p.quickMinutes=0;p.quickSeconds=12;
+ p.tags[a]=new("Alpha","","",5000,null);p.tags[b]=new("Beta","","",5000,null);
+ if(mode=="quickMusic"){
+ p.quickStandard=true;
+ var result=p.GenerateQuick();
+ Check(result.Valid()&&result.Length==12000&&result.Audio.Length==3&&result.Audio[2].Ms==2000&&result.Audio[2].Full==5000&&result.Audio[2].FadeOut==2);
+ Check(result.Audio[0].Song.RelativeFile!=result.Audio[1].Song.RelativeFile&&result.Audio[2].Song.RelativeFile!=result.Audio[1].Song.RelativeFile);
+ p.quickFade=false;p.quickTrim=false;
+ var shortSet=p.GenerateQuick();Check(shortSet.Length==10000&&shortSet.Audio.Last().FadeOut==0&&shortSet.Moves.Last().At+shortSet.Moves.Last().Length==10000);
+ p.quickOpen=true;Frame(p.QuickPanel);Hit(p.QuickPanel,"Generate set");Check(p.quickDraft.Length==10000);
+ Hit(p.QuickPanel,"Live DJ");Check(p.quickDraft==null);p.quickMusic=true;
+ p.quickSeconds=2;ExpectIO(()=>p.GenerateQuick());p.quickSeconds=0;ExpectIO(()=>p.GenerateQuick());
+ p.quickMinutes=180;p.quickSeconds=1;ExpectIO(()=>p.GenerateQuick());
+ p.quickMinutes=0;p.quickSeconds=5;p.quickTrim=true;
+ p.quickPlaylist=Guid.NewGuid();ExpectIO(()=>p.GenerateQuick());
+ p.quickPlaylist=pl.Id;p.tags[a]=new("Alpha","","",4999,null);p.tags[b]=new("Beta","","",10,null);
+ var tiny=p.GenerateQuick();Check(tiny.Audio[0].Ms==4000&&tiny.Audio[1].Ms==1000&&tiny.Valid());
+ p.tags.Clear();ExpectIO(()=>p.GenerateQuick());
+ p.tags[a]=new("Alpha","","",5000,null);p.tracks=[a,Path.Combine(root,"gone.wav")];p.tags[p.tracks[1]]=p.tags[a];p.quickPlaylist=Guid.Empty;
+ Check(p.GenerateQuick().Audio.Single().Ms==5000);
+ return;}
+ p.library=[new("a",new Dance("Alpha",a,1,"G","A","dance","",true),"","A"),
+ new("b",new Dance("Beta",b,1,"G","B","dance","",true),"","B"),
+ new("c",new Dance("Third",b,1,"G","C","dance","",true),"","C"),
+ new("d",new Dance("Blocked",a,1,"G","D","dance","",true),"","D")];
+ p.allFiles=true;p.links["a"]=new(216,"Named",30,true);p.links["b"]=new(216,"Alternate",0,false);
+ p.autoIds=new(){["c"]=174};p.links["d"]=new(70000,"Blocked",5,false);
+ p.measured=new(StringComparer.OrdinalIgnoreCase);p.measured[b]=0;
+ p.quickMusic=false;p.quickMinutes=1;p.quickSeconds=19;
+ var dj=p.GenerateQuick();
+ Check(dj.Valid()&&dj.NoSong&&dj.Moves.Length==2&&dj.Length==79000&&dj.Moves.Select(x=>x.Id).Distinct().Count()==2&&dj.Moves.Single(x=>x.Id==216).SourceKey=="a");
+ p.links["a"]=new(216,null,30,true);ExpectIO(()=>p.GenerateQuick());p.links["a"]=new(216,"Named",30,true);
+ p.scan=new TaskCompletionSource<List<Pack>>().Task;ExpectIO(()=>p.GenerateQuick());p.scan=null;
+ Hit(p.SetPage,"Quick Motif Set");Hit(p.SetPage,"< Sets");Hit(p.SetPage,"Quick Motif Set");
+ Hit(p.SetPage,"20 min");Hit(p.SetPage,"30 min");Hit(p.SetPage,"15 min");Hit(p.SetPage,"My music");
+ Hit(p.SetPage,"##quickSource");Hit(p.SetPage,"Night");Check(p.quickPlaylist==pl.Id);
+ Hit(p.SetPage,"##quickSource");Hit(p.SetPage,"Music Library");Check(p.quickPlaylist==Guid.Empty);
+ Hit(p.SetPage,"Live DJ");Hit(p.SetPage,"Standard dances");Hit(p.SetPage,"All dances");Hit(p.SetPage,"Favorites");
+ game.A=false;Hit(p.SetPage,"Generate set");Check(p.quickDraft==null&&p.quickNote.Contains("unlocked"));game.A=true;
+ Hit(p.SetPage,"Generate set");var initial=p.quickDraft;
+ Check(initial.Valid()&&initial.NoSong&&initial.Length==900000&&initial.Moves.Single().SourceKey=="a");
+ Hit(p.SetPage,"Regenerate");Check(p.quickDraft.Id!=initial.Id&&p.catalog.Sets.Single()==r);
+ Hit(p.SetPage,"Open in editor");Check(p.DirtySet&&p.work.NoSong&&p.quickDraft==null&&p.catalog.Sets.Single()==r);return;
+ }finally{testGame=null;}
+ }
  if(mode=="setNew"){Hit(p.SetPage,"+  New set");Check(p.work!=null&&p.work.Moves.Length==0);return;}
  if(mode=="setFind"){p.setQuery="nonsense";Hit(p.SetPage,"Show all sets");Hit(p.SetPage,"Schedule");Check(p.bookingSet==r.Id);return;}
  Hit(p.SetPage,"Open set");Check(p.work==r);
