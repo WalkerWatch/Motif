@@ -576,6 +576,20 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.measured.Clear();p.library=[gold with{Source=gold.Source with{Seconds=140.233f}}];p.allFiles=true;
  p.quickMinSeconds=120;Hit(p.QuickPanel,"Generate set");Check(p.quickDraft.Moves.First().LoopMs==140233);
  }finally{testGame=null;}return;}
+ if(mode=="movementNotes"){
+ var q=MappedFixture(root);var item=q.LibraryItems().First();
+ q.PickMovement(item);q.live=216;Hit(q.MappingSteps,"Capture emote");
+ const string text="Starts at 5s\nUse 80% speed";q.movementNotes=text;
+ Hit(q.MappingSteps,"Save changes");q.LoadLinks();q.PickMovement(item);
+ Check(q.movementNotes==text&&q.MovementNote(item.Key)==text&&q.MovementNote(null)=="");
+ var choice=new MovementChoice(216,"Test",Seconds:1,SourceKey:item.Key);
+ q.available=[choice];q.standardQuick=false;
+ var pt=Locate(q.QuickMovements,"Test");Frame(q.QuickMovements,pt);
+ void Row()=>q.RackRow(null,-1,choice);
+ Frame(Row);Frame(Row,new V(35,55));
+ Hit(q.MappingSteps,"Reset to defaults");Check(q.movementNotes==text);
+ q.movementNotes="draft";Hit(q.MappingSteps,"Cancel");q.PickMovement(item);Check(q.movementNotes==text);
+ q.movementNotes="";Check(q.SaveMapping()&&q.MovementNote(item.Key)=="");return;}
  if(mode=="runCheck"){
  var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"runCheck")).FullName);
  var api=(MockRedirect)q.penApi;
@@ -585,6 +599,13 @@ public static unsafe void Journey(string root,string mode,string dll){
  q.work=Routine.New("Single") with{DanceOnly=true,Moves=[first]};
  q.page=10;q.beeView=false;q.unlockCheck=()=>true;
  q.CheckDances();Check(q.priorityIds.Contains(216)&&api.Adds==0);
+ Check(q.routedCount==1&&q.danceIssues.Single().Contains("unavailable"));
+ api.state=new(false,new());q.CheckDances();Check(q.danceIssues.Single().Contains("disabled"));
+ api.state=new(true,new(){["Dance"]=["Alt"]});q.CheckDances();Check(q.danceIssues.Single().Contains("Option not selected"));
+ api.state.Options["Dance"].Add("Base");q.CheckDances();Check(q.danceIssues.Single().Contains("currently wins"));
+ api.state.Options.Clear();q.CheckDances();Check(q.danceIssues.Single().Contains("currently wins")&&api.Adds==0);
+ api.state=new(true,null);Check(q.DanceReason(q.beeA).Contains("Could not"));api.state=null;
+ Hit(q.ShowRun,"Show details");Hit(q.ShowRun,"Hide details");
  Hit(q.ShowRun,"Recheck dances");Hit(q.ShowRun,"Prepare selected dances");
  Check(q.PairMode&&q.PairChecked,q.feedback+q.labInfo+q.pairTiming+q.pairHosts);
  q.PrepareSlots(0);Check(!q.lab.Applied);

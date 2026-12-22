@@ -150,6 +150,12 @@ For example, if two active performances use the same movement name with differen
 5. Check **Advanced details** if two options look identical. Compare the pack, animation, file and race IDs. Enter a manual ID only if you know the correct one.
 6. Choose **Save changes**. Existing blocks retain their IDs. Check the block you plan to perform and relink it if necessary.
 
+### Keep movement notes
+
+Carrie suggested keeping reminders beside each movement. Open the movement, type a note such as “Intro lasts 8 seconds. Start on the second beat.” and choose **Save changes**. In Motif Sets, look for **Notes** on the movement row and hover over the name to read it. The compact movement picker also shows notes on hover.
+
+Notes belong to the library entry. They never change playback timing. To remove a note, clear the field and save. **Reset to defaults** keeps the note.
+
 ### Mark a movement as a dance
 
 Motif recognizes Hum through its game emote mapping. If a replacement is missing, open **Movement Library → Mod packs**, enable **All animations**, find the option and open its editor. Check **Mark as dance** and choose **Save changes**. Turn All animations off to verify. Hidden options still stay hidden.
@@ -474,6 +480,10 @@ Drag the bottom seek bar and release to jump. Motif selects the movement for tha
 ## Emote Replacements
 
 Open **Run set** to check which files Penumbra resolves for linked dance loops. A warning can mean a disabled mod, a different option or a higher priority mod on any listed character path. After changing Penumbra, click **Recheck dances**. Check unsupported animations and unlinked emotes manually.
+
+In **Run Set**, choose **Show details** under **Performance readiness** to see why a linked animation needs attention. Motif checks the file Penumbra resolves first. If it differs, Motif checks saved pack settings for disabled mods and unselected options. Choose **Recheck dances** after making changes in Penumbra. Unlinked blocks are outside this check.
+
+Replacement candidates still need verification. For animations marked for manual review, choose the option in Penumbra yourself. Motif does not switch saved pack options.
 
 For example, if your chosen Hum loop loses to another mod, choose **Prepare selected dances**. Review the listed loops and confirm your dedicated collection before preparing. Motif uses temporary file redirects and restores them when stopped. Your permanent mod settings stay untouched. **Perform in game** uses your current collection as it stands.
 

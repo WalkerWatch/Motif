@@ -535,6 +535,8 @@ test.free=true;test.ToggleShuffle(true);var pool=new[]{"A","B","C","D"};string c
  sealed class MockRedirect(string root):IRedirect{
  public Guid Collection=Guid.NewGuid();
  public Dictionary<string,string> Map=new();
+ public PackState state;
+ public PackState Settings(string pack)=>state;
  public int Adds,Removals;
  public bool failRemove,badResolve,reject;
  public string owner;

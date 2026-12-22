@@ -340,10 +340,16 @@ public static unsafe void Boundary(string root,string mode){
  if(channel=="Penumbra.GetCollectionForObject.V5")return (mode!="collectionInvalid",true,(id,"Dancer"));
  if(channel=="Penumbra.GetCollection")return mode=="collectionAbsent"?null:(mode=="collectionDefault"?id:Guid.NewGuid(),"Standard");
  if(channel=="Penumbra.GetModDirectory")return mode=="collectionBlank"?" ":mode=="collectionMissing"?Path.Combine(root,"unknown"):root;
+ if(channel=="Penumbra.GetCurrentModSettings.V5"){
+ Check((Guid)a[0]==id&&!(bool)a[3]);
+ (bool,int,Dictionary<string,List<string>>,bool)? data=(true,0,new(),false);
+ return ((string)a[1]=="missing"?1:0,(string)a[1]=="unset"?null:data);}
  if(channel=="Penumbra.ResolvePlayerPath")return "resolved";
  Check((Guid)a[1]==id&&(int)a[^1]==LabPriority&&a[0].Equals("Test"),"redirect parameters");
  return channel=="Penumbra.AddTemporaryMod.V5"?3:4;});});
  var redirect=new PenumbraRedirect(api);
+ Check(redirect.Settings("missing")==null);
+ if(mode=="collectionValid")Check(redirect.Settings("mod").Enabled&&!redirect.Settings("unset").Enabled);
  try{
  var c=redirect.Context();Check(mode=="collectionValid"&&c.Id==id&&c.Folder==root&&c.Name=="Dancer");
  Check(redirect.Add(id,"Test",new())==3&&redirect.Remove(id,"Test")==4&&redirect.Resolve("test")=="resolved");}
