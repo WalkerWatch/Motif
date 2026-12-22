@@ -701,6 +701,16 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.autoIds=new(){["c"]=174};p.links["d"]=new(70000,"Blocked",5,false);
  p.measured=new(StringComparer.OrdinalIgnoreCase);p.measured[b]=0;
  p.quickMusic=false;p.quickMinutes=1;p.quickSeconds=19;
+ p.quickDraft=r;Hit(p.QuickPanel,"2 min##minimum");Check(p.quickMinSeconds==120&&p.quickDraft==null);
+ ExpectIO(()=>p.GenerateQuick());
+ p.links["b"]=new(216,"Long",120,false);p.links["a"]=new(216,"Short",119.999f,true);
+ var filtered=p.GenerateQuick();Check(filtered.Moves.Single().SourceKey=="b"&&filtered.Moves[0].Length==79000,"known pass, shorter block");
+ p.quickMinSeconds=121;Check(p.QuickPool().Length==0);
+ p.measured[b]=122;Check(p.QuickPool().Single().SourceKey=="c","cached loop");
+ p.quickStandard=true;ExpectIO(()=>p.GenerateQuick());p.quickStandard=false;
+ foreach(int preset in new[]{1,3,5}){Hit(p.QuickPanel,preset+" min##minimum");Check(p.quickMinSeconds==60*preset);}
+ Hit(p.QuickPanel,"Any length");Check(p.quickMinSeconds==0);
+ p.links["a"]=new(216,"Named",30,true);p.links["b"]=new(216,"Alternate",0,false);p.measured[b]=0;
  var dj=p.GenerateQuick();
  Check(dj.Valid()&&dj.NoSong&&dj.Moves.Length==2&&dj.Length==79000&&dj.Moves.Select(x=>x.Id).Distinct().Count()==2&&dj.Moves.Single(x=>x.Id==216).SourceKey=="a");
  p.links["a"]=new(216,null,30,true);ExpectIO(()=>p.GenerateQuick());p.links["a"]=new(216,"Named",30,true);

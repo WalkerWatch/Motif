@@ -188,6 +188,8 @@ Open **Motif Sets → Quick Motif Set**. Choose **15 min**, **20 min**, **30 min
 
 For a 20-minute show with a DJ, select **20 min → Live DJ → Standard dances → Generate set**. For a show with your own music, keep trimming enabled to fill the slot. Disable trimming to use only whole tracks. If the songs finish early, the dances finish with them. The optional final fade lasts up to three seconds. Source files stay unchanged.
 
+**Minimum animation length** defaults to **Any length**. Choose 1, 2, 3 or 5 minutes, or type a custom minimum in seconds (for example, 90 for a minute and a half). A two-minute minimum requires a known pass of at least 120 seconds. Short loops and unknown lengths are skipped. Choose **Any length** for Standard dances. A qualifying animation can still be cut short to fit the set.
+
 Small libraries can repeat. Quick sets use fixed durations at normal speed, favor known loops and use 45 seconds as a starting point for unknown loops. The final dance fills the remaining time. Select a block to change its timing mode. If no songs appear, let indexing finish and check for missing files. If no dances qualify, check your mappings or try **Standard dances**.
 
 ### Find a saved routine

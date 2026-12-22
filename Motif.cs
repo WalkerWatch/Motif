@@ -5474,7 +5474,18 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  return opened;
  }
  bool quickOpen,quickMusic=true,quickStars,quickStandard,quickTrim=true,quickFade=true;
- int quickMinutes=15,quickSeconds;
+ int quickMinutes=15,quickSeconds,quickMinSeconds;
+ void QuickMinimum(){
+ Gap(4);Tint("Minimum animation length",Violet);
+ if(StudioAction("Any length",120,quickMinSeconds==0))quickMinSeconds=0;
+ foreach(int minutes in new[]{1,2,3,5}){
+ JoinRow(86);
+ if(StudioAction(minutes+" min##minimum"+minutes,86,quickMinSeconds==minutes*60))quickMinSeconds=minutes*60;
+ }
+ ImGui.SetNextItemWidth(110*s);ImGui.InputInt("Custom minimum (seconds)",ref quickMinSeconds,0);
+ quickMinSeconds=Math.Clamp(quickMinSeconds,0,3600);
+ ImGui.TextWrapped("Use 0 for any length. A minimum checks one known animation pass. Blocks can still end earlier.");
+ }
  Guid quickPlaylist;
  Routine quickDraft;
  string quickNote="";
@@ -5512,11 +5523,15 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  return clips.ToArray();
  }
  Move[] QuickPool(){
+ if(quickStandard&&quickMinSeconds>0)throw new IOException("Standard dances have no measured length. Choose Any length or switch to All dances.");
  if(quickStandard)return DanceHosts.Where(h=>Available(h.Id)).Select(h=>new Move(h.Id,h.Name,0,45000)).ToArray();
  if(scan!=null)throw new IOException("Movement scan in progress. Try again when it finishes.");
  // Pick only one variant per unlocked emote. Active mods decide what plays.
  var groups=BrowserItems().Where(x=>!quickStars||links.GetValueOrDefault(x.Key)?.Star==true)
- .Where(DanceMatch).GroupBy(EffectiveId).Where(g=>g.Key is >0 and <=65535&&Available((ushort)g.Key));
+ .Where(DanceMatch)
+ // Filter before grouping so a short variant cannot hide a qualifying one.
+ .Where(x=>quickMinSeconds==0||LoopMillis(Measure(x.Source.File,links.GetValueOrDefault(x.Key)?.Seconds??0))>=quickMinSeconds*1000)
+ .GroupBy(EffectiveId).Where(g=>g.Key is >0 and <=65535&&Available((ushort)g.Key));
  var pool=new List<Move>();
  foreach(var g in groups){
  var item=g.OrderByDescending(x=>links.GetValueOrDefault(x.Key)?.Seconds>0).ThenBy(x=>Random.Shared.Next()).First();
@@ -5532,6 +5547,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  var audio=QuickAudio(target);
  int end=quickMusic?audio.Sum(c=>c.Ms):target;
  var pool=QuickPool();
+ if(pool.Length==0&&quickMinSeconds>0)throw new IOException("No unlocked dances match the minimum. Check loop lengths in Movement Library or lower the minimum.");
  if(pool.Length==0)throw new IOException("No matching unlocked dances. Try all dances, check your mappings or choose Standard dances.");
  Random.Shared.Shuffle(pool);
  var moves=new List<Move>();int at=0;
@@ -5550,7 +5566,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(StudioAction("< Sets")){quickOpen=false;return;}
  Gap();Title("Quick Motif Set",1.25f);
  ImGui.TextWrapped("Pick your time and soundtrack. Generate a draft, then make it your own.");
- var before=(quickMinutes,quickSeconds,quickMusic,quickPlaylist,quickStars,quickStandard,quickTrim,quickFade);
+ var before=(quickMinSeconds,quickMinutes,quickSeconds,quickMusic,quickPlaylist,quickStars,quickStandard,quickTrim,quickFade);
  Gap();Tint("1   /   How long is your slot?",Mint);
  foreach(int n in new[]{15,20,30}){
  if(n!=15)JoinRow(106);
@@ -5577,7 +5593,8 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  JoinRow(130);if(StudioAction("Favorites",130,quickStars)){quickStars=true;quickStandard=false;}
  JoinRow(176);if(StudioAction("Standard dances",176,quickStandard)){quickStandard=true;quickStars=false;}
  ImGui.TextWrapped("Uses unlocked emotes at normal speed. Active mods determine the dance you see. Songs and dances can repeat to fill your time.");
- if(!before.Equals((quickMinutes,quickSeconds,quickMusic,quickPlaylist,quickStars,quickStandard,quickTrim,quickFade))){quickDraft=null;quickNote="";}
+ QuickMinimum();
+ if(!before.Equals((quickMinSeconds,quickMinutes,quickSeconds,quickMusic,quickPlaylist,quickStars,quickStandard,quickTrim,quickFade))){quickDraft=null;quickNote="";}
  Gap();if(StudioAction(quickDraft==null?"Generate set":"Regenerate",165,true)){
  try{quickDraft=GenerateQuick();quickNote="";}
  catch(IOException ex){quickNote=ex.Message;quickDraft=null;}
