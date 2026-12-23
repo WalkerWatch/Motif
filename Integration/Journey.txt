@@ -667,22 +667,38 @@ public static unsafe void Journey(string root,string mode,string dll){
  api.rejectPack=true;Prep();Check(!q.lab.Applied&&q.packNotice.Contains("reserve"));api.rejectPack=false;
  Hit(q.ShowRun,"Prepare temporary pack settings");Check(q.labPhase==20&&api.activeKey>0,q.packNotice);
  Frame(q.SetPage);q.LabTick(100,true);Check(draws==0);q.LabTick(Environment.TickCount64+9000,true);
- Check(!q.lab.Applied&&api.activeKey==0&&draws==0);
+ Check(q.labPhase==20&&api.Adds==1&&api.Map[d.Paths.First()]==d.File,"Expected a verified temporary loop override before returning to Review");
+ Check(api.lastChange.Priority<LabPriority);
+ q.PackTick(q.labDue-1,true);Check(q.labPhase==21&&draws==1);
+ q.RestoreLab("Stopped by user");Check(!q.lab.Applied&&api.activeKey==0&&api.Removals==1);draws=0;
+ Prep();api.badResolve=true;q.PackTick(5000,true);q.PackTick(10000,true);api.badResolve=false;
+ Check(!q.lab.Applied&&api.activeKey==0&&draws==0&&!q.feedback.Contains("Emote Replacements"));
+ Check(q.feedback.Contains("Set did not start")&&q.feedback.Contains(d.Paths.First()),"missing preparation reason and game path on Review");
+ q.feedback="";q.CheckDances();Check(q.packReturn.Contains(d.Paths.First()));
+ Hit(q.PackReturnNotice,"Dismiss preparation notice");Check(q.packReturn=="");
+ Prep();api.reject=true;q.PackTick(5000,true);api.reject=false;
+ Check(!q.lab.Applied&&q.packReturn.Contains("declined"));
+ Prep();q.lab.Active["other"]="expected";Resolve();q.PackTick(5000,true);Check(!q.lab.Applied&&q.packReturn.Contains("other"));
+ Prep();q.lab.Active["other"]="other";
+ var gold=d.Paths.First().Replace("dance16_loop","dance04_loop");
+ q.lab.Active[gold]=gold;
+ q.PackTick(5000,true);Check(!api.Map.ContainsKey(gold));q.RestoreLab("cancel");
  void Ready(){
  Prep();Check(q.labPhase==20,q.packNotice);Resolve();q.LabTick(100,true);Check(q.labPhase==21);
  q.LabTick(200,false);q.LabTick(3700,true);Check(q.labPhase==22,q.feedback);}
- Ready();q.LabTick(130000,true);Check(!q.lab.Applied&&draws==2);
+ Ready();q.LabTick(130000,true);Check(!q.lab.Applied&&draws==2&&q.packReturn.Contains("expired"));Frame(q.SetPage);
  Prep();q.LabTick(5,false);Check(!q.lab.Applied);
  Prep();q.visible=false;q.LabTick(1,true);q.visible=true;Check(!q.lab.Applied);
  Prep();q.page=9;q.LabTick(1,true);q.page=10;Check(!q.lab.Applied);
- Ready();q.labDue=Environment.TickCount64+120000;q.live=42;Frame(q.SetPage);q.live=0;Hit(q.SetPage,"Stop and restore");Check(!q.lab.Applied);
+ Ready();q.labDue=Environment.TickCount64+120000;q.live=42;Frame(q.SetPage);q.live=0;Hit(q.SetPage,"Stop and restore");Check(!q.lab.Applied&&q.packReturn.Contains("Stopped by user"));
  Ready();q.labDue=Environment.TickCount64+120000;api.badResolve=true;Hit(q.SetPage,"Start prepared set");api.badResolve=false;Check(!q.hearing&&!q.lab.Applied);
  Ready();q.labDue=Environment.TickCount64+120000;q.preparedFrom=single.Length;Hit(q.SetPage,"Start prepared set");Check(!q.hearing&&!q.lab.Applied);
  Ready();q.labDue=Environment.TickCount64+120000;Hit(q.SetPage,"Start prepared set");Check(q.hearing&&q.labPhase==23,q.feedback);
+ q.JumpSet(100);Check(q.hearing&&q.sequence==q.preparedRun&&q.head==100,q.feedback);
  Frame(q.SetPage);q.LabTick(q.lastContextCheck+20,true);q.LabTick(q.lastContextCheck+501,true);Check(q.hearing);
- q.Stop();q.LabTick(1,true);Check(!q.lab.Applied&&api.activeKey==0);
+ q.Stop();q.LabTick(1,true);Check(!q.lab.Applied&&api.activeKey==0&&q.packReturn=="");
  Prep();q.labPhase=23;q.hearing=true;q.sequence=null;q.LabTick(0,true);Check(!q.lab.Applied);
- Prep();api.deny=true;q.RestoreLab("test");Check(q.lab.Applied&&q.feedback.Contains("Restore pending"));Prep();Check(q.packNotice.Contains("Restoration pending"));
+ Prep();api.deny=true;q.RestoreLab("test");Check(q.lab.Applied&&q.feedback.Contains("Restore pending"));Frame(q.PackReturnNotice);Prep();Check(q.packNotice.Contains("Restoration pending"));
  var recovery=new RedirectSession(api,Path.Combine(dir,"recovery.json"));recovery.Load();
  api.deny=false;api.clearCode=255;Check(!recovery.Restore());api.clearCode=0;Check(recovery.Restore()&&api.activeKey==0);
  recovery.Ticket=new LabTicket(id,Guid.NewGuid()){Packs=["Test"]};Check(!recovery.Restore());
@@ -721,6 +737,17 @@ public static unsafe void Journey(string root,string mode,string dll){
  var pair=PairFixture(q);var move=new Move(103,"Ball",24000,2000){SourceKey=native.Key};
  q.work=pair with{Audio=[],DanceOnly=true,Moves=[..pair.Moves,move,move with{At=26000}]};
  var route=RoutePair(q.work,q.beeOptions);
+ // Exercise the countdown's silent-clock sequence using two files on one
+ // source emote and an unrelated native dance. Routing must leave speed keys intact.
+ var routedRun=new Sequence(route.Routed,0,false,Intervention.Stop,108){SlotStartup=true};
+ var baseRun=new Sequence(q.work,0,false,Intervention.Stop,108);
+ var sentHosts=new List<int>();int seenHost=108;
+ foreach(int ms in new[]{0,100,6000,8000,8100,10000,14000,16000,16100,24000,24100}){
+    Check(routedRun.Speed.Value(ms)==baseRun.Speed.Value(ms),"speed changed after routing");
+    routedRun.Step(ms,seenHost,6000L+ms,emote=>{sentHosts.Add(emote);seenHost=emote;return true;});
+ }
+ Check(sentHosts.SequenceEqual(new int[]{216,route.Used[0].Id,216,103})&&route.Used[0].Id!=216,"unexpected replacement cues");
+ Check(!routedRun.Suspended&&routedRun.Starts.SequenceEqual(baseRun.Starts)&&pair.Moves.All(m=>m.Id==216),"routing changed timing or saved emotes");
  void PrepareMixed(){
  q.pendingPair=route;q.live=108;q.VerifyPair();q.labConsent=true;q.PrepareSlots(0);}
  PrepareMixed();Frame(q.PairPanel);
@@ -924,6 +951,9 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.worldNames=["Alpha","Beta"];Hit(p.AddressFields,"##world");Hit(p.AddressFields,"Beta");
  Hit(p.AddressFields,"##district");Hit(p.AddressFields,"Mist");p.ward="30";p.plot="60";Check(p.Route(p.Destination())=="/li Beta mist 30 60");return;}
  if(mode=="modeCombo"){
+ Check(ModeTips.Length==ModeLabels.Length);
+ for(int i=0;i<ModeLabels.Length;i++)Check(ModeTips[i].StartsWith(ModeLabels[i]+"\n",StringComparison.Ordinal));
+ Check(ModeTips[1].Contains("full pose")&&ModeTips[2].Contains("private room")&&ModeTips[3].Contains("outside the room"));
  p.OpenSet(r);Hit(p.CompatibilitySetup,"##performanceMode");Hit(p.CompatibilitySetup,ModeLabels[1]);Check(p.RunMode==1);return;}
  if(mode is "quickSet" or "quickMusic" or "setNew" or "setFind" or "setMore" or "setRemove" or "setUndo" or "setSave"){
  p.page=10;
@@ -1288,6 +1318,26 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.all=true;Hit(p.Browse,"Pack   ");Hit(p.Browse,"First   ");Hit(p.Browse,"small:Hide##0");Frame(p.Browse);
  Check(p.prefs.Exclusions.Count==1&&p.cached.Count==1&&p.group=="First");Hit(p.Browse,"Groups");Hit(p.Browse,"small:Hide##0");Frame(p.Browse);
  Check(p.prefs.Exclusions.Count==2&&p.group==""&&p.cached.Count==1);return;}
+ if(mode=="miniConsistency"){
+ width=405;p.page=10;p.OpenSet(r);p.StartSilence(500);p.miniSet=true;
+ var run=p.sequence=new Sequence(r,0,false,Intervention.Stop,0);
+ run.Current=0;run.Next=1;
+ int effects=0;
+ Action shared=()=>p.DrawMiniSet(MiniAudio.PlayerSync,()=>effects++);
+ Action local=()=>p.DrawMiniSet(MiniAudio.Local,null);
+ V[] Centers(Action draw){
+ Frame(draw);Frame(draw);
+ return new[]{"Pause","Stop","Open studio"}.Select(name=>widgets.Single(x=>x.Name==name).Center).ToArray();
+ }
+ var positions=Centers(p.MiniSetBody);
+ Check(widgets.All(w=>w.Name!="Unmute"),"silent set has no local mute");
+ Check(positions.SequenceEqual(Centers(shared))&&effects==2,"PlayerSync transport moved");
+ Check(widgets.All(w=>w.Name!="Unmute"),"shared audio should use XIV volume");
+ Check(positions.SequenceEqual(Centers(local)),"local transport moved");
+ Hit(shared,"Pause");Check(!p.paused&&p.hearing,"shared pause must be disabled");
+ Hit(shared,"Open studio");Check(!p.miniSet&&p.hearing&&p.sequence==run);
+ p.MinimizeSet();Hit(shared,"Stop");Check(!p.hearing&&p.sequence==null);
+ return;}
  if(mode is "transportTrial" or "transportSilent" or "transportCancel" or "transportInvalid"){
  bool rehearsal=mode=="transportTrial",silent=mode=="transportSilent";
  p.OpenSet(silent?r with{Audio=[],DanceOnly=true}:r);p.page=10;p.prefs.ShowMovementLab=true;p.tryGroup=rehearsal;
@@ -1300,7 +1350,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.MinimizeSet();Check(p.miniSet);Hit(p.MiniSetBody,"Pause");Check(p.paused);
  seq.Suspended=true;seq.SpeedBlocked=true;Hit(p.MiniSetBody,"Music only");Check(!p.paused&&seq.Suspended);
  Hit(p.MiniSetBody,"Pause");Hit(p.MiniSetBody,"Resume cues");Check(!p.paused&&!seq.Suspended);
- if(silent){Hit(p.MiniSetBody,"Unmute");Check(!p.muted);Hit(p.MiniSetBody,"Mute");Check(p.muted);}
+ if(rehearsal){Hit(p.MiniSetBody,"Unmute");Check(!p.muted);Hit(p.MiniSetBody,"Mute");Check(p.muted);}
  seq.Current=0;seq.Next=seq.Cues.Length;Hit(p.MiniSetBody,"Open studio");Check(!p.miniSet&&p.hearing);
  p.MinimizeSet();Hit(p.MiniSetBody,"Stop");Check(!p.hearing&&p.sequence==null);
  Hit(p.MiniSetBody,"Open studio");Check(!p.miniSet);return;}
@@ -1508,7 +1558,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  q.beeOptions=null;q.library=new(){q.beeA,q.beeB};q.labResult="Restored";Hit(q.BeeLab,"Check pair");Check(q.testCollection!=Guid.Empty);
  Hit(q.BeeLab,"check:I confirm");Hit(q.BeeLab,"Start 24");Check(q.labPhase!=0,q.labInfo);
  q.labPhase=2;Frame(q.BeeLab);Hit(q.BeeLab,"Restore original");Check(q.labPhase==0);
- using var noPlayer=WithServices(Path.Combine(root,"rate"),new());Hit(noPlayer.RatePage,"75%");Check(noPlayer.ratePercent==75);
+ using var noPlayer=WithServices(Path.Combine(root,"rate"),new());Hit(noPlayer.RatePage,"75%");Check(noPlayer.ratePercent==75);Hit(noPlayer.RatePage,"Enable Compatible Sync for this test");noPlayer.labPose=new Bridge();Frame(noPlayer.RatePage);noPlayer.labPose=null;Hit(noPlayer.RatePage,"Freeze");Check(noPlayer.ratePercent==0);
  Hit(noPlayer.RatePage,"Apply for");Check(!noPlayer.rateActive);noPlayer.rateTimeline=1;noPlayer.rateActive=true;Frame(noPlayer.RatePage);
  noPlayer.matchedSlot=true;Hit(noPlayer.RatePage,"Restore speed");Check(!noPlayer.rateActive);return;}
  if(mode=="loopSwitch"){
@@ -1892,7 +1942,13 @@ public static unsafe void Journey(string root,string mode,string dll){
  Check(p.Measure("",0)==0&&p.Measure(null,0)==0);return;}
  if(mode=="keyCancel"){
  p.OpenSet(r);p.EditSpeed(-1,500);Hit(p.SpeedInspector,"Cancel");Check(!p.speedEdit&&p.work==r);
- p.EditSpeed(-1,500);p.keySmooth=false;Hit(p.SpeedInspector,"Add key");Check(p.work.Speeds.Length==1);return;}
+ p.EditSpeed(-1,500);p.keySmooth=false;Hit(p.SpeedInspector,"Freeze");Hit(p.SpeedInspector,"Add key");Check(p.work==r&&p.feedback.Contains("resume key"),p.feedback);
+ p.EditSpeed(-1,4500);Hit(p.SpeedInspector,"100%");Hit(p.SpeedInspector,"Add key");
+ p.EditSpeed(-1,3500);Hit(p.SpeedInspector,"Freeze");Hit(p.SpeedInspector,"Add key");
+ Check(p.work.Moves[1].Length==3000,p.feedback);
+ var frozen=JsonSerializer.Deserialize<Routine>(JsonSerializer.Serialize(p.work));
+ Check(frozen.Valid()&&frozen.Speeds.SequenceEqual(new SpeedKey[]{new(3500,0),new(4500,100)}));
+ p.work=frozen;Frame(()=>p.SetTimeline());return;}
  if(mode=="guardShelf"){
  var q=MappedFixture(root);q.allSetAnimations=true;q.OpenSet(r);q.library=q.LibraryItems().ToList();
  foreach(var item in q.library)q.links[item.Key]=new(216,"",5,false);

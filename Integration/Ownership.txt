@@ -195,6 +195,16 @@ public static unsafe void SlotLifecycle(string root,string mode,string dll){
  if(mode=="labNoIds")f.Lines=[];else f.Rates=mode=="labNoRates"?[]:[1f];
  p.SetRate(75);
  Check(f.Sent.Count==0&&!p.rateActive&&p.rateNote==(mode=="labShortRates"?"No active timeline. Wait for the dance loop.":"No timeline slots available."));return;}
+ if(mode=="labFreeze"){
+ p.SetRate(0);p.RateTick();Check(p.rateActive&&f.Rates[2]==0);
+ p.SetRate(1);Check(f.Rates[2]==.01f);
+ p.SetRate(200);Check(f.Rates[2]==2);
+ p.SetRate(0);p.rateEnd=0;p.RateTick();Check(!p.rateActive&&f.Rates[2]==1);
+ p.SetRate(0);p.EndRate("restore");Check(f.Rates[2]==1);
+ var freezeSet=EditFixture() with{Speeds=[new(0,0),new(2000,100)]};
+ var freezing=new Sequence(freezeSet,0,false,p.intervention,0){Expected=216};
+ p.head=1000;p.FollowSpeed(freezing);Check(f.Rates[2]==0&&p.setSpeed);
+ p.head=2000;p.FollowSpeed(freezing);Check(f.Rates[2]==1&&!p.rateActive);return;}
  if(mode=="labStart")f.Rates[2]=1.3f;
  if(mode=="labBusy")p.labPhase=1;
  if(mode=="labMissing")f.Missing=true;
