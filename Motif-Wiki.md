@@ -1,6 +1,6 @@
 # Motif user guide
 
-**0.8.5.1 · Alpha · By Cilian**
+**0.8.5.2 · Alpha · By Cilian**
 
 Type `/motif` to open Studio and type it again to close. During set playback, closing Studio switches to the mini player. Type `/motif` again to restore Studio. Start with the thing you want to do tonight. If you’re trying the plugin for the first time, you can rehearse a short set using only the included music and two standard emotes.
 
@@ -22,7 +22,7 @@ Type `/motif` to open Studio and type it again to close. During set playback, cl
 
 1. Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.
 2. For a manual development build, extract the **plugin ZIP** into a dedicated folder. Keep the files together. Add the extracted `Motif.dll` to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.
-3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.8.5.1. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
+3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.8.5.2. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
 4. Before changing versions, [back up your library](#backup-and-recovery). If you use a manual build, keep the last working folder until you verify the new one.
 
 ### Choose what you need
@@ -442,6 +442,8 @@ Back up sets.json before downgrading. Older builds may reject a library that inc
 
 **Waiting for your first dance?** If your character changes idle poses during the lead-in, Motif may report a movement change and stop. Set your XIV idle pose delay longer than the wait to the first dance, or start at the first cue. Motif leaves your game settings alone.
 
+In Guided, choose **3 Review**. In Studio, choose **Review set** below the timeline. Both show the movement order, start and end times, and the same playback options. Choose what happens if you change or cancel a dance. For example, **Pause set** holds your place until you resume. In Studio, choose **Back to editing** to return to the movement tools.
+
 **Run set** starts from the playhead. Choose **Return to start** for the whole routine. Check the first cue and any quick-change warning.
 
 | Choice | What happens |
@@ -456,7 +458,7 @@ Use rehearsal to test cue order without triggering emotes. **Perform in game** i
 
 In **Settings**, adjust **Mini Player background opacity** from 30% to 100%. Move the player where you want it, then enable **Lock Mini Player position**. Unlock it to move it again. The cue countdown turns violet at five seconds and amber at two.
 
-For automatic switching, enable **Open Mini Player when the first live dance starts** in **Settings** or the **Run set** dialog. This preference starts off and is saved across sessions. During a live run, including emote replacements, the controller opens once the first dance is confirmed. Rehearsal and preview stay in Studio. If you return to Studio, later cues leave it open.
+For automatic switching, enable **Open Mini Player when the first live dance starts** in **Settings** or under **Playback** on the Review page. This preference starts off and is saved across sessions. During a live run, including emote replacements, the controller opens once the first dance is confirmed. Rehearsal and preview stay in Studio. If you return to Studio, later cues leave it open.
 
 During a set preview, rehearsal or performance, click **Mini Player** in the center of the bottom controls or type `/motif live`. Closing the main Studio window during set playback also switches to the mini player. Drag its title bar to move it.
 
@@ -489,7 +491,7 @@ Run Set stays open when you click outside it. Use **Close Run Set** or **Cancel*
 
 Rescan the Movement Library after updating. Open **Run set** and review the packs under bundled music. Choose **Silence music** (default), **Keep settings**, or, for a set without a soundtrack, **Use dance music**. These choices take effect when you **Prepare temporary pack settings**. Use a dedicated character collection. A music checkbox can also control related effects and animation timing for the whole pack.
 
-Motif recognizes specific Music or BGM selectors and checkboxes. Check ambiguous packs and sounds without a switch manually. Motif does not replace sound files. For **Silence music**, preparation checks that Penumbra no longer redirects the recognized sound paths. A remaining redirect stops preparation and identifies the pack and sound path. Listen for any additional audio. Use **Keep settings** for direct playback. Emote Replacements and testing a dance separately use the current music settings.
+Motif recognizes specific Music or BGM selectors and checkboxes. Check ambiguous packs and sounds without a switch manually. Motif does not replace sound files. For **Silence music**, preparation checks that Penumbra no longer redirects the recognized sound paths. A remaining redirect stops preparation and identifies the pack and sound path. Listen for any additional audio. Use **Keep settings** for direct playback. **Prepare selected dances** and **Emote Replacements** also apply **Silence music** to recognized enabled packs during **Prepare slots and redraw**. The check includes linked dances outside the replacement slots. Motif preserves the pack priority and other options. Stop restores temporary changes. Other music modes and separate dance tests use the current music settings.
 
 For a two-player test, use one dance with bundled music and no Motif soundtrack. Leave Motif Live disconnected.
 
@@ -540,7 +542,7 @@ Both *Verse* and *Chorus* replace Bee’s Knees. If you use ordinary playback, y
 
 ## Choose how to share a performance
 
-Open **Run set** and choose **Performance mode**. Start with **Local** for a first run. If you already created a room, choose **Close room and change mode** before switching. Rehearsal stays local. Ordinary in-game emotes and any other sync plugins still work independently.
+Each time you open **Run set**, **Compatible Sync** is selected under **Sharing**. Pose sharing requires your permission on each run. Choose **Use Local instead** to perform without sharing through Motif. If you already created a room, choose **Close room and change mode** before switching. Rehearsal stays local. Ordinary in-game emotes and any other sync plugins still work independently.
 
 | Performance mode | Who hears the music? | Who gets dance timing? |
 | --- | --- | --- |
@@ -779,6 +781,8 @@ Open **About Motif** below Settings to check the installed version, read the cre
 With thanks to Yuuki S., Sebastriel S., and anyone who has ever heard a song and been unable to stop themselves from moving.
 
 ## Release notes
+
+**0.8.5.2 Alpha** moves playback preferences to Review, preselects Compatible Sync with per-run consent and applies Silence music during Emote Replacements.
 
 **0.8.5.1 Alpha** keeps Run Set open on outside clicks and checks for remaining music redirects during temporary preparation.
 

@@ -454,6 +454,7 @@ public sealed class JourneyTests
     [InlineData("soundcheck")]
     [InlineData("temporaryPacks")]
     [InlineData("movementNotes")]
+    [InlineData("slotMusic")]
     [InlineData("runCheck")]
     [InlineData("expressions")]
     [InlineData("songFades")]
