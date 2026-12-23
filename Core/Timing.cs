@@ -68,7 +68,8 @@ public sealed partial class Plugin {
  static double FitRate(Move m)=>100d*SourceMs(m)/m.Length;
  internal static int PassLength(Curve curve,int at,int source){
  if(at<0||source<=0)return 0;
- int lo=0,hi=(int)Math.Min(int.MaxValue-at,4L*source);
+ // Holds can last arbitrarily long. A pass must finish within the remaining set clock.
+ int lo=0,hi=int.MaxValue-at;
  if(curve.Elapsed(at,at+hi)+1e-6<source)return 0;
  while(lo<hi){int mid=lo+(hi-lo)/2;if(curve.Elapsed(at,at+mid)+1e-6>=source)hi=mid;else lo=mid+1;}
  return lo;
