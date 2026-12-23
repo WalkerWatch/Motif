@@ -612,7 +612,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  q.CheckDances();
  void SetMusic(Dance src){q.byKey[item.Key]=item with{Source=item.Source with{Music=src.Music,OtherAudio=src.OtherAudio}};q.CheckDances();}
  SetMusic(meta["Many"]);Frame(q.ShowRun);Check(q.manualAudio.Count==1);
- SetMusic(multi);Check(q.musicPacks.Count==1&&q.danceIssues.Count==0);
+ SetMusic(multi);Check(q.musicPacks.Count==1&&q.danceIssues.Count==0);Hit(q.ShowRun,"Show details");Frame(q.ShowRun);Hit(q.ShowRun,"Hide details");
  Hit(q.ShowRun,"Check PlayerSync target");Frame(q.ShowRun);Check(q.playerSyncResult.Contains("unavailable"));
  Hit(q.ShowRun,"Keep settings");Frame(q.ShowRun);Check(q.musicMode==0);
  Hit(q.ShowRun,"Use dance music");Frame(q.ShowRun);Check(q.musicMode==2);
@@ -700,6 +700,36 @@ public static unsafe void Journey(string root,string mode,string dll){
  Hit(q.MappingSteps,"Reset to defaults");Check(q.movementNotes==text);
  q.movementNotes="draft";Hit(q.MappingSteps,"Cancel");q.PickMovement(item);Check(q.movementNotes==text);
  q.movementNotes="";Check(q.SaveMapping()&&q.MovementNote(item.Key)=="");return;}
+ if(mode=="slotMusic"){
+ var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"slotMusic")).FullName);
+ var api=(MockRedirect)q.penApi;const string group="Music [ BGM ]",sound="sound/nm.scd";
+ api.state=new(true,new(){[group]=["On"],["Dance"]=["Other"]},37);api.groups[group]=(["On","Off"],0);
+ var musical=q.beeA with{Source=q.beeA.Source with{Music=[new(group,"On","Off",[sound])]}};
+ q.library=[musical,q.beeB];q.byKey=new(){[musical.Key]=musical};q.links[musical.Key]=new(216,"",5,false);
+ q.testUnlock=_=>true;q.hostExists=_=>true;q.redrawPlayer=()=>{};q.unlockCheck=()=>true;
+ q.work=Routine.New("Test") with{DanceOnly=true,Moves=[PairFixture(q).Moves[1]]};
+ q.page=10;q.beeView=false;
+ void Prep(){q.CheckDances();Hit(q.ShowRun,"Prepare selected dances");Frame(q.PairPanel);
+ Check(widgets.Any(x=>x.Name=="Prepare slots and redraw"),"preparation controls missing");
+ q.labConsent=true;q.PrepareSlots(0);}
+ Prep();Check(api.activeKey>0&&q.lab.Ticket.Packs.Contains(musical.PackKey),"slot preparation skipped music override "+q.labInfo);
+ Check(api.lastChange.Options[group].Single()=="Off"&&api.lastChange.Priority==37&&api.lastChange.Options["Dance"].Single()=="Other");
+ api.Map[sound]="still-on.scd";q.LabTick(1,true);Check(q.labPhase==10);q.LabTick(4100,true);
+ Check(api.activeKey==0&&api.Map.Count==0&&q.labInfo.Contains(sound),q.labInfo);
+ api.rejectPack=true;Prep();Check(!q.lab.Applied&&api.Map.Count==0);api.rejectPack=false;
+ Prep();q.LabTick(50,true);q.LabTick(3600,true);Check(q.slotReady,q.labInfo);
+ api.Map[sound]="another.scd";q.triggerBee=true;q.LaunchPair();Check(!q.hearing&&!q.lab.Applied&&api.activeKey==0);
+ api.state=api.state with{Enabled=false};Prep();Check(q.lab.Applied&&api.activeKey==0);q.RestoreLab("Done");
+ api.state=null;Prep();Check(!q.lab.Applied&&q.labInfo.Contains("Rescan"),q.labInfo);
+ q.musicMode=0;Prep();Check(q.lab.Applied&&api.activeKey==0&&q.mutedPaths.Length==0);q.RestoreLab("Done");
+ q.musicMode=1;api.state=new(true,new(){[group]=["On"]});
+ q.work=q.work with{Moves=[q.work.Moves[0],q.work.Moves[0] with{SourceKey=null}]};
+ Check(q.SlotMusic().Length==1);
+ q.work=q.work with{Moves=[q.work.Moves[0]]};Prep();
+ var recovered=new RedirectSession(api,Path.Combine(root,"slotMusic","recovery.json"));recovered.Load();
+ Check(recovered.Ticket.WithSlots&&recovered.Ticket.Packs.Single()==musical.PackKey);
+ api.failRemove=true;Check(!recovered.Restore()&&api.activeKey==0&&recovered.Applied);
+ api.failRemove=false;Check(recovered.Restore()&&api.Map.Count==0&&!recovered.Applied);return;}
  if(mode=="runCheck"){
  var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"runCheck")).FullName);
  var api=(MockRedirect)q.penApi;
@@ -936,7 +966,13 @@ public static unsafe void Journey(string root,string mode,string dll){
  if(mode=="studioTrack"){Hit(studio,"Track Manager");Check(p.rack);Hit(studio,"Close manager");Check(!p.rack);return;}
  if(mode=="studioTiming"){Hit(studio,"Timing");Hit(studio,"+ Marker");Check(p.work.Marks.Length==2);
  Hit(studio,"Movements");Hit(studio,"Timing");Hit(studio,"+ Speed");Check(p.speedEdit);return;}
- if(mode=="studioRun"){Hit(studio,"Run set");Hit(studio,"Rehearse");Check(p.sequence?.Rehearsal==true);p.EndSetAudio();return;}
+ if(mode=="studioRun"){
+ Hit(studio,"Review set");Frame(studio);Check(p.studioReview&&widgets.Any(x=>x.Name=="##onManual"));
+ Hit(studio,"Back to editing");Frame(studio);Check(!p.studioReview&&!widgets.Any(x=>x.Name=="##onManual"));
+ Hit(studio,"Run set");Check(p.RunMode==1&&!p.compatConsent,"expected Compatible Sync without consent");
+ Hit(studio,"Use Local instead");Check(p.RunMode==0&&!p.compatConsent);
+ Hit(studio,"Close Run Set");Frame(studio);Hit(studio,"Run set");Check(p.RunMode==1&&!p.compatConsent);
+ Hit(studio,"Rehearse");Check(p.sequence?.Rehearsal==true);p.EndSetAudio();return;}
  p.chosen=0;p.live=42;Hit(studio,"+ Movement");Hit(studio,mode=="studioCurrent"?"Current emote":"Dance  /");
  Check(p.work.Moves.Length==4);return;}
  if(mode is "labPageSpeed" or "labPageEmote" or "labPageSame" or "labPageSync"){
@@ -1006,7 +1042,9 @@ public static unsafe void Journey(string root,string mode,string dll){
  foreach(int time in new[]{0,1000,5000}){p.head=time;Frame(p.ShowSlotSpeed);p.setSpeed=true;Frame(p.ShowSlotSpeed);p.setSpeed=false;}
  Check(!p.rateActive);return;}
  if(mode=="runOptions"){
- p.OpenSet(r);Hit(p.ShowRun,"##onManual");Hit(p.ShowRun,responses[1]);Check(p.intervention==(Intervention)1);
+ p.OpenSet(r);p.prefs.GuidedSets=true;p.SetStage(2);Action reviewPage=()=>p.EditorBody(false);
+ foreach(Intervention policy in Enum.GetValues<Intervention>()){p.intervention=policy;Frame(reviewPage);}
+ Hit(reviewPage,"##onManual");Hit(reviewPage,responses[1]);Check(p.intervention==(Intervention)1);
  p.work=r with{Moves=[new(0,"unassigned",0,1000)]};Frame(p.ShowRun);Check(widgets.Any(x=>x.Name=="Back to editor"));return;}
  if(mode=="markerLabel"){
  p.OpenSet(r);p.zoomSet=1;p.windowStart=0;V pt=default;
