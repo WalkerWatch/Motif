@@ -1,6 +1,6 @@
 # Motif user guide
 
-**0.8.5.3 · Alpha · By Cilian**
+**0.8.6 · Alpha · By Cilian**
 
 Type `/motif` to open Studio and type it again to close. During set playback, closing Studio switches to the mini player. Type `/motif` again to restore Studio. Start with the thing you want to do tonight. If you’re trying the plugin for the first time, you can rehearse a short set using only the included music and two standard emotes.
 
@@ -22,7 +22,7 @@ Type `/motif` to open Studio and type it again to close. During set playback, cl
 
 1. Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.
 2. For a manual development build, extract the **plugin ZIP** into a dedicated folder. Keep the files together. Add the extracted `Motif.dll` to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.
-3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.8.5.3. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
+3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.8.6. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
 4. Before changing versions, [back up your library](#backup-and-recovery). If you use a manual build, keep the last working folder until you verify the new one.
 
 ### Choose what you need
@@ -391,6 +391,18 @@ Select a dance in Guided or Studio. The timing menu appears under Start, End and
 
 With Ripple off, later movements stay anchored. An overlap with another movement cancels the edit. Make room, choose Fixed duration, or enable Ripple and retry. Undo and Redo cover the whole edit. The music tempo never changes.
 
+### Freeze a dance without pausing the song
+
+In **Timing**, speed keys accept 0–200%. Choose **Fixed duration** for a hold that keeps the next block in place. To hold a pose from 00:10 to 00:13 inside one dance:
+
+1. At 00:13, add a **100%** speed key to resume.
+2. At 00:10, choose **+ Speed → Freeze → Add key**. Leave **Gradual** off for an immediate stop.
+3. Perform locally or with **Compatible Sync**. The song and cue clock continue through the hold.
+
+For a softer stop, start the Freeze key at 00:08 with a two-second ramp. **Reset at next movement** clears the hold when the next movement begins. Otherwise the speed carries forward until another key changes it.
+
+**Full animation** needs a later resume key to complete a frozen pass. Add that key first and leave room for the longer block. **Fit to block** overrides speed keys. Motif Live's separate listener speed follower still supports 25–200%. For synchronized freezes use Compatible Sync with consenting pairs.
+
 ### Work out the length before you edit
 
 For a constant speed, divide the source duration by the speed multiplier. The following examples use a 24-second dance.
@@ -439,6 +451,32 @@ To keep a silent ending, choose **Save** and review the duration without music. 
 Back up sets.json before downgrading. Older builds may reject a library that includes dances extending beyond the soundtrack.
 
 ## Run a set
+
+Choose **Dance only** for a DJ or silent setup. **Dance + music** offers two ways to test a set.
+
+- **Practice with local music** plays songs on your PC. Drag the Studio bar to check a transition immediately.
+- **PlayerSync soundtrack** uses the audio encoder included with Motif. You need PlayerSync to share the music with paired listeners. Only share material you have permission to distribute. Prepare ahead of time and check transfers with your listener. Local readiness cannot confirm audience downloads. Leave /beam and /smirk free for starting and stopping. Wait for the six-second countdown.
+- During shared playback, drag the Studio bar and choose **Stop and set start** to prepare from another position. **Keep playing** cancels that selection.
+
+If two packs compete for a supported dance loop, Motif tries the selected file on its original emote before redrawing. Stop restores temporary settings. If verification fails, look for **Set did not start** on Review.
+
+### Before your first shared performance
+
+1. Use a dedicated Penumbra collection. In **Dance + music**, check the start time and keep the six-second countdown enabled. Only share songs and dances you have permission to distribute. A pair can receive the entire prepared soundtrack.
+2. Choose **Prepare soundtrack** before the show. Motif sends /beam and redraws you. You or a listener may hear music during preparation. Leave Run Set open and let your pairs finish downloading.
+3. If you use **Emote Replacements**, choose how many seconds to spend on each host dance. Motif remembers this setting. Use **Prepare slots and soundcheck**, then ask a listener to confirm the dances.
+4. Return to a standing idle. Choose **Perform with 6-second countdown** once. Let Motif trigger the soundtrack. Manually repeating /beam can start a second copy.
+5. Use **Stop performance** to end early. If music continues, use /smirk before restoring the soundtrack. Wait for restoration before unloading Motif.
+
+### PlayerSync soundtrack volume
+
+The PlayerSync soundtrack plays through **XIV Sound Effects**. On both the performer and listener PCs, open **System Configuration > Sound Settings** and make sure **Sound Effects** is unmuted and turned up. Each person can lower or mute **BGM** separately to keep background music out of the performance. The existing automatic BGM fade still works when BGM is on.
+
+In Motif, use **XIV Sound Effects** in **Soundtrack Readiness** or the performance controls. Moving this slider changes the local game volume for **all sound effects** and the setting stays in place after Stop. It leaves the mute switch alone. Listeners without Motif can use XIV directly.
+
+This applies to the compiled PlayerSync soundtrack. Regular local playback and Motif Live use their own audio controls. If a dance also plays its own song, use **Silence recognized bundled music** and check packs without a recognized switch in Penumbra.
+
+### Performance setup
 
 **Waiting for your first dance?** If your character changes idle poses during the lead-in, Motif may report a movement change and stop. Set your XIV idle pose delay longer than the wait to the first dance, or start at the first cue. Motif leaves your game settings alone.
 
@@ -508,6 +546,8 @@ For a two-player test, use one dance with bundled music and no Motif soundtrack.
 PlayerSync may share the dance mod's sound assets. Motif Live still carries your own soundtrack. Motif never changes PlayerSync permissions.
 
 ### Prepare temporary pack settings
+
+**If you return to Review before playback**, look for **Set did not start** above the editor. It stays there until dismissed or you try again. A verification failure can identify an animation or sound path. Check which mod wins that path in Penumbra. For two variants on the same emote, try **Emote Replacements**. If preparation expired, prepare again and choose **Start prepared set** within two minutes. If restoration is pending, keep Penumbra enabled and wait for cleanup before retrying.
 
 Use **Prepare temporary pack settings** if a linked dance is disabled or the wrong variant plays. Use a dedicated character collection. Stop dancing before you prepare. Everyone using that collection can be affected until Motif restores it.
 
@@ -788,7 +828,9 @@ With thanks to Yuuki S., Sebastriel S., and anyone who has ever heard a song and
 
 ## Release notes
 
-0.8.5.3 Alpha keeps Run Set open while you interact with XIV, recognizes idle poses during preparation and prepares linked original dances alongside Emote Replacements. Stop and restore reverses temporary changes.
+**0.8.6 Alpha** adds Dance only and Dance + music. Prepare a PlayerSync soundtrack, choose the time spent checking each dance, and use Freeze to hold a pose. Practice with local music to scrub through a transition.
+
+**0.8.5.3 Alpha** keeps Run Set open while you interact with XIV, recognizes idle poses during preparation and prepares linked original dances alongside Emote Replacements. Stop and restore reverses temporary changes.
 
 **0.8.5.2 Alpha** moves playback preferences to Review, preselects Compatible Sync with per-run consent and applies Silence music during Emote Replacements.
 

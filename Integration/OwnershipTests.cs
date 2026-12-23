@@ -30,6 +30,7 @@ public sealed class OwnershipTests
     [InlineData("labNormal")]
     [InlineData("labExternal")]
     [InlineData("labFailed")]
+    [InlineData("labFreeze")]
     [InlineData("labRejected")]
     [InlineData("labMoved")]
     [InlineData("labTimer")]

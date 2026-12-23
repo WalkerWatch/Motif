@@ -73,8 +73,8 @@ test('distribution plans isolate the Alpha and tester feeds without building', t
   };
   const old={InternalName:'Motif',AssemblyVersion:'0.7.4.7',
     IconUrl:'https://raw.githubusercontent.com/WalkerWatch/Motif-PreAlpha/main/icon.png'};
-  const base='https://github.com/WalkerWatch/Motif/releases/download/v0.8.5.3';
-  const candidate={...old,AssemblyVersion:'0.8.5.3',Changelog:'0.8.5.3 Alpha',IconUrl:base+'/icon.png'};
+  const base='https://github.com/WalkerWatch/Motif/releases/download/v0.8.6.0';
+  const candidate={...old,AssemblyVersion:'0.8.6.0',Changelog:'0.8.6 Alpha',IconUrl:base+'/icon.png'};
   const alpha=['-Channel','Alpha'];
   const preview=plan(old);
   assert.equal(preview.status,0,preview.stderr);
@@ -90,7 +90,7 @@ test('distribution plans isolate the Alpha and tester feeds without building', t
   const [feed]=JSON.parse(result.stdout);
   assert.equal(feed.RepoUrl,'https://github.com/WalkerWatch/Motif');
   for(const op of ['Install','Update','Testing'])
-    assert.equal(feed['DownloadLink'+op],base+'/Motif-0.8.5.3.zip');
+    assert.equal(feed['DownloadLink'+op],base+'/Motif-0.8.6.0.zip');
   assert.equal(fs.existsSync(path.join(dir,'dist')),false);
 });
 
@@ -106,4 +106,47 @@ test('Alpha metadata and user-facing version agree with the release preview',()=
   const result=spawnSync('pwsh',['-NoProfile','-File','package.ps1','-Channel','Alpha','-Plan'],{cwd:root,encoding:'utf8'});
   assert.equal(result.status,0,result.stderr);
   assert.equal(JSON.parse(result.stdout)[0].AssemblyVersion,manifest.AssemblyVersion);
+});
+
+test('Alpha source archive includes the soundtrack build and test inputs',()=>{
+  const script=read('package.ps1');
+  const build=read('build.ps1');
+  assert.doesNotMatch(build,/dist\/BgmRecovery|\$SoundtrackLab/i);
+  assert.match(read('release-check.ps1'),/Soundtrack\.dll --test/);
+  for(const name of ['Compiler.cs','SetBank.cs','PerformanceClock.cs','SoundPreparation.cs','UploadWatch.cs',
+    'Panel.txt','Checks.cs','CountdownChecks.cs','PreparationChecks.cs','Soundtrack.csproj','build.ps1',
+    'Assets/header.bin','Assets/match.scd','Assets/beam.tmb','Assets/smirk.tmb']){
+    assert.ok(script.includes("'"+name+"'")&&fs.existsSync(path.join(root,'Experiments/Soundtrack',name)),name);
+  }
+});
+
+test('the encoder and its license ship with source and runtime, with no external process',()=>{
+  const script=read('package.ps1');
+  for(const name of ['OggVorbisEncoder.dll','OggVorbisEncoder-LICENSE.txt']){
+    for(const list of ['$inputs=', '$files=']){
+      const row=script.split(/\r?\n/).find(line=>line.startsWith(list));
+      assert.ok(row.includes("'"+name+"'"),list+name);
+    }
+    assert.ok(fs.statSync(path.join(root,name)).size>0);
+  }
+  const bank=read('Experiments/Soundtrack/SetBank.cs');
+  assert.doesNotMatch(bank,/Process\.Start|VFXEditor|oggenc2|installedPlugins/i);
+  assert.match(read('THIRD-PARTY-NOTICES.txt'),/OggVorbisEncoder 1\.2\.2/);
+});
+
+test('the stop bank contains exactly the verified Golden Hour audio and zero padding',()=>{
+  const bank=fs.readFileSync(path.join(root,'Experiments/Soundtrack/Assets/match.scd'));
+  const start=592+bank.readUInt32LE(584),end=start+bank.readUInt32LE(560);
+  assert.equal(start,740);
+  assert.equal(end,186098);
+  assert.equal(bank.length,186112);
+  assert.equal(require('node:crypto').createHash('sha256').update(bank.subarray(start,end)).digest('hex'),
+    'ad2eca1141bf50c6d0629cc01c66316027dd214b632b01008706160bb5d064a5');
+  assert.ok(bank.subarray(end).every(value=>value===0));
+});
+test('the public notice points to matching source and both bundled licenses',()=>{
+  const notice=read('NOTICE.txt');
+  const version=JSON.parse(read('Motif.json')).AssemblyVersion;
+  assert.ok(notice.includes('Motif-Source-v'+version+'.zip'),'wrong source archive in NOTICE.txt');
+  for(const name of ['NAudio-LICENSE.txt','OggVorbisEncoder-LICENSE.txt'])assert.ok(notice.includes(name));
 });

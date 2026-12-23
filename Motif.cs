@@ -23,7 +23,7 @@ using Dalamud.Plugin.Services;
 using Dalamud.Game.Command;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-[assembly:System.Reflection.AssemblyVersion("0.8.5.3")]
+[assembly:System.Reflection.AssemblyVersion("0.8.6.0")]
 namespace Motif;
 // Scan results describe a file and its targets. Multiple race variants may refer to one physical file.
 // Keep per-user edits in MovementLink so a rescan cannot erase a nickname or explicit ID.
@@ -65,7 +65,7 @@ public static class Management {
  File.Delete(file);
  }
 }
-public class Preferences { public bool ShowMovementLab {get;set;} public bool GuidedSets {get;set;}=true; public bool AutoMini {get;set;} public bool LockMini {get;set;} public int MiniOpacity {get;set;}=100;
+public class Preferences { public int SoundcheckSeconds {get;set;}=4; public bool ShowMovementLab {get;set;} public bool GuidedSets {get;set;}=true; public bool AutoMini {get;set;} public bool LockMini {get;set;} public int MiniOpacity {get;set;}=100;
  public float Volume {get;set;}=.65f;
  public HashSet<string> Favorites {get;set;}=new();
  public HashSet<Exclusion> Exclusions {get;set;}=new();
@@ -292,7 +292,11 @@ public sealed partial class Plugin:IDalamudPlugin {
  }
  // This also runs during a track change or seek. Stopping the audio device does not necessarily
  // mean the user left a broadcast. The caller decides which higher-level state to retain.
- void Stop(){silentClock=false;ReleasePose();EndRate("Playback stopped.");sequence=null;hearing=false;CancelTest();queue=null;studioListen=selectionListen=false;
+ void Stop(){
+#if SOUNDTRACK_LAB
+ if(soundClock.Active)StopPerformance();
+#endif
+ silentClock=false;ReleasePose();EndRate("Playback stopped.");sequence=null;hearing=false;CancelTest();queue=null;studioListen=selectionListen=false;
  var old=output;var provider=score;output=null;score=null;playing=null;paused=preview=false;
  if(old!=null){try{old.Stop();}finally{DisposeAudio(old,provider);}}
  }
@@ -400,11 +404,19 @@ public sealed partial class Plugin:IDalamudPlugin {
  // Framework thread boundary. Read the current actor here and never queue native pointers for later.
  // Loss of the local player ends any work that depends on its identity.
  unsafe void Tick(IFramework _){
+#if SOUNDTRACK_LAB
+ SoundtrackTick();
+#endif
+
  PollBackup();if(backupJob!=null||reloadNeeded)return;
  try{
  var player=objects.LocalPlayer;
  if(!setSpeed)RateTick();else if(paused||!visible||sequence==null||page!=10)EndRate("Set inactive.");if(player==null){EndBridge(true);EndCast();LeaveLive();ReleasePose();LabTick(Environment.TickCount64,false);CancelTest();if(playing!=null||hearing)Stop();live=blocked=0;return;}
- if(!visible){EndCast();if(!Listening)LeaveLive();}if(visible||Listening)LiveTick();int observedEmote=((Character*)player.Address)->EmoteController.EmoteId;if(poseBlock!=null)PoseTick(observedEmote,player.Address,Environment.TickCount64);else if((labPhase>=10||PairMode)&&playing==null&&!hearing){live=blocked=observedEmote;}else Advance(observedEmote);LabTick(Environment.TickCount64,true);MovementTick();BridgeTick();CastTick();
+ if(!visible){EndCast();if(!Listening)LeaveLive();}if(visible||Listening)LiveTick();int observedEmote=((Character*)player.Address)->EmoteController.EmoteId;if(poseBlock!=null)PoseTick(observedEmote,player.Address,Environment.TickCount64);else if((labPhase>=10||PairMode)&&playing==null&&!hearing){live=blocked=observedEmote;}else Advance(observedEmote);LabTick(Environment.TickCount64,true);
+#if SOUNDTRACK_LAB
+ TickDanceCheck();
+#endif
+ MovementTick();BridgeTick();CastTick();
  }catch(Exception e){EndBridge(true);EndCast();RestoreLab("Framework error.");blocked=live;Stop();message=e.Message;}
  }
 
@@ -423,7 +435,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  else if(string.IsNullOrWhiteSpace(args)&&visible&&!miniSet&&!miniStudio){visible=false;FinishStudioFrame();}
  else Show();
  }){HelpMessage="Open or close Motif. Use /motif live during a set for the mini player."});
- p.UiBuilder.Draw+=Draw;p.UiBuilder.OpenMainUi+=Show;f.Update+=Tick;
+ p.UiBuilder.Draw+=Draw;p.UiBuilder.OpenMainUi+=Show;p.UiBuilder.OpenConfigUi+=ShowSettings;f.Update+=Tick;
  }
  // Reserve a new staging file exclusively. A previous draft may be the only
  // surviving copy. Keep the staged bytes if replacing the live file fails.
@@ -474,6 +486,12 @@ public sealed partial class Plugin:IDalamudPlugin {
  // Share the title-bar close behavior so a running set keeps playing.
  void FinishStudioFrame(){
  if(!visible&&page==10&&work!=null&&hearing){visible=true;MinimizeSet();}if(!visible){runSetup=false;EndCast();if(!Listening)LeaveLive();RestoreLab("Window closed.");ReleaseItem();CancelTest();EndSetAudio();}if(!visible&&preview&&queue==null&&!(free&&playing?.Id==0))Stop();
+ }
+ void ShowSettings(){
+ visible=true;
+ // Navigating away from Run Set restores its temporary settings and stops playback.
+ if(backupJob!=null||reloadNeeded||runSetup||PerformanceBusy)return;
+ RestoreSetWindow();miniStudio=false;Go(5);
  }
  void Show(){if(backupJob!=null||reloadNeeded){visible=true;return;}if(!visible&&page==6)NextGreeting();RestoreSetWindow();miniStudio=false;visible=true;Tracks();if(packs.Count==0&&scan==null)Scan();}
  
@@ -858,8 +876,8 @@ public sealed partial class Plugin:IDalamudPlugin {
  return remoteOverride=get.HasFunction&&ExternalSpeed(get.InvokeFunc(index,"LivePose_v2"));
  }catch{return remoteOverride=true;}
  }
- static int StepPercent(float percent)=>Math.Clamp((int)Math.Round(percent),25,200);
- static bool DueForPose(Bridge b,int value,long now)=>now>=b.Due&&value!=b.Last;
+ static int StepPercent(float percent)=>Math.Clamp((int)Math.Round(percent),0,200);
+ static bool DueForPose(Bridge b,int value,long now)=>value!=b.Last&&(now>=b.Due||value==0||b.Last==0);
  string ReadPose()=>pi.GetIpcSubscriber<ushort,string>("LivePose.GetPose").InvokeFunc(0);
  bool CanBridge(){
  try{
@@ -918,6 +936,11 @@ public sealed partial class Plugin:IDalamudPlugin {
  WritePose(b,goal);b.Due=now+500;
  }catch{run.SpeedBlocked=true;EndBridge(true);}
  }
+ static readonly string[] ModeTips=[
+ "Local\nHear your library music on this PC. Motif sends no audio or speed changes.\nNearby players may still see your game emotes.",
+ "Compatible Sync\nUse Simple Heels and LivePose to share speed and your full pose with connected pairs.\nViewers need no Motif room. Set up shared audio separately.",
+ "Motif Live\nInvite listeners with Motif to a private room for streamed audio.\nThey can follow your timing if you enable it. No automatic pose sharing.",
+ "Hybrid\nStream audio to Motif Live listeners and share your pose and speed with compatible pairs.\nPairs outside the room may also receive your full pose."];
  static readonly string[] ModeLabels=["Local","Compatible Sync","Motif Live","Hybrid"];
  static readonly string[] ModeHelp=[
  "Play music on this PC. Motif shares no timing or audio.",
@@ -934,17 +957,21 @@ public sealed partial class Plugin:IDalamudPlugin {
  Tint("SHARING    /    Performance mode",Mint);
  if(cast==null){
  ImGui.SetNextItemWidth(Math.Min(W,440*s));
- if(ImGui.BeginCombo("##performanceMode",ModeLabels[RunMode])){
+ bool modeOpen=ImGui.BeginCombo("##performanceMode",ModeLabels[RunMode]);
+ if(!modeOpen)Explain(ModeTips[RunMode]);
+ if(modeOpen){
  try{for(int i=0;i<ModeLabels.Length;i++){
  if(ImGui.Selectable(ModeLabels[i],i==RunMode))ChooseRunMode(i);
+ Explain(ModeTips[i]);
  if(i==RunMode)ImGui.SetItemDefaultFocus();
  }}finally{ImGui.EndCombo();}
  }
  }else{
- Tint(ModeLabels[RunMode],Mint);Same();
+ Tint(ModeLabels[RunMode],Mint);Explain(ModeTips[RunMode]);Same();
  if(Btn("Close room and change mode")){EndCast();compatChoice=compatConsent=false;return;}
  }
  ImGui.TextWrapped(ModeHelp[RunMode]);
+ Explain(ModeTips[RunMode]);
  if(Btn("Check PlayerSync target"))playerSyncResult=CheckPlayerSync();
  if(playerSyncResult!=null)ImGui.TextWrapped(playerSyncResult);
  if(compatChoice){
@@ -1584,7 +1611,8 @@ public sealed partial class Plugin:IDalamudPlugin {
  Vault.Manifest restorePreview;
  Task<string> backupJob;
  bool restoring;
- bool BackupBusy=>playing!=null||hearing||air!=null||cast!=null||scan!=null||import!=null||indexing is {IsCompleted:false}||labPhase!=0||lab?.Applied==true||PairMode||rateActive||DirtySet||poseBlock!=null||testCollection!=Guid.Empty||bridge!=null;
+ bool PerformanceBusy=>hearing||air!=null||cast!=null||labPhase!=0||lab?.Applied==true||PairMode||rateActive||poseBlock!=null||testCollection!=Guid.Empty||bridge!=null;
+ bool BackupBusy=>playing!=null||PerformanceBusy||scan!=null||import!=null||indexing is {IsCompleted:false}||DirtySet;
  void SelectArchive(string path){
  restorePreview=null;
  try{selectedArchive=path;restorePreview=Vault.Inspect(path,BackupRoot);backupNote="";}
@@ -1977,6 +2005,10 @@ NAudio.Core, NAudio.WinMM and NAudio.Wasapi
 https://github.com/naudio/NAudio
 See NAudio-LICENSE.txt for the complete notice.
 
+OggVorbisEncoder 1.2.2 / MIT / Steve Lillis
+https://github.com/SteveLillis/.NET-Ogg-Vorbis-Encoder
+See OggVorbisEncoder-LICENSE.txt for the complete notice.
+
 Provided by the game plugin environment
 Dalamud / AGPL-3.0 / https://github.com/goatcorp/Dalamud
 Dear ImGui / MIT / https://github.com/ocornut/imgui
@@ -1990,6 +2022,29 @@ Node.js / MIT and third-party notices / https://github.com/nodejs/node/blob/main
 The relay uses built-in Node.js modules. Node.js is installed separately.
 
 These notices describe third-party projects. They do not grant rights to Motif, its artwork or music.
+""";
+ const string EncoderLicense="""
+MIT License
+
+Copyright (c) 2016 Steve Lillis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 """;
  const string AudioLicense="""
 NAudio 2.3.0 — NAudio.Core, NAudio.WinMM and NAudio.Wasapi
@@ -2021,6 +2076,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  if(!showNotices)return;
  Gap(8);ImGui.TextWrapped(ThirdParty);Gap(10);Tint("NAUDIO    /    MIT LICENSE",Mint);
  ImGui.TextWrapped(AudioLicense);
+ Gap(10);Tint("OGGVORBISENCODER    /    MIT LICENSE",Mint);
+ ImGui.TextWrapped(EncoderLicense);
  }
  void Sidebar(){
  var p=ImGui.GetCursorScreenPos();Mark(p,1,Violet);ImGui.SetCursorScreenPos(p+Pt(42,1));Title("motif.",1.65f);Gap(16);
@@ -2784,6 +2841,15 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  Ticket=ticket;Active=paths;Original=null;
  Reserve(id,changes,ticket);
  }
+ // A second enabled pack can also supply this loop. Keep the original emote
+ // and record ownership before adding a higher priority, temporary redirect.
+ public void PinLoops(Dictionary<string,string> loops){
+ var ticket=Ticket with{WithSlots=true};
+ File.WriteAllText(journal+".tmp",JsonSerializer.Serialize(ticket));
+ File.Move(journal+".tmp",journal,true);
+ Ticket=ticket;
+ if(api.Add(ticket.Collection,ticket.Tag,loops)!=0)throw new IOException("Penumbra declined the temporary dance loop override.");
+ }
  void Reserve(Guid id,PackChange[] changes,LabTicket ticket){
  var packs=(IPackApi)api;
  foreach(var change in changes){
@@ -2847,16 +2913,26 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  void InitLab(){
  hostExists=path=>sheets.FileExists(path);redrawPlayer=()=>pi.GetIpcSubscriber<int,int,object>("Penumbra.RedrawObject.V5").InvokeAction(0,0);penApi=new PenumbraRedirect(pi);
  lab=new(penApi,Path.Combine(Path.GetDirectoryName(home),"motif-lab-recovery.json"));
+#if SOUNDTRACK_LAB
+ InitSoundtrack();
+#endif
+
  try{lab.Load();if(lab.Applied){beeView=true;labInfo="Recovery pending.";}}catch(Exception e){labInfo=e.Message;}
  }
  void RestoreLab(string reason){
  bool wasPack=labPhase>=20;
+ bool preparingPacks=labPhase is 20 or 21 or 22;
  if(wasPack){preparedRun=null;EndSetAudio();EndCast();feedback=reason;}
  bool wasPair=PairMode;if(wasPair){compatChoice=compatConsent=false;EndCast();}if(wasPair){pendingPair=null;pairLive=false;blocked=live;EndSetAudio();}if(syncView){ClearSync();syncView=false;}EndRate(reason);
  if(lab==null)return;
  Guid originalCollection=lab.Ticket?.Collection??testCollection;bool active=labPhase!=0||lab.Applied;
  labPhase=0;labConsent=false;triggerBee=false;testCollection=Guid.Empty;
  if(active){labInfo=reason;lab.Restore();nextRetry=Environment.TickCount64+5000;}if(slotFile!=null||redrawSent)ReleaseSlots(originalCollection);if(wasPair||wasPack)feedback=reason+" "+(lab.Applied?"Restore pending. Enable Show Movement Lab in Settings to check recovery.":slotCleanup);
+ if(preparingPacks){
+ // Keep preflight failures separate from the editor's transient feedback.
+ packReturn=reason;
+ feedback="Set did not start. "+feedback;
+ }
  }
  void ClearLab(){
  RestoreLab("Movement list changed.");beeOptions=null;beeA=beeB=null;labPaths=[];
@@ -2867,6 +2943,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  }
  string pairMusic="",pairHosts="",pairTiming="",pairReview="";
  void CheckPairAudio(){
+#if SOUNDTRACK_LAB
+ if(DanceRun)return;
+#endif
  for(int i=0;i<work.Audio.Length;i++){
  var song=work.Audio[i].Song;
  if(!File.Exists(Resolve(song)))throw new IOException($"Track {i+1} missing. Restore {Path.GetFileName(song.RelativeFile)} in Music library.");
@@ -3110,6 +3189,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  if(new FileInfo(file).Length>67108864)throw new IOException("Slot file exceeds 64 MB.");
  var from=pendingPair?.Sources[n+1].Motion??"dance16";var bytes=BindHost(File.ReadAllBytes(file),host.Motion,from);
  var temp=Path.Combine(cache,Guid.NewGuid().ToString("N")+".pap");
+#if SOUNDTRACK_LAB
+ if(UsingSoundSlots)temp=soundPrep.ReplacementPath(testCollection,Guid.NewGuid());
+#endif
  using(var f=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None)){
  if(n++==0)slotFile=temp;else extraCopies.Add(temp);
  f.Write(bytes);}
@@ -3233,6 +3315,24 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  if(labPhase==0){ImGui.TextWrapped(lab.Status.Replace("%","%%"));if(slotCleanup!="")ImGui.TextWrapped(slotCleanup);}
  }
 
+ // Keep LivePose and local slot writes mutually exclusive for the whole Lab test.
+ Bridge labPose;
+ void StartLabSync(){
+ var me=objects.LocalPlayer;
+ if(rateActive||bridge!=null||!CanWriteRate(live,false)||!CanBridge()){
+ rateNote="Start a dance at normal speed with Simple Heels and LivePose available. Restore any active test first.";return;}
+ rateActor=me.Address;ratePos=me.Position;rateEmote=live;
+ labPose=new Bridge{Actor=me.GameObjectId};
+ rateTimeline=0;rateActive=true;rateEnd=Environment.TickCount64+30000;lastRate=1;
+ rateNote="Ready to share. Choose a speed and ask your partner what they see.";
+ }
+ void LabPoseTick(Bridge b,long now){
+ if(now<b.Due)return;
+ b.Due=now+500;
+ try{
+ if(PoseSpeed(ReadPose())!=b.Last)throw new InvalidOperationException();
+ }catch{EndRate("LivePose changed or disconnected.");}
+ }
  bool rateView,rateActive;
  int ratePercent=75,rateEmote;
  ushort rateTimeline;
@@ -3255,6 +3355,14 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  unsafe void EndRate(string reason){
  if(!rateActive)return;
  rateActive=false;setSpeed=false;
+ if(labPose is {} shared){
+ labPose=null;
+ try{
+ if(shared.Last!=100)WritePose(shared,100);
+ rateNote=reason+" Sharing ended.";
+ }catch{rateNote=reason+" Check LivePose and reset speed to 100 in Heels.";}
+ return;
+ }
  rateNote=reason+" Character unavailable. Check speed.";
  var p=objects.LocalPlayer;
  if(p==null||p.Address!=rateActor)return;
@@ -3276,6 +3384,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  var id=actor->EmoteController.EmoteId;
  if(RateExpired(now,rateEnd,id,rateEmote,System.Numerics.Vector3.Distance(p.Position,ratePos))){
  EndRate(now>=rateEnd?"Timer finished.":id!=rateEmote?"Emote changed.":"Player moved.");return;}
+ if(labPose is {} shared){LabPoseTick(shared,now);return;}
  ushort line=seq.GetSlotTimeline(speedSlot);
  if(line!=rateTimeline){EndRate($"Timeline changed to {line}. Apply again during the loop.");return;}
  observedSpeed=seq.GetSlotSpeed(speedSlot);
@@ -3298,8 +3407,20 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  &&sequence is {Rehearsal:false,Suspended:false,Stopped:false,SpeedBlocked:false}
  &&sequence.Expected==idNow;
  }
- unsafe void SetRate(float percent,bool automatic=false){if(!automatic)
+ unsafe void SetRate(float percent,bool automatic=false){
+ if(labPose is {} shared){
+ if(automatic)return;
  RateTick();
+ if(!rateActive)return;
+ int goal=Math.Clamp((int)percent,0,200);
+ try{
+ WritePose(shared,goal);
+ lastRate=goal/100f;rateEnd=Environment.TickCount64+30000;
+ rateNote="Local pose tag verified. Ask your partner to confirm.";
+ }catch{EndRate($"Could not verify {goal}% in LivePose.");}
+ return;
+ }
+ if(!automatic)RateTick();
  var p=objects.LocalPlayer;
  if(p==null)return;
  var actor=(Character*)p.Address;
@@ -3323,7 +3444,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  if(!Owned(observedSpeed,1)){rateNote=$"Starting speed is {observedSpeed:P1}. No change made.";return;}
  rateActor=p.Address;ratePos=p.Position;rateEmote=idNow;priorRate=observedSpeed;
  }
- rateEnd=Environment.TickCount64+30000;rateActive=true;setSpeed=automatic;lastRate=Math.Clamp(percent,25,200)/100f;
+ rateEnd=Environment.TickCount64+30000;rateActive=true;setSpeed=automatic;lastRate=Math.Clamp(percent,0,200)/100f;
  seq.SetSlotSpeed(speedSlot,lastRate);
  observedSpeed=seq.GetSlotSpeed(speedSlot);
  if(!Owned(observedSpeed,lastRate)){EndRate("Initial speed request did not stick.");return;}
@@ -3332,14 +3453,18 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
  void RatePage(){
  Tint("ANIMATION SPEED   /   EXPERIMENTAL",Mint);
- ImGui.TextWrapped("Local player only. Stop dancing or leave this page to end the test.");
+ ImGui.TextWrapped("Compatible Sync shares your full LivePose with all connected pairs. Stop dancing or leave this page to end the test.");
+ if(labPose!=null)Tint("Compatible Sync / Sharing enabled",Mint);
+ else if(!rateActive&&Btn("Enable Compatible Sync for this test"))StartLabSync();
+ else Tint("Local only",Mint);
  Gap();
  Text(rateActive?$"Emote {rateEmote}   /   {lastRate*100:0}%   /   {Math.Max(0,rateEnd-Environment.TickCount64)/1000+1}s left":$"Emote {live}   /   Ready");
- ImGui.SetNextItemWidth(270*s);ImGui.SliderInt("Speed (%)",ref ratePercent,25,200,"%d%%");
+ ImGui.SetNextItemWidth(270*s);ImGui.SliderInt("Speed (%)",ref ratePercent,0,200,"%d%%",ImGuiSliderFlags.AlwaysClamp);
+ Same();if(Btn("Freeze")){ratePercent=0;SetRate(0);}
  foreach(int v in new[]{25,50,75,100,125,150,200}){if(v!=25)Same();if(Btn(v+"%")){ratePercent=v;SetRate(v);}}
  Gap();if(MainButton("Apply for 30 seconds"))SetRate(ratePercent);Same();if(Btn("Restore speed"))EndRate("Stopped.");
  if(rateTimeline!=0)Tint($"Slot {speedSlot} {(matchedSlot?"matched":"base")} / Timeline {rateTimeline} / Read {observedSpeed*100:0.#}% / Reapplied {reapplications}",Mint);ImGui.TextWrapped(rateNote.Replace("%","%%"));
- ImGui.TextWrapped("Presets apply immediately. Each change restarts the timer.");
+ ImGui.TextWrapped("Freeze requests zero speed immediately. Choose a speed to resume. Each change restarts the 30-second timer.");
  }
 
  ConcurrentDictionary<string,float> measured=new(StringComparer.OrdinalIgnoreCase);
@@ -3522,7 +3647,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  head=keyTime=k.At;keyPercent=k.Percent;keyLocal=k.ResetNext;keySmooth=k.RampMs>0;keyRamp=keySmooth?k.RampMs:2000;rampSeconds=keyRamp/1000f;
  }
  void SaveSpeed(SpeedKey k){
- if(k.At<0||k.At>=work.Length||k.Percent<25||k.Percent>200||k.RampMs<0||k.RampMs>work.Length-k.At){feedback="Keep the key and ramp inside the song timeline. Use 25 to 200 percent.";return;}
+ if(k.At<0||k.At>=work.Length||k.Percent<0||k.Percent>200||k.RampMs<0||k.RampMs>work.Length-k.At){feedback="Keep the key and ramp inside the song timeline. Use 0 to 200 percent.";return;}
  var rest=work.Speeds.Where((_,i)=>i!=speedIndex).ToArray();
  if(rest.Any(v=>v.At==k.At)){feedback="Another speed key is already here.";return;}
  ApplySet(work with{Speeds=rest.Append(k).OrderBy(v=>v.At).ToArray()});
@@ -3545,15 +3670,18 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  Explain("Select a saved key, even when several overlap. Apply your edits before jumping.");
  }
  ImGui.SetNextItemWidth(105*s);ImGui.InputInt("Time (ms)",ref keyTime,0);
- Same();ImGui.SetNextItemWidth(135*s);ImGui.SliderInt("Speed",ref keyPercent,25,200,"%d%%");
+ Same();ImGui.SetNextItemWidth(135*s);ImGui.SliderInt("Speed",ref keyPercent,0,200,"%d%%",ImGuiSliderFlags.AlwaysClamp);
  Explain("Drag or Ctrl-click to enter an exact percentage.");
  Same();ImGui.Checkbox("Gradual",ref keySmooth);
  if(keySmooth){ImGui.SetNextItemWidth(90*s);ImGui.InputFloat("Ramp (sec)",ref rampSeconds,0,0,"%.3f");Same();}
  ImGui.Checkbox("Reset at next movement",ref keyLocal);
  Explain("Off carries the speed across dances. On returns to normal at the next movement.");
+ if(Btn("Freeze"))keyPercent=0;
+ Explain("Hold the pose while the music continues. Gradual slows to a stop over the ramp.");
  foreach(int v in new[]{25,50,75,100,125,150,200}){
- if(v!=25)Same();if(Btn(v+"%##preset"+v))keyPercent=v;
+ Same();if(Btn(v+"%##preset"+v))keyPercent=v;
  }
+ if(keyPercent==0)ImGui.TextWrapped("Add a later speed key to resume. For Full animation, add the resume key first. Fit to block ignores speed keys.");
  if(MainButton(speedIndex<0?"Add key":"Apply")){keyRamp=RampMilliseconds(rampSeconds);if(keySmooth&&keyRamp<=0)feedback="Choose a positive ramp duration.";else SaveSpeed(new(keyTime,keyPercent,keySmooth?keyRamp:0,keyLocal));}
  Same();if(Btn("Cancel"))speedEdit=false;
  if(speedEdit&&speedIndex>=0){Same();if(Btn("Remove key"))ApplySet(work with{Speeds=work.Speeds.Where((_,i)=>i!=speedIndex).ToArray()});}
@@ -3970,7 +4098,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  starts.Add((int)at);
  if(mode==TimingMode.Full){
  length=PassLength(simple??new Curve(r.Speeds,starts),(int)at,SourceMs(m));
- if(length<100)throw new IOException("One pass needs a known duration of at least 100 ms at this speed.");
+ if(length<100)throw new IOException("One pass needs a known duration of at least 100 ms at this speed. For a freeze, add a later resume key first or use Fixed duration.");
  }
  if(mode==TimingMode.Fit&&!(FitRate(m)>=25&&FitRate(m)<=200))throw new IOException("Fit needs 25% to 200% speed. Adjust the block duration.");
  if(at+length>limit)throw new IOException("Movement exceeds the timeline limit.");
@@ -4206,7 +4334,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  get{int end=MusicEnd;foreach(var m in Moves)end=Math.Max(end,(int)Math.Min(int.MaxValue,(long)m.At+m.Length));return end;}}
  [System.Text.Json.Serialization.JsonIgnore]public int SilentMs=>Length-MusicEnd;
  public static Routine New(string name)=>new(Guid.NewGuid(),name,[],[],[]);
- public bool Fits(){int end=Length;return Speeds!=null&&Speeds.All(k=>k.At>=0&&k.At<end&&k.Percent>=25&&k.Percent<=200&&k.RampMs>=0&&k.RampMs<=end-k.At)&&Speeds.Zip(Speeds.Skip(1)).All(z=>z.First.At<z.Second.At)&&Moves.All(m=>m.At>=0&&m.Length>=100&&(long)m.At+m.Length<=end)&&Marks.All(m=>m.At>=0&&m.At<=end);}
+ public bool Fits(){int end=Length;return Speeds!=null&&Speeds.All(k=>k.At>=0&&k.At<end&&k.Percent>=0&&k.Percent<=200&&k.RampMs>=0&&k.RampMs<=end-k.At)&&Speeds.Zip(Speeds.Skip(1)).All(z=>z.First.At<z.Second.At)&&Moves.All(m=>m.At>=0&&m.Length>=100&&(long)m.At+m.Length<=end)&&Marks.All(m=>m.At>=0&&m.At<=end);}
  public bool Valid(){
  // A malformed save can contain nulls even in non-nullable arrays. Validate before computing Length.
  if(Audio==null||Moves==null||Marks==null||Speeds==null||Moves.Contains(null)||Marks.Contains(null)||Speeds.Contains(null))return false;
@@ -4255,7 +4383,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }
  int SetUses(string f)=>setError!=""?1:catalog.Sets.Append(work).Where(x=>x!=null).Distinct().Count(x=>x.Audio.Any(c=>Management.SameFile(Resolve(c.Song),f)));
  void EndSetAudio(){if(hearing){blocked=live;Stop();}}
- void OpenSet(Routine next){if(runSetup)CancelRunSetup();studioReview=false;faceDrag=null;quickOpen=false;quickDraft=null;warnDraft=null;listDelete=Guid.Empty;gapOffer=null;timingTools=false;StopCut();cutIndex=-1;speedEdit=keyDragging=false;guideStep=next!=null&&(next.Length>0||next.NoSong)?1:0;rack=next!=null&&guideStep==0;moveShelf=mapShelf=false;ReleaseItem();
+ void OpenSet(Routine next){packReturn="";if(runSetup)CancelRunSetup();studioReview=false;faceDrag=null;quickOpen=false;quickDraft=null;warnDraft=null;listDelete=Guid.Empty;gapOffer=null;timingTools=false;StopCut();cutIndex=-1;speedEdit=keyDragging=false;guideStep=next!=null&&(next.Length>0||next.NoSong)?1:0;rack=next!=null&&guideStep==0;moveShelf=mapShelf=false;ReleaseItem();
  EndSetAudio();work=next;baseline=catalog.Sets.FirstOrDefault(x=>x.Id==next?.Id);
  workName=next?.Name??"";head=windowStart=0;zoomSet=1;past.Clear();future.Clear();chosen=markIndex=-1;ghost=null;
  confirmExit=confirmRemove=false;feedback=markerName=trackFilter="";
@@ -4473,6 +4601,9 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  // Without a decoder there is no audio position to sample. Anchor the playhead to monotonic time
  // and rebase it on resume so paused time is excluded.
  void StartSilence(int at){
+#if SOUNDTRACK_LAB
+ finishedDance=0;
+#endif
  var old=output;var provider=score;output=null;score=null;playing=null;
  if(old!=null){try{old.Stop();}finally{DisposeAudio(old,provider);}}
  blocked=live;preview=hearing=silentClock=true;paused=false;
@@ -4482,8 +4613,16 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(paused)return;
  head=(int)Math.Min(work.Length,audioStart+Math.Max(0L,now-silentSince));
  if(head<work.Length)return;
- var run=sequence;EndSetAudio();
+ var run=sequence;
+#if SOUNDTRACK_LAB
+ NoteFinish(run);
+#endif
+ EndSetAudio();
+#if SOUNDTRACK_LAB
+ feedback=run==null?"Preview complete.":run.Rehearsal?"Rehearsal complete.":"Set complete.";
+#else
  feedback=run==null?"Preview complete.":run.Rehearsal?"Rehearsal complete.":"Set complete. Cancel the final dance in XIV.";
+#endif
  }
  void PreviewSet(int at){
  EndSetAudio();int i=work.Locate(at,out var offset);
@@ -4503,9 +4642,17 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  var error=StopReason()??(paused?"Playback device stopped while paused.":null);
  if(error!=null){EndSetAudio();feedback="Audio stopped. "+error;return;}
  int next=audioStart+playing.Length;var running=sequence;
+#if SOUNDTRACK_LAB
+ if(next>=work.Length)NoteFinish(running);
+#endif
  if(next==work.MusicEnd&&next<work.Length){StartSilence(next);return;}
  EndSetAudio();
- PreviewSet(next);if(hearing)sequence=running;else if(next>=work.Length&&running!=null)feedback=running.Rehearsal?"Rehearsal complete.":"Set complete. Cancel the final dance in XIV.";
+ PreviewSet(next);if(hearing)sequence=running;else if(next>=work.Length&&running!=null)
+#if SOUNDTRACK_LAB
+ feedback=running.Rehearsal?"Rehearsal complete.":"Set complete.";
+#else
+ feedback=running.Rehearsal?"Rehearsal complete.":"Set complete. Cancel the final dance in XIV.";
+#endif
  }else if(!paused)head=Math.Min(work.Length,audioStart+(int)(TimeNow()*1000));
  }
  static string Stamp(int t)=>$"{t/60000:00}:{t/1000%60:00}.{t%1000:000}";
@@ -4711,7 +4858,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  float x=X(t);
  if(key.RampMs>0){int e=t+Math.Min(key.RampMs,work.Length-t);if(j+1<work.Speeds.Length)e=Math.Min(e,work.Speeds[j+1].At);if(key.ResetNext)foreach(var move in work.Moves)if(move.At>t)e=Math.Min(e,move.At);if(e>t)draw.AddLine(P(t,221),P(e,221),U(Cyan),2*s);}
  if(x<p.X||x>p.X+width)continue;
- string tag=key.Percent+"%"+(key.RampMs>0?" / ramp":"")+(key.ResetNext?" / reset":"");
+ string tag=(key.Percent==0?"Freeze":key.Percent+"%")+(key.RampMs>0?" / ramp":"")+(key.ResetNext?" / reset":"");
  float wide=Math.Min(width,ImGui.CalcTextSize(tag).X+14*s);
  float left=Math.Clamp(x,p.X,p.X+width-wide);
  var point=new V(left,p.Y+(191+extra)*s);
@@ -5799,7 +5946,12 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  ImGui.TextWrapped("Nothing is saved yet. Open the editor to adjust timing, rehearse and save.");
  foreach(var m in result.Moves.Take(5))Tint(Fit(Stamp(m.At)+"   "+m.Name,W-6*s));
  }
- void SetPage(){timelineHover=false;if(runSetup){RunSetupPanel();return;}if(labPhase>=20){PackPanel();return;}if(PairMode&&!pairLive){PairPanel();return;}if(pairLive){Tint("EMOTE REPLACEMENTS   /   LIVE",Mint);Same();if(Btn("Stop and restore")){RestoreLab("Stopped.");return;}SlotStatus($"A   {pendingPair.First.Name} {pendingPair.First.Id}",beeA,slotsVerifiedA);ShowHosts();SetTimelineReadOnly();return;}
+ void SetPage(){timelineHover=false;
+ if(packReturn!="")PackReturnNotice();
+#if SOUNDTRACK_LAB
+ FinishNotice();
+#endif
+ if(runSetup){RunSetupPanel();return;}if(labPhase>=20){PackPanel();return;}if(PairMode&&!pairLive){PairPanel();return;}if(pairLive){Tint("EMOTE REPLACEMENTS   /   LIVE",Mint);Same();if(Btn("Stop and restore")){RestoreLab("Stopped.");return;}SlotStatus($"A   {pendingPair.First.Name} {pendingPair.First.Id}",beeA,slotsVerifiedA);ShowHosts();SetTimelineReadOnly();return;}
  if(setError!=""){ImGui.TextWrapped(setError);if(Btn("Retry loading sets"))ReadSets();return;}
  if(work==null){
  Title("Motif Sets");
@@ -6042,6 +6194,10 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  // Keep setup inside Studio. The game must receive outside clicks so the dancer can return to idle.
  bool runSetup;
  void CancelRunSetup(){
+#if SOUNDTRACK_LAB
+ CloseSoundtrack();
+#endif
+
  runSetup=compatChoice=compatConsent=false;
  EndCast();
  }
@@ -6081,7 +6237,11 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  Explain(sequence==null?(work.NoSong?"Run the timeline without dancing.":"Preview audio only at the playhead."):"Stop music and future cues. Cancel the current dance in XIV.");JoinRow(156);if(StudioAction("Return to start",156)){speedEdit=false;EndSetAudio();head=0;windowStart=0;}Explain("Stop preview and move the playhead to 00:00.");
  string clock=Stamp(head)+" / "+Stamp(work.Length);JoinRow(ImGui.CalcTextSize(clock).X/s);ImGui.PushStyleVar(ImGuiStyleVar.FramePadding,new V(0,Math.Max(0,(44*s-ImGui.GetFontSize())/2)));ImGui.AlignTextToFramePadding();ImGui.PopStyleVar();Tint(clock,Mint);if(!hearing&&(!Guided||review)){
  if(!Guided){JoinRow(150);if(StudioAction(studioReview?"Back to editing":"Review set",150))studioReview=!studioReview;}
- JoinRow(132);if(StudioAction("Run set",132,true)){EndCast();compatChoice=true;compatConsent=false;danceDetails=false;broadcastLevel=1;tryGroup=false;playerSyncResult=null;musicMode=1;CheckDances();runSetup=true;return;}}
+ JoinRow(132);if(StudioAction("Run set",132,true)){EndCast();compatChoice=true;compatConsent=false;danceDetails=false;broadcastLevel=1;tryGroup=false;playerSyncResult=null;musicMode=1;packReturn="";CheckDances();runSetup=true;
+#if SOUNDTRACK_LAB
+ PickRun(RunExperience.Choose);
+#endif
+ return;}}
  if(!hearing&&!PairMode){compatChoice=compatConsent=false;if(broadcast)EndCast();}
  if(hearing)return;
  if(review){
@@ -6217,6 +6377,10 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  // Cues are requests. The observed game emote is their acknowledgement. A temporary zero during
  // a transition is different from a confirmed cancellation. Keep the grace period and policy together.
  sealed class Sequence{
+#if SOUNDTRACK_LAB
+ public int LastSent;
+ public ulong RunActor;
+#endif
  public SyncTrial Trial;
  public bool Compatible;
  public readonly int[] Starts;public readonly Move[] Cues;public readonly Curve Speed; public bool SpeedBlocked;
@@ -6331,6 +6495,9 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  try{
  if(!send((ushort)m.Id)){Report("declined",at,live,now);Interrupt("Game declined emote "+m.Id,true);return;}
  pendingUntil=now+3000;
+#if SOUNDTRACK_LAB
+ LastSent=m.Id;
+#endif
  }catch{Report("send failed",at,live,now);Interrupt("Could not send emote "+m.Id,true);}
  }
  }
@@ -6533,6 +6700,9 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  ShowHosts();
  if(labPhase==0){
  Tint("1   Readiness check",Violet);
+#if SOUNDTRACK_LAB
+ if(DanceRun)Tint("Dance only   /   Set music skipped",Mint);else
+#endif
  PairRow("Music",pairMusic,work.NoSong?"Dance only":$"{work.Audio.Length} local tracks found");
  PairRow("Timeline",pairTiming,$"{work.Moves.Length} movements / {work.Speeds.Length} speed keys in set");
  if(pairTiming==""&&pairReview!="")Tint(pairReview,Amber);PairRow("Movement files",testCollection==Guid.Empty?labInfo:"","All source files found in the mods folder");
@@ -6581,20 +6751,35 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
 
 
  void AttachTrace(Sequence plan,int from){
+#if SOUNDTRACK_LAB
+ if(plan!=null)plan.RunActor=objects.LocalPlayer?.GameObjectId??0;
+#endif
  if(setLog==null||plan==null||plan.Rehearsal)return;
  plan.Trace=line=>{try{setLog.Information(line);}catch{}};
  plan.Trace($"Motif cue | start | atMs={from} slots={PairMode} live={live} firstMs={(plan.Cues.Length>0?plan.Cues[0].At:-1)} policy={plan.Policy}");
  }
  // Only attach sharing services after validation and successful playback startup. Rehearsal is local.
  void StartSet(Sequence plan,int from){
+#if SOUNDTRACK_LAB
+ finishedDance=0;
+#endif
  EndBridge();if(plan.Rehearsal)EndCast();
  bool usePose=!plan.Rehearsal&&compatChoice;
  if(usePose&&(!compatConsent||!CanBridge())){feedback="Check LivePose, normal speed and sharing consent.";return;}
  compatChoice=compatConsent=false;
  if(broadcast&&(!permission&&!work.NoSong||cast?.Ready!=true||cast.Done)){feedback="Prepare a broadcast room first or turn off broadcasting.";return;}
  if(plan.Cues.Length==0){feedback="No movement remains here. Return to start or add a block.";return;}
+#if SOUNDTRACK_LAB
+ if(!DanceRun)
+#endif
  foreach(var clip in work.Audio)if(!File.Exists(Resolve(clip.Song))){feedback="Restore missing audio before running the set.";return;}
- plan.SlotStartup=PairMode;AttachTrace(plan,from);plan.OpenMini=prefs.AutoMini&&!plan.Rehearsal;speedEdit=false;PreviewSet(from);if(hearing)sequence=plan;
+ plan.SlotStartup=PairMode;AttachTrace(plan,from);plan.OpenMini=prefs.AutoMini&&!plan.Rehearsal;
+#if SOUNDTRACK_LAB
+ if(DanceRun){
+    speedEdit=false;Stop();StartSilence(from);sequence=plan;
+ }else
+#endif
+ {speedEdit=false;PreviewSet(from);if(hearing)sequence=plan;}
  if(hearing&&usePose){
  plan.Compatible=true;bridge=new Bridge{Actor=objects.LocalPlayer.GameObjectId};compatNote="";
  }
@@ -6716,7 +6901,17 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(!PrepIdle(live))return $"Emote #{live} is active. Stop the emote and stand idle before preparing.";
  return null;
  }
- string packNotice;
+ string packNotice,packReturn="";
+ void PackReturnNotice(){
+ Tint("Set did not start",Amber);
+ ImGui.TextWrapped(packReturn.Replace("%","%%"));
+ if(lab.Applied)ImGui.TextWrapped("Restoration pending. Keep Penumbra enabled while Motif retries.");
+ else ImGui.TextWrapped("Temporary settings restored. Open Run Set to try again.");
+ if(Btn("Dismiss preparation notice"))packReturn="";
+ ImGui.Separator();
+ // Avoid duplicating this message without hiding unrelated editor feedback.
+ if(feedback.StartsWith("Set did not start. ",StringComparison.Ordinal))feedback="";
+ }
  LibraryItem[] LinkedPacks(IEnumerable<Move> moves,string folder,Dictionary<string,string> paths){
  var items=new List<LibraryItem>();
  foreach(var move in moves.DistinctBy(m=>(m.Id,m.SourceKey))){
@@ -6735,7 +6930,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  return items.ToArray();
  }
  void PreparePacks(Sequence plan,int at,long now){
- packNotice="";
+ packNotice=packReturn="";
  try{
  if(PackBlocker() is {} reason)throw new IOException(reason);
  var ctx=penApi.Context();
@@ -6743,7 +6938,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  var items=LinkedPacks(work.Moves,ctx.Folder,paths);
  var api=(IPackApi)penApi;
  var changes=items.GroupBy(i=>i.PackKey).Where(g=>musicMode!=0&&g.First().Source.Music.Length==1||g.Any(i=>i.Source.Paths.Any(k=>!RedirectSession.Same(penApi.Resolve(k),i.Source.File))))
- .Select(g=>PlanPack(api,ctx.Id,g.Key,g.Select(i=>i.Source),musicMode)).ToArray();
+ .Select(g=>PlanPack(api,ctx.Id,g.Key,g.Select(i=>i.Source),musicMode) with{Priority=LabPriority-1}).ToArray();
  if(changes.Length==0)throw new IOException("No pack changes needed. Recheck dances.");
  foreach(var change in changes)if(!api.Free(ctx.Id,change.Pack))throw new IOException("Existing temporary settings on "+change.Pack+". Restore them first.");
  testCollection=ctx.Id;testRoot=ctx.Folder;CheckContext();
@@ -6765,11 +6960,19 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(labPhase==23){
  if(!hearing||sequence!=preparedRun)throw new IOException("Performance ended.");
  if(now-lastContextCheck<500)return;
- }else if(now>=labDue&&labPhase==22)throw new IOException("Preparation expired.");
+ }else if(now>=labDue&&labPhase==22)throw new IOException("Preparation expired after two minutes. Start the prepared set within that window.");
  CheckContext();lastContextCheck=now;
- if(!lab.Matches(lab.Active)){
+ foreach(var path in lab.Active){
+ if(RedirectSession.Same(penApi.Resolve(path.Key),path.Value))continue;
  if(labPhase==20&&now<labDue)return;
- throw new IOException("Selected animation could not be verified. Check conflicts in Penumbra.");
+ if(labPhase==20&&!lab.Ticket.WithSlots&&SlotPath(path.Key)){
+ var loops=lab.Active.Where(p=>SlotPath(p.Key)&&!RedirectSession.Same(penApi.Resolve(p.Key),p.Value)).ToDictionary(p=>p.Key,p=>p.Value);
+ foreach(var file in loops.Values)CheckPap(testRoot,file);
+ lab.PinLoops(loops);
+ labDue=now+5000;labInfo="Checking temporary dance loops where pack options overlap...";
+ return;
+ }
+ throw new IOException("Penumbra did not resolve the selected animation for "+path.Key+". Check the winning mod and option in Penumbra, then recheck dances.");
  }
  if(!MusicReady(now,20))return;
  if(labPhase==20){
@@ -6789,9 +6992,10 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }
  void PackPanel(){
  Tint("TEMPORARY PACK SETTINGS",Mint);
+ if(labPhase!=23)ImGui.TextWrapped("Stay here while Motif checks Penumbra and redraws your character. Once verified, choose Start prepared set within two minutes. If a check fails, Motif restores your settings and explains why on return.");
  foreach(var name in lab.Ticket.Packs)ImGui.TextUnformatted(name);
  ImGui.TextWrapped(labInfo);
- if(Btn("Stop and restore")){RestoreLab("Stopped.");return;}
+ if(Btn("Stop and restore")){RestoreLab("Stopped by user.");return;}
  if(labPhase==22&&!LaunchIdle(live))Tint(StandFirst,Amber);
  else if(labPhase==22&&MainButton("Start prepared set")){
  PackTick(Environment.TickCount64,true);
@@ -6802,8 +7006,20 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(labPhase==23)SetTimelineReadOnly();
  }
  void ShowRun(){
+#if SOUNDTRACK_LAB
+ if(RunChoicePanel())return;
+#endif
+
  int at=head>=work.Length?0:head;
+#if SOUNDTRACK_LAB
+ if(!DanceRun)
+#endif
+ {
  if(work.NoSong)Tint("Dance only   /   No soundtrack",Mint);else if(work.SilentMs>0)Tint(SilentWarning(work),Amber);
+ }
+#if SOUNDTRACK_LAB
+ if(DanceRun)Title("Dance only",1.35f);else
+#endif
  Title("Run Motif Set",1.35f);Same();Tint(Fit(workName??"",W-8*s),Violet);
  Gap();Tint($"Start {Stamp(at)}   /   End {Stamp(work.Length)}",Mint);
  if(work.Moves.Any(m=>m.Range!=null))Tint("Saved dance trims apply automatically.",Mint);
@@ -6821,7 +7037,10 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(StudioAction("Rehearse",136)){try{var preview=new Sequence(work,at,true,intervention,live);if(tryGroup)preview.Trial=new SyncTrial(work,preview.UseRanges);StartSet(preview,at);}catch(InvalidOperationException ex){feedback=ex.Message;}runSetup=false;return;}
  Same();ImGui.TextWrapped("Local cue preview. No emotes or speed changes.");
  Gap();ImGui.Separator();Gap();
- CompatibilitySetup();BroadcastSetup();
+#if SOUNDTRACK_LAB
+ if(DanceRun)DanceSharing();else
+#endif
+ {CompatibilitySetup();BroadcastSetup();}
  if(compatChoice&&!compatConsent){
  if(!broadcast&&StudioAction("Use Local instead",190))ChooseRunMode(0);
  return;
@@ -6843,10 +7062,14 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(musicPacks.Count>0){
  Gap();Accent($"Bundled music   /   {musicPacks.Count} packs");
  if(Btn("Silence music"))musicMode=1;JoinRow(145);if(Btn("Keep settings"))musicMode=0;
- if(work.NoSong){JoinRow(170);if(Btn("Use dance music"))musicMode=2;}
+ if(work.NoSong
+#if SOUNDTRACK_LAB
+ ||DanceRun
+#endif
+ ){JoinRow(170);if(Btn("Use dance music"))musicMode=2;}
  Tint(musicMode==1?"Prepare with music off":musicMode==0?"Keep current music options":"Prepare with music on   /   Check sound sync with your partner",Mint);
  if(danceDetails)foreach(var pack in musicPacks)ImGui.TextWrapped(pack.Replace("%","%%"));
- ImGui.TextWrapped("Only recognized music switches change. PlayerSync may share mod sounds with eligible pairs. Motif songs still require Motif Live.");
+ ImGui.TextWrapped("Only recognized music switches change. PlayerSync may share mod sounds with eligible pairs. For streamed library music, choose Motif Live or Hybrid.");
  }
  if(danceIssues.Count>0||musicPacks.Count>0&&musicMode!=0){
  ImGui.TextWrapped("Use a dedicated collection. Motif temporarily enables linked packs, selects options, raises priority and redraws you. Stop restores your settings.");
@@ -6868,7 +7091,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  Same();ImGui.TextWrapped(missing?"Link each dance to a mod before choosing replacement emotes.":$"Multiple dances share {conflicts} emote(s). Choose temporary emotes so each dance plays the right mod.");
  }
  if(musicPacks.Count>0&&musicMode!=0)
- ImGui.TextWrapped("For direct playback, choose Keep settings. Emote Replacements also support Silence music.");
+ ImGui.TextWrapped("For direct playback, choose Keep settings. To silence recognized music, prepare temporary pack settings.");
  else{
  if(StudioAction("Perform in game",190,true)){StartSet(plan,at);runSetup=false;return;}
  Same();ImGui.TextWrapped("Uses the active mod for each emote throughout the set.");
@@ -6895,14 +7118,26 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  // Seeking reconstructs the cue sequence at the destination. Preserve pause, sharing consent and
  // any external-speed conflict instead of treating a seek as a new performance.
  void JumpSet(int at){
+#if SOUNDTRACK_LAB
+ if(soundClock.Active)return;
+#endif
  var old=sequence;bool hold=paused;
  try{
  var next=old==null?null:new Sequence(old.Timeline,at,old.Rehearsal,old.Policy,live,old.UseRanges);
- AttachTrace(next,at);if(old?.Suspended==true)next.Interrupt("Seek complete",true);
+ AttachTrace(next,at);
+#if SOUNDTRACK_LAB
+ if(next!=null&&old.RunActor==next.RunActor&&!old.Suspended&&!old.Waiting&&old.Expected==live)next.LastSent=old.LastSent;
+#endif
+ if(old?.Suspended==true)next.Interrupt("Seek complete",true);
+#if SOUNDTRACK_LAB
+ if(old!=null&&DanceRun){EndSetAudio();StartSilence(at);}else
+#endif
  PreviewSet(at);
  if(!hearing)return;
  if(next!=null&&old.SpeedBlocked)next.SpeedBlocked=true;
- if(next!=null){next.Trial=old.Trial;next.Compatible=old.Compatible;}sequence=next;if(hold)ToggleSetPause();CastTick(true);
+ if(next!=null){next.Trial=old.Trial;next.Compatible=old.Compatible;}sequence=next;
+ if(labPhase==23)preparedRun=next;
+ if(hold)ToggleSetPause();CastTick(true);
  }catch(Exception e){feedback="Seek failed. "+e.Message;}
  }
  bool miniSet;
@@ -6913,12 +7148,18 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }
  void RestoreSetWindow(){miniSet=false;seekingSet=false;}
  void StopMini(){
+#if SOUNDTRACK_LAB
+ if(soundClock.Active){CloseSoundtrack();return;}
+#endif
  EndCast();
  bool liveRun=sequence?.Rehearsal==false;
  if(pairLive)RestoreLab("Stopped from mini player.");
  else{EndSetAudio();feedback=liveRun?"Stopped. Cancel the final dance in XIV.":"Playback stopped.";}
  }
  void ToggleSetPause(){
+#if SOUNDTRACK_LAB
+ if(soundClock.Active)return;
+#endif
  if(silentClock){if(paused){audioStart=head;silentSince=Environment.TickCount64;}paused=!paused;return;}
  if(paused)output.Play();else output.Pause();paused=!paused;
  }
@@ -6952,7 +7193,20 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }}
  return "";
  }
+ enum MiniAudio { Local, DanceOnly, PlayerSync }
  void MiniSetBody(){
+#if SOUNDTRACK_LAB
+ FinishNotice();
+ if(soundClock.State==PerformanceClock.Stage.Performing){
+ DrawMiniSet(MiniAudio.PlayerSync,MiniEffects);
+ return;
+ }
+#endif
+ DrawMiniSet(silentClock?MiniAudio.DanceOnly:MiniAudio.Local,null);
+ }
+ // Both Run Set paths share the timeline, cue countdowns and button positions.
+ // Only the owner of playback can offer pause or volume controls.
+ void DrawMiniSet(MiniAudio audio,Action effects){
  if(!hearing){
  Tint(Fit(workName??"Motif",W),Violet);
  Text(Fit(feedback==""?"Playback finished.":feedback,W));Explain(feedback.Replace("%","%%"));
@@ -6960,7 +7214,8 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  return;
  }
  var r=sequence;
- CastBar();string mode=silentClock?"NO MUSIC":r==null?"PREVIEW":r.Suspended?"CUES OFF":r.Rehearsal?"REHEARSAL":pairLive?"LIVE SLOTS":"LIVE";
+ bool shared=audio==MiniAudio.PlayerSync;
+ CastBar();string mode=r==null?"PREVIEW":r.Suspended?"CUES OFF":r.Rehearsal?"REHEARSAL":shared?"PLAYERSYNC":audio==MiniAudio.DanceOnly?"DANCE ONLY":pairLive?"LIVE SLOTS":"LIVE";
  Tint(paused?"PAUSED / "+mode:mode,paused||r?.Suspended==true?Amber:Mint);
  Same();Text(Fit(workName??"",W-4*s));
  int remaining=Math.Max(0,work.Length-head);
@@ -6976,11 +7231,16 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(r.SpeedBlocked)Tint("Speed automation stopped.",Amber);
  }else if(playing!=null)Text(Fit(Song(playing.Audio),W));
  float button=(W-2*ImGui.GetStyle().ItemSpacing.X)/3;
+ ImGui.BeginDisabled(shared);
  if(ImGui.Button(paused&&r?.Suspended==true?"Music only":paused?"Resume":"Pause",new V(button,36*s)))ToggleSetPause();
+ ImGui.EndDisabled();
+ if(shared&&ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))ImGui.SetTooltip("XIV plays the shared soundtrack and cannot pause it.");
  Same();ImGui.PushStyleColor(ImGuiCol.Text,Color(0xffadb7));bool stop=ImGui.Button(pairLive?"Stop slots":"Stop",new V(button,36*s));ImGui.PopStyleColor();
  if(stop){StopMini();return;}
  Same();if(ImGui.Button("Open studio",new V(button,36*s)))RestoreSetWindow();Explain("Return to the full timeline. Closing this mini window stops playback.");
  if(r?.Suspended==true&&Btn("Resume cues"))ResumeSetCues(r);
+ if(shared){effects();return;}
+ if(audio==MiniAudio.DanceOnly)return;
  if(Btn(muted?"Unmute":"Mute")){muted=!muted;Volume();}
  Same();ImGui.SetNextItemWidth(-1);VolumeControl("##miniVolume");
  }
@@ -7000,6 +7260,9 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  MinimizeSet();
  }
  void SetPlayer(){
+#if SOUNDTRACK_LAB
+ if(soundClock.Active){SoundControls();return;}
+#endif
  CastBar();
  var r=sequence;
  if(r==null)Tint("SET PREVIEW   /   Audio only",Mint);else SetStatus(r);
@@ -7020,13 +7283,18 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  Same();if(ImGui.Button(muted?"Unmute":"Mute",new V(mute,44*s))){muted=!muted;Volume();}
  Same();ImGui.PushStyleVar(ImGuiStyleVar.FramePadding,new V(8*s,Math.Max(0,(44*s-ImGui.GetFontSize())/2)));
  ImGui.SetNextItemWidth(vol);try{VolumeControl("##setVol");}finally{ImGui.PopStyleVar();}
- if(!seekingSet)scrubSet=head;
  if(suspended){if(Btn("Resume cues"))ResumeSetCues(r);Same();}
+ SetScrubber(head,JumpSet);
+ if(r?.Trial!=null)SyncPanel(r.Trial);
+ }
+ void SetScrubber(int position,Action<int> apply){
+ float gap=ImGui.GetStyle().ItemSpacing.X;
+ if(!seekingSet)scrubSet=position;
  ImGui.AlignTextToFramePadding();Tint(Stamp(scrubSet),Mint);Same();
  ImGui.SetNextItemWidth(Math.Max(60*s,W-ImGui.CalcTextSize(Stamp(work.Length)).X-gap-4*s));
  ImGui.SliderInt("##setSeek",ref scrubSet,0,Math.Max(0,work.Length-1),"",ImGuiSliderFlags.NoInput);
- seekingSet=ImGui.IsItemActive();if(ImGui.IsItemDeactivatedAfterEdit())JumpSet(scrubSet);
- Same();ImGui.AlignTextToFramePadding();Tint(Stamp(work.Length));if(r?.Trial!=null)SyncPanel(r.Trial);
+ seekingSet=ImGui.IsItemActive();if(ImGui.IsItemDeactivatedAfterEdit())apply(scrubSet);
+ Same();ImGui.AlignTextToFramePadding();Tint(Stamp(work.Length));
  }
 
  void Content(){if(profileNotice!="")ImGui.TextWrapped(profileNotice);
@@ -7083,12 +7351,17 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  public void Dispose(){
  if(unloading)return;
  unloading=true;
+#if SOUNDTRACK_LAB
+ Cleanup(()=>CloseSoundtrack(true));
+#endif
+
  if(backupJob!=null)Cleanup(()=>backupJob.GetAwaiter().GetResult());
  // Each owner gets a cleanup attempt even if a game service has already shut down.
  Cleanup(()=>EndBridge());Cleanup(EndCast);Cleanup(LeaveLive);Cleanup(()=>RestoreLab("Unloading."));
  Cleanup(shapeCancel.Cancel);Cleanup(()=>cancelWave?.Cancel());Cleanup(()=>cancelWave?.Dispose());
  Cleanup(()=>framework.Update-=Tick);Cleanup(()=>pi.UiBuilder.Draw-=Draw);
- Cleanup(()=>pi.UiBuilder.OpenMainUi-=Show);Cleanup(()=>commands.RemoveHandler("/motif"));Cleanup(Stop);
+ Cleanup(()=>pi.UiBuilder.OpenMainUi-=Show);
+ Cleanup(()=>pi.UiBuilder.OpenConfigUi-=ShowSettings);Cleanup(()=>commands.RemoveHandler("/motif"));Cleanup(Stop);
  }
 
  void Cleanup(Action action){

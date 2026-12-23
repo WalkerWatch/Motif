@@ -1,9 +1,12 @@
 // Service doubles store pose state in memory. No game commands, IPC or native methods are called.
-public static void BridgeWorkflow(string root,string mode){
+public static unsafe void BridgeWorkflow(string root,string mode){
+ Character dancer=default;dancer.EmoteController.EmoteId=216;
+ nint localAddress=(nint)(&dancer);
+ bool labSync=mode=="labSync";
  var playerType=typeof(Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter);
  bool targeted=true,handled=true;
  object Player(ulong id,ushort index)=>ServiceDouble.Make(playerType,(m,a)=>m.Name switch{
- "get_GameObjectId"=>id,"get_Address"=>(nint)id,"get_ObjectIndex"=>index,
+ "get_GameObjectId"=>id,"get_Position"=>System.Numerics.Vector3.Zero,"get_Address"=>labSync?localAddress:(nint)id,"get_ObjectIndex"=>index,
  "get_TargetObject"=>targeted?Player(88,2):null,_=>throw new Exception(m.Name)});
  object self=Player(77,0);
  var table=(IObjectTable)ServiceDouble.Make(typeof(IObjectTable),(m,a)=>m.Name=="get_LocalPlayer"?self:throw new Exception(m.Name));
@@ -36,6 +39,26 @@ public static void BridgeWorkflow(string root,string mode){
  }
  using var p=WithServices(Path.Combine(root,"profile"),new(),table,Hook);
  p.SampleSync();
+ if(mode=="labSync"){
+ p.page=9;p.visible=p.rateView=true;
+ p.StartLabSync();MediaCheck(!p.rateActive,"idle");
+ p.live=216;p.bridge=new Bridge();p.StartLabSync();MediaCheck(!p.rateActive,"other bridge");p.bridge=null;
+ raw="{\"AnimationSpeedMultiplier\":1.5}";p.StartLabSync();MediaCheck(!p.rateActive,"foreign pose");raw="{}";
+ p.StartLabSync();p.StartLabSync();MediaCheck(p.rateActive&&commands.Count==0&&writes==0,"opt in only");
+ p.SetRate(75,true);MediaCheck(commands.Count==0,"automation suppressed");
+ p.SetRate(0);MediaCheck(PoseSpeed(raw)==0&&tag==PosePayload(raw),"freeze");
+ p.labPose.Due=long.MaxValue;p.SetRate(1);p.SetRate(200);MediaCheck(PoseSpeed(raw)==200&&writes==3,"resume");
+ p.SetRate(100);p.EndRate("stop");MediaCheck(p.labPose==null&&writes==4,"stop at normal");
+ p.StartLabSync();p.SetRate(0);p.rateEnd=0;p.RateTick();
+ MediaCheck(!p.rateActive&&PoseSpeed(raw)==100&&tag==PosePayload(raw),"timer");
+ p.StartLabSync();p.SetRate(0);raw="{\"AnimationSpeedMultiplier\":1.25}";p.labPose.Due=0;p.RateTick();
+ MediaCheck(p.labPose==null&&PoseSpeed(raw)==125&&p.rateNote.Contains("Heels"),"external speed");
+ raw="{}";p.StartLabSync();p.rateEnd=0;p.SetRate(0);MediaCheck(!p.rateActive&&PoseSpeed(raw)==100,"expired");
+ p.StartLabSync();mode="reject";p.labPose.Due=long.MaxValue;p.SetRate(0);
+ MediaCheck(!p.rateActive&&p.rateNote.Contains("Could not verify"),"rejected freeze");
+ mode="labSync";p.StartLabSync();p.SetRate(0);mode="missing";p.labPose.Due=0;p.RateTick();
+ MediaCheck(!p.rateActive&&p.labPose==null&&p.rateNote.Contains("reset speed to 100 in Heels"),"disconnect while frozen");
+ return;}
  if(mode=="playerSyncTarget"){
  MediaCheck(p.playerSyncResult.Contains("handles this target")&&writes==0,"read-only PlayerSync");
  handled=false;MediaCheck(p.CheckPlayerSync().Contains("does not"),"unhandled");
@@ -83,6 +106,15 @@ public static void BridgeWorkflow(string root,string mode){
  other=tag;p.SampleSync();p.nextTagCheck=0;MediaCheck(p.syncOther=="Changed"&&p.HasRemoteOverride(2),"remote speed");
  p.WritePose(bridge,186);p.bridge=bridge;p.EndBridge();
  MediaCheck(bridge.Last==100&&bridge.Updates==3&&commands.Count==3&&PoseSpeed(raw)==100,"restore");
+ var hold=EditFixture() with{Speeds=[new(0,75),new(1000,0),new(1200,100)]};
+ p.sequence=new Sequence(hold,0,false,p.intervention,0){Compatible=true,Expected=216};
+ p.bridge=new Bridge{Actor=77};p.visible=p.hearing=true;p.page=10;p.live=216;p.head=500;p.BridgeTick();
+ p.bridge.Due=long.MaxValue;p.head=1000;p.BridgeTick();
+ MediaCheck(PoseSpeed(raw)==0&&tag==PosePayload(raw),"freeze bypasses ramp throttle");
+ p.bridge.Due=long.MaxValue;p.head=1200;p.BridgeTick();
+ MediaCheck(PoseSpeed(raw)==100&&tag==PosePayload(raw),"resume bypasses ramp throttle");
+ p.head=1000;p.BridgeTick();p.EndBridge();MediaCheck(PoseSpeed(raw)==100,"restore frozen pose");
+ p.hearing=false;p.sequence=null;
  targeted=false;p.SampleSync();MediaCheck(p.syncOther=="Select a player","clear stale target");
  self=null;p.SampleSync();p.PublishLocalPose();MediaCheck(!p.CanBridge()&&p.publishMessage.Contains("unavailable")&&p.syncTags.Contains("Log in"),"logout");
 }

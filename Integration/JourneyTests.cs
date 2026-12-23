@@ -120,6 +120,7 @@ public sealed class JourneyTests
     [InlineData("variantHide")]
     [InlineData("transportTrial")]
     [InlineData("transportSilent")]
+    [InlineData("miniConsistency")]
     [InlineData("transportCancel")]
     [InlineData("transportInvalid")]
     [InlineData("landingSets")]

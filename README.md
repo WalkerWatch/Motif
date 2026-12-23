@@ -1,4 +1,4 @@
-# Motif 0.8.5.3 Alpha
+# Motif 0.8.6 Alpha
 
 *Every movement deserves a soundtrack.*
 

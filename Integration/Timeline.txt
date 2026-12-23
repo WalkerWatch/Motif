@@ -223,7 +223,7 @@ public static void TimelineLimits(){
  p.work=end;p.AddFromLibrary(88,"long",int.MaxValue);
  EditCheck(p.gapOffer==null&&p.work==end,"no space after silent set");
  p.work=r;p.EditSpeed(-1,0);
- foreach(var k in new SpeedKey[]{new(-1,75),new(10000,75),new(0,24),new(0,201),new(0,100,-1),new(1,75,10000)}){
+ foreach(var k in new SpeedKey[]{new(-1,75),new(10000,75),new(0,-1),new(0,201),new(0,100,-1),new(1,75,10000)}){
  p.feedback="";p.SaveSpeed(k);
  EditCheck(p.feedback!=""&&p.work==r&&p.past.Count==0,"bad speed edit "+k);
  }

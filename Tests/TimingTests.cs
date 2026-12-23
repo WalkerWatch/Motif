@@ -41,6 +41,27 @@ public sealed class TimingTests
     public void NormalTime() => Equal(4000d, At(100).Elapsed(200, 4200));
 
     [Fact]
+    public void FreezeHoldsTheFrameAndResumesAfterALongGap()
+    {
+        var curve=new Curve([new(500,0),new(15000,100)],[]);
+        Equal(500d,curve.Elapsed(0,14000));
+        Equal(15500,PassLength(curve,0,1000));
+        Equal(15500,curve.Finish(0,1000,1000,20000));
+        Equal(100000,PassLength(At(1),0,1000));
+        Equal(0,PassLength(At(0),0,1000));
+    }
+
+    [Fact]
+    public void RampIntoFreezeAndResetAtNextMovement()
+    {
+        var curve=new Curve([new(0,0,2000,true)],[0,5000]);
+        Equal(50f,curve.Value(1000));
+        Equal(0f,curve.Value(3000));
+        Equal(1000d,curve.Elapsed(0,5000));
+        Equal(100f,curve.Value(5000));
+    }
+
+    [Fact]
     public void SlowLoop() => Equal(16000, PassLength(At(75), 0, 12000));
 
     [Fact]

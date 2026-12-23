@@ -28,8 +28,10 @@ public static void InterruptedProfileWrite(string root,string name,bool beforeSt
  MediaCheck(File.ReadAllBytes(path).SequenceEqual(original),"saved file changed");
  if(beforeStartup)MediaCheck(p.profileNotice.Contains(name+".tmp"),"no recovery notice");
  File.Move(pending,pending+".preserved");
- var retry=new Plugin(dir);retry.mixes.Clear();retry.Save();retry.master=.12f;retry.SavePrefs();
- var reopened=new Plugin(dir);MediaCheck(reopened.mixes.Count==0&&reopened.master==.12f,"retry failed");
+ var retry=new Plugin(dir);retry.mixes.Clear();retry.Save();retry.master=.12f;
+ MediaCheck(JsonSerializer.Deserialize<Preferences>("{}").SoundcheckSeconds==4,"legacy profile soundcheck default");
+ retry.prefs.SoundcheckSeconds=15;retry.SavePrefs();
+ var reopened=new Plugin(dir);MediaCheck(reopened.mixes.Count==0&&reopened.master==.12f&&reopened.prefs.SoundcheckSeconds==15,"retry failed");
 }
 public static void PendingAssignmentsProtectMusic(string root){
  var dir=new DirectoryInfo(root);var p=new Plugin(dir);var song=FixtureWave(p.home);

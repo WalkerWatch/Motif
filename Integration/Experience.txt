@@ -7,11 +7,12 @@ public class ServiceDouble:System.Reflection.DispatchProxy{
  var service=Create(type,typeof(ServiceDouble));((ServiceDouble)service).Handler=handler;return service;
  }
 }
-static Plugin WithServices(string root,List<string> calls,IObjectTable table=null,Func<System.Reflection.MethodInfo,object[],object> hook=null,IPluginLog log=null,Action<CommandInfo> register=null){
+static Plugin WithServices(string root,List<string> calls,IObjectTable table=null,Func<System.Reflection.MethodInfo,object[],object> hook=null,IPluginLog log=null,Action<CommandInfo> register=null,Action<Action> config=null){
  Directory.CreateDirectory(root);
  object ui=null;
  object Handle(System.Reflection.MethodInfo method,object[] args){
  calls.Add(method.Name);
+ if(method.Name=="add_OpenConfigUi")config?.Invoke((Action)args[0]);
  if(hook!=null&&method.Name is "GetIpcSubscriber" or "get_InstalledPlugins" or "ProcessCommand")return hook(method,args);
  if(method.Name=="GetPluginConfigDirectory")return root;
  if(method.Name=="get_UiBuilder")return ui??=ServiceDouble.Make(method.ReturnType,Handle);
@@ -24,14 +25,27 @@ static Plugin WithServices(string root,List<string> calls,IObjectTable table=nul
 }
 public static void Lifecycle(string root){
  var folder=Path.Combine(root,"Motif");var seed=BackupFixture(folder);var calls=new List<string>();
- var p=WithServices(folder,calls);
+ Action openSettings=null;
+ var p=WithServices(folder,calls,config:handler=>openSettings=handler);
  try{
  MediaCheck(p.catalog.Sets.Single().Id==seed.work.Id&&p.links["dance"].Id==216&&p.mixes.Count==1,"loaded profile");
  MediaCheck(Directory.GetFiles(Vault.Folder(folder),"Motif-Auto-*.zip").Length==1,"upgrade archive");
+ MediaCheck(openSettings!=null,"Dalamud Settings callback missing");
+ p.visible=false;p.miniStudio=true;openSettings();
+ MediaCheck(p.visible&&p.page==5&&!p.miniStudio,"open Motif Settings from Dalamud");
+ p.page=10;p.runSetup=true;openSettings();
+ MediaCheck(p.page==10&&p.runSetup,"preserve Run Set preparation");
+ p.runSetup=false;p.labPhase=20;openSettings();
+ MediaCheck(p.page==10&&p.labPhase==20,"preserve temporary packs");
+ p.labPhase=0;p.hearing=true;p.miniSet=true;openSettings();
+ MediaCheck(p.page==10&&p.hearing&&p.miniSet,"leave active Mini Player alone");
+ p.miniSet=false;p.hearing=false;p.backupJob=Task.FromResult("");openSettings();
+ MediaCheck(p.page==10,"backup keeps focus");p.backupJob=null;
+ p.reloadNeeded=true;openSettings();MediaCheck(p.page==10,"reload keeps focus");p.reloadNeeded=false;
  p.hearing=true;p.live=216;p.Tick(null);
  MediaCheck(!p.hearing&&p.live==0,"player unavailable");
  }finally{p.Dispose();p.Dispose();}
- foreach(var name in new[]{"AddHandler","RemoveHandler","add_Draw","remove_Draw","add_OpenMainUi","remove_OpenMainUi","add_Update","remove_Update"})
+ foreach(var name in new[]{"AddHandler","RemoveHandler","add_Draw","remove_Draw","add_OpenMainUi","remove_OpenMainUi","add_OpenConfigUi","remove_OpenConfigUi","add_Update","remove_Update"})
  MediaCheck(calls.Count(c=>c==name)==1,"registration "+name);
 }
 public static unsafe void ArtistPages(string d,string root){

@@ -1,0 +1,9 @@
+# Soundtrack build and verification
+
+Run the root build.ps1 with PowerShell 7 on the Windows development machine. It includes the soundtrack controls in Motif.dll. The Assets directory contains the two expression timelines, the 640-byte play header and the matching stop bank. The build verifies their hashes. The earlier laboratory output folders are unnecessary.
+
+The Motif BeamAudio timeline and cue generators produced both expression timelines. The initial compatibility test used the first 624 bytes of an existing SCD sound bank as a layout template. The play header includes Motif routing, duration and fade settings. The stop bank contains 624 bytes of container and playback settings, a 116-byte seek table, the 185,358-byte Golden Hour Vorbis stream, and 14 bytes of zero padding. Its only audio is the Motif Original.
+
+Run build.ps1 from this directory, followed by dotnet bin/Release/net10.0-windows/Soundtrack.dll --test. The suite generates disposable demo songs and tests the production compiler, bank format, upload watcher, cancellation, recovery, soundtrack start selection and soundcheck clock. It encodes generated mixes using the same managed OggVorbisEncoder DLL included with Motif. The tests check a 100 ms clip, repeatability, cancellation, rejection of a mismatched duration and a 35-second mix. The extracted test playback class can produce CS0649 for the unused Score.Error field.
+
+The Windows integration harness still measures the base plugin paths separately. The soundtrack suite does not establish branch coverage for the in-game PlayerSync panel. Exercise both modes with a paired client before release. Check abrupt stops and natural endings, nonzero starts, reserved expressions, speed changes, soundcheck preference persistence, and restoration of temporary pack settings.

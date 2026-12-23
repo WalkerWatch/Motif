@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="obj/Playback.g.cs" />
+    <Reference Include="../../OggVorbisEncoder.dll" />
+    <Reference Include="../../NAudio.Core.dll" />
+    <Reference Include="../../NAudio.Wasapi.dll" />
+    <Reference Include="../../NAudio.WinMM.dll" />
+  </ItemGroup>
+</Project>
