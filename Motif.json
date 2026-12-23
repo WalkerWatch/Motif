@@ -2,15 +2,15 @@
   "Author": "Cilian",
   "Name": "Motif",
   "InternalName": "Motif",
-  "AssemblyVersion": "0.8.5.2",
+  "AssemblyVersion": "0.8.5.3",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "Punchline": "Every movement deserves a soundtrack.",
   "Description": "Choreograph dances, build timed sets and share music with an audience in Motif Live. Open /motif to get started. Windows only.",
-  "Changelog": "0.8.5.2 Alpha moves playback options to Guided Review and Studio Review set. Compatible Sync is preselected with fresh consent each run. Silence music now covers recognized packs during Emote Replacements and Prepare selected dances.",
+  "Changelog": "0.8.5.3 Alpha keeps Run Set open while you interact with XIV, recognizes idle poses during preparation and prepares linked original dances alongside Emote Replacements. Stop and restore reverses temporary changes.",
   "Tags": [
     "music",
     "dance"
   ],
-  "IconUrl": "https://github.com/WalkerWatch/Motif/releases/download/v0.8.5.2/icon.png"
+  "IconUrl": "https://github.com/WalkerWatch/Motif/releases/download/v0.8.5.3/icon.png"
 }
