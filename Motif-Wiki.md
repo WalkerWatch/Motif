@@ -1,6 +1,6 @@
 # Motif user guide
 
-**0.8.5.2 · Alpha · By Cilian**
+**0.8.5.3 · Alpha · By Cilian**
 
 Type `/motif` to open Studio and type it again to close. During set playback, closing Studio switches to the mini player. Type `/motif` again to restore Studio. Start with the thing you want to do tonight. If you’re trying the plugin for the first time, you can rehearse a short set using only the included music and two standard emotes.
 
@@ -22,7 +22,7 @@ Type `/motif` to open Studio and type it again to close. During set playback, cl
 
 1. Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.
 2. For a manual development build, extract the **plugin ZIP** into a dedicated folder. Keep the files together. Add the extracted `Motif.dll` to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.
-3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.8.5.2. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
+3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.8.5.3. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
 4. Before changing versions, [back up your library](#backup-and-recovery). If you use a manual build, keep the last working folder until you verify the new one.
 
 ### Choose what you need
@@ -485,13 +485,19 @@ Open **Run set** to check which files Penumbra resolves for linked dance loops. 
 
 In **Run Set**, choose **Show details** under **Performance readiness** to see why a linked animation needs attention. Motif checks the file Penumbra resolves first. If it differs, Motif checks saved pack settings for disabled mods and unselected options. Choose **Recheck dances** after making changes in Penumbra. Unlinked blocks are outside this check.
 
+### Sets with both shared and original emotes
+
+Use **Emote Replacements** when several variants compete for one animation path. **HOST** rows show assigned slots. **ORIGINAL** rows show linked dances that keep their own emote. For example, four dances can use replacement slots while two blocks of the same Ball Dance variant share one original entry.
+
+**Prepare slots and redraw** temporarily enables the original packs in your dedicated collection, selects the linked options and raises pack priority. Motif checks their animation paths together with the replacement slots. If a file does not resolve, preparation stops. Check the link and any competing overrides before retrying. Use **Stop and restore** to remove temporary changes.
+
 ### Soundcheck and PlayerSync
 
-Run Set stays open when you click outside it. Use **Close Run Set** or **Cancel** to leave without starting.
+Run Set stays open inside Studio while you click back into XIV. All 20 Change Pose variants and base chair, ground and bed idles allow preparation. Return to standing before launching from seated, resting, weapon or accessory poses. Standing idles #91, #92, #107, #108, #218 and #219 can remain active through launch. Stop active dances first. Use **Close Run Set** or **Cancel** to leave without starting.
 
 Rescan the Movement Library after updating. Open **Run set** and review the packs under bundled music. Choose **Silence music** (default), **Keep settings**, or, for a set without a soundtrack, **Use dance music**. These choices take effect when you **Prepare temporary pack settings**. Use a dedicated character collection. A music checkbox can also control related effects and animation timing for the whole pack.
 
-Motif recognizes specific Music or BGM selectors and checkboxes. Check ambiguous packs and sounds without a switch manually. Motif does not replace sound files. For **Silence music**, preparation checks that Penumbra no longer redirects the recognized sound paths. A remaining redirect stops preparation and identifies the pack and sound path. Listen for any additional audio. Use **Keep settings** for direct playback. **Prepare selected dances** and **Emote Replacements** also apply **Silence music** to recognized enabled packs during **Prepare slots and redraw**. The check includes linked dances outside the replacement slots. Motif preserves the pack priority and other options. Stop restores temporary changes. Other music modes and separate dance tests use the current music settings.
+Motif recognizes specific Music or BGM selectors and checkboxes. Check ambiguous packs and sounds without a switch manually. Motif does not replace sound files. For **Silence music**, preparation checks that Penumbra no longer redirects the recognized sound paths. A remaining redirect stops preparation and identifies the pack and sound path. Listen for any additional audio. Use **Keep settings** for direct playback. **Prepare selected dances** and **Emote Replacements** also apply **Silence music** to recognized enabled packs during **Prepare slots and redraw**. The check includes linked dances outside the replacement slots. For packs used only by replacement slots, a music override preserves pack priority and other options. Original emotes use the pack preparation settings described above. Stop restores temporary changes.
 
 For a two-player test, use one dance with bundled music and no Motif soundtrack. Leave Motif Live disconnected.
 
@@ -781,6 +787,8 @@ Open **About Motif** below Settings to check the installed version, read the cre
 With thanks to Yuuki S., Sebastriel S., and anyone who has ever heard a song and been unable to stop themselves from moving.
 
 ## Release notes
+
+0.8.5.3 Alpha keeps Run Set open while you interact with XIV, recognizes idle poses during preparation and prepares linked original dances alongside Emote Replacements. Stop and restore reverses temporary changes.
 
 **0.8.5.2 Alpha** moves playback preferences to Review, preselects Compatible Sync with per-run consent and applies Silence music during Emote Replacements.
 

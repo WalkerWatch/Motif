@@ -826,7 +826,7 @@ test.free=true;test.ToggleShuffle(true);var pool=new[]{"A","B","C","D"};string c
  for(int i=0;i<3;i++){
  ImGui.NewFrame();ImGui.SetNextWindowSize(new V(width,740));ImGui.Begin("Sets");
  p.SetPage();
- if(i==1)ImGui.OpenPopup("runSet");
+ if(i==1)p.runSetup=true;
  ImGui.End();ImGui.Render();
  }
  Console.WriteLine($"PASS editor and run popup {width} timing={timing}");}

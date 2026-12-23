@@ -649,16 +649,20 @@ public static unsafe void Journey(string root,string mode,string dll){
  q.work=single;var plan=new Sequence(single,0,false,Intervention.Stop,0);
  void Prep()=>q.PreparePacks(plan,0,0);
  void Resolve(){foreach(var path in d.Paths)api.Map[path]=d.File;}
- var originalLab=q.lab;q.lab=null;Prep();Check(q.packNotice.Contains("idle"));q.lab=originalLab;
- q.labPhase=1;Prep();Check(q.packNotice.Contains("idle"));q.labPhase=0;
- q.live=216;Prep();Check(q.packNotice.Contains("idle"));q.live=0;
+ var originalLab=q.lab;q.lab=null;Prep();Check(q.packNotice.Contains("unavailable"));q.lab=originalLab;
+ q.labPhase=1;Prep();Check(q.packNotice.Contains("active test"));q.labPhase=0;
+ q.live=216;Prep();Check(q.packNotice.Contains("#216")&&!q.lab.Applied);q.live=0;
+ q.scan=new TaskCompletionSource<List<Pack>>().Task;Prep();Check(q.packNotice.Contains("scanning")&&!q.lab.Applied);
+ q.scan=null;Check(q.PackBlocker()==null);
  q.work=PairFixture(q);Prep();Check(q.packNotice.Contains("same animation"));
  q.work=single with{Moves=[first with{SourceKey="gone"}]};Prep();Check(q.packNotice.Contains("Relink"));
  q.work=single with{Moves=[first with{Id=103}]};Prep();Check(q.packNotice.Contains("Relink"));
  q.work=single;q.byKey[leftPack.Key]=leftPack with{Source=d with{Paths=[]}};Prep();Check(q.packNotice.Contains("Rescan"));q.byKey[leftPack.Key]=leftPack;
  q.work=single with{Moves=[first with{SourceKey=""}]};Prep();Check(q.packNotice.Contains("No pack"));
  q.work=single;Resolve();Prep();Check(q.packNotice.Contains("No pack"));api.Map.Clear();
- api.busy=true;q.CheckDances();Hit(q.ShowRun,"Prepare temporary pack settings");Frame(q.ShowRun);
+ q.CheckDances();q.live=216;Hit(q.ShowRun,"Prepare temporary pack settings");
+ Check(!q.lab.Applied&&q.packNotice==""&&q.labPhase==0);q.live=0;
+ api.busy=true;Hit(q.ShowRun,"Prepare temporary pack settings");Frame(q.ShowRun);
  Check(q.packNotice.Contains("Existing")&&!q.lab.Applied);api.busy=false;
  api.rejectPack=true;Prep();Check(!q.lab.Applied&&q.packNotice.Contains("reserve"));api.rejectPack=false;
  Hit(q.ShowRun,"Prepare temporary pack settings");Check(q.labPhase==20&&api.activeKey>0,q.packNotice);
@@ -678,7 +682,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  Frame(q.SetPage);q.LabTick(q.lastContextCheck+20,true);q.LabTick(q.lastContextCheck+501,true);Check(q.hearing);
  q.Stop();q.LabTick(1,true);Check(!q.lab.Applied&&api.activeKey==0);
  Prep();q.labPhase=23;q.hearing=true;q.sequence=null;q.LabTick(0,true);Check(!q.lab.Applied);
- Prep();api.deny=true;q.RestoreLab("test");Check(q.lab.Applied&&q.feedback.Contains("Restore pending"));Prep();Check(q.packNotice.Contains("idle"));
+ Prep();api.deny=true;q.RestoreLab("test");Check(q.lab.Applied&&q.feedback.Contains("Restore pending"));Prep();Check(q.packNotice.Contains("Restoration pending"));
  var recovery=new RedirectSession(api,Path.Combine(dir,"recovery.json"));recovery.Load();
  api.deny=false;api.clearCode=255;Check(!recovery.Restore());api.clearCode=0;Check(recovery.Restore()&&api.activeKey==0);
  recovery.Ticket=new LabTicket(id,Guid.NewGuid()){Packs=["Test"]};Check(!recovery.Restore());
@@ -700,6 +704,36 @@ public static unsafe void Journey(string root,string mode,string dll){
  Hit(q.MappingSteps,"Reset to defaults");Check(q.movementNotes==text);
  q.movementNotes="draft";Hit(q.MappingSteps,"Cancel");q.PickMovement(item);Check(q.movementNotes==text);
  q.movementNotes="";Check(q.SaveMapping()&&q.MovementNote(item.Key)=="");return;}
+ if(mode=="standingPrep"){
+ var q=MakeBee(root);foreach(int id in new[]{0,91,92,107,108,218,219}){q.live=id;Check(q.PackBlocker()==null&&LaunchIdle(id),"standing pose blocked preparation");}
+ foreach(int id in new[]{50,52,88,93,95,96,97,98,99,100,117,243,244,253,254,255,325}){
+ q.live=id;Check(q.PackBlocker()==null&&!LaunchIdle(id),"prepare only "+id);}
+ foreach(int id in new[]{13,51,53,89,90,94,106,109,217,220,326})Check(!PrepIdle(id));
+ q.live=103;Check(q.PackBlocker()!=null,"dance treated as idle");return;}
+ if(mode=="mixedPrep"){
+ var q=MakeBee(root);q.page=10;q.beeView=false;q.hostExists=_=>true;q.unlockCheck=()=>true;q.redrawPlayer=()=>{};
+ var api=(MockRedirect)q.penApi;api.state=new(false,new());api.groups["Music"]=(["On","Off"],0);
+ File.WriteAllBytes(q.beeB.Source.File,SlotFixture());
+ var path=q.beeA.Source.Paths[0].Replace("dance16","dance_elezen");
+ var file=Path.Combine(root,"native.pap");File.WriteAllBytes(file,SlotFixture());
+ var native=new LibraryItem("native",q.beeA.Source with{File=file,Paths=[path,path.Replace("_loop","_start")],Music=[new("Music","On","Off",["sound/test.scd"])]},"native","extra");
+ q.byKey=new(){[native.Key]=native};q.links[native.Key]=new(103,"",5,false);
+ var pair=PairFixture(q);var move=new Move(103,"Ball",24000,2000){SourceKey=native.Key};
+ q.work=pair with{Audio=[],DanceOnly=true,Moves=[..pair.Moves,move,move with{At=26000}]};
+ var route=RoutePair(q.work,q.beeOptions);
+ void PrepareMixed(){
+ q.pendingPair=route;q.live=108;q.VerifyPair();q.labConsent=true;q.PrepareSlots(0);}
+ PrepareMixed();Frame(q.PairPanel);
+ Check(q.nativeItems.Length==1&&q.slotB.Count==3&&route.Routed.Moves.Last().Id==103,q.labInfo);
+ Check(q.lab.Applied&&api.activeKey>0,"disabled native pack omitted "+q.labInfo);
+ Check(q.lab.Ticket.Packs.SequenceEqual(new[]{"extra"})&&api.lastChange.Options["Music"].Single()=="Off"&&api.lastChange.Options["Dance"].Single()=="Base");
+ q.LabTick(4100,true);Check(!q.lab.Applied&&!q.slotReady&&api.activeKey==0,"vanilla must block playback");
+ PrepareMixed();foreach(string key in native.Source.Paths)api.Map[key]=file;
+ q.LabTick(1,true);q.LabTick(3700,true);Check(q.slotReady,q.labInfo);
+ q.slotLimit=long.MaxValue;q.triggerBee=true;q.live=52;q.LaunchPair();Check(!q.pairLive&&q.slotReady);q.live=108;q.LaunchPair();Check(q.pairLive,q.feedback);
+ q.RestoreLab("test");Check(!q.lab.Applied&&api.activeKey==0&&File.Exists(file));
+ q.byKey[native.Key]=native with{Source=native.Source with{Paths=[q.beeA.Source.Paths[0]]}};
+ PrepareMixed();Check(!q.lab.Applied&&q.labInfo.Contains("conflicts with a host"),q.labInfo);return;}
  if(mode=="slotMusic"){
  var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"slotMusic")).FullName);
  var api=(MockRedirect)q.penApi;const string group="Music [ BGM ]",sound="sound/nm.scd";
@@ -1461,9 +1495,12 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.OpenSet(r with{Audio=[],DanceOnly=true});p.page=10;p.prefs.GuidedSets=false;
  Action editor=()=>p.EditorBody(false);p.head=p.work.Length;Hit(editor,"Preview timing");Check(p.hearing&&p.head==0);
  Hit(editor,"Stop preview");Check(!p.hearing);Hit(editor,"Run set");p.broadcast=true;Frame(editor);p.musicMode=2;
- var outside=new V(3,3);Frame(editor,outside);Frame(editor,outside,1);Frame(editor,outside,0);Frame(editor);
+ var outside=new V(1650,1580);Frame(editor,outside);Frame(editor,outside);
+ Check(!io.WantCaptureMouse,"Run Set captured the game area");
+ Frame(editor,outside,1);Frame(editor,outside,0);Frame(p.SetPage);
  Check(p.broadcast&&p.musicMode==2&&widgets.Any(x=>x.Name=="Close Run Set"),"outside click dismissed Run Set");
  Hit(editor,"Close Run Set");Frame(editor);Check(!p.broadcast);
+ Hit(editor,"Run set");p.OpenSet(r);Check(!p.runSetup);p.OpenSet(r with{Audio=[],DanceOnly=true});
  p.PreviewSet(0);p.sequence=new Sequence(p.work,0,true,Intervention.Stop,0);Hit(editor,"Stop set");Check(!p.hearing);
  p.speedEdit=true;Frame(editor);p.speedEdit=false;p.blockSec=float.NaN;p.mixes.Clear();p.live=0;Hit(editor,"+ Movement");Frame(editor);Check(p.blockSec==8);return;}
  if(mode=="labUI"){
