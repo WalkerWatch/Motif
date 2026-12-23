@@ -6,6 +6,10 @@ NAudio.Core, NAudio.WinMM and NAudio.Wasapi
 https://github.com/naudio/NAudio
 See NAudio-LICENSE.txt for the complete notice.
 
+OggVorbisEncoder 1.2.2 / MIT / Steve Lillis
+https://github.com/SteveLillis/.NET-Ogg-Vorbis-Encoder
+See OggVorbisEncoder-LICENSE.txt for the complete notice.
+
 Provided by the game plugin environment
 Dalamud / AGPL-3.0 / https://github.com/goatcorp/Dalamud
 Dear ImGui / MIT / https://github.com/ocornut/imgui

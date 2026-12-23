@@ -1168,7 +1168,7 @@ public static void Formats674(){
  Check(p.cast==null&&p.feed==null,"opt-in requires explicit room creation at "+width);p.EndCast();
  foreach(bool expanded in new[]{false,true}){
  ImGui.NewFrame();ImGui.SetNextWindowSize(new V(width-210,430));ImGui.Begin("About");p.showNotices=expanded;p.AboutPage();ImGui.End();ImGui.Render();
- Check(AudioLicense.Trim()==File.ReadAllText("NAudio-LICENSE.txt").Trim()&&ThirdParty.Replace("\r","").Trim()==File.ReadAllText("THIRD-PARTY-NOTICES.txt").Replace("\r","").Trim(),"About notices "+width+" expanded "+expanded);
+ Check(EncoderLicense.Replace("\r","").Trim()==File.ReadAllText("OggVorbisEncoder-LICENSE.txt").Replace("\r","").Trim()&&AudioLicense.Trim()==File.ReadAllText("NAudio-LICENSE.txt").Trim()&&ThirdParty.Replace("\r","").Trim()==File.ReadAllText("THIRD-PARTY-NOTICES.txt").Replace("\r","").Trim(),"About notices "+width+" expanded "+expanded);
  }
  }
  }finally{ImGui.DestroyContext();}
@@ -1222,7 +1222,7 @@ public static void Formats674(){
  Check(PosePayload("")==null&&PosePayload(null)==null&&PosePayload(new string('x',1048577))==null,"empty or oversized pose rejected");
  var bridgeTest=new Bridge{Last=75,Due=500};
  Check(!DueForPose(bridgeTest,75,600)&&!DueForPose(bridgeTest,80,499)&&DueForPose(bridgeTest,80,500),"pose throttle and duplicate suppression");
- Check(StepPercent(185.9f)==186&&StepPercent(15)==25&&StepPercent(230)==200,"pose speed bounds");
+ Check(StepPercent(185.9f)==186&&StepPercent(0)==0&&StepPercent(15)==15&&StepPercent(230)==200,"pose speed bounds");
  Check(PoseSpeed("{}")==100&&PoseSpeed("{\"AnimationSpeedMultiplier\":0.75}")==75,"read LivePose speed");
  Check(!ExternalSpeed(null)&&!ExternalSpeed(PosePayload("{}"))&&ExternalSpeed(PosePayload("{\"AnimationSpeedMultiplier\":1.86}"))&&ExternalSpeed("bad"),"hybrid defers to active or unreadable pose");
  const string demoPose="sample 50% / é";

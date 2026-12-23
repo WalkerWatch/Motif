@@ -18,6 +18,16 @@ try {
  if($LASTEXITCODE){throw 'Relay failed'}
  pwsh -NoProfile -File integration-tests.ps1 @extra
  if($LASTEXITCODE){throw 'Windows suite failed'}
+ # Compile the shipping plugin and exercise the soundtrack with the bundled encoder.
+ pwsh -NoProfile -File build.ps1
+ if($LASTEXITCODE){throw 'Release plugin build failed'}
+ Push-Location Experiments/Soundtrack
+ try {
+  pwsh -NoProfile -File build.ps1
+  if($LASTEXITCODE){throw 'Soundtrack suite build failed'}
+  dotnet bin/Release/net10.0-windows/Soundtrack.dll --test
+  if($LASTEXITCODE){throw 'Soundtrack suite failed'}
+ }finally{Pop-Location}
 } finally {Remove-Item Env:MOTIF_CHECK_ID -ErrorAction SilentlyContinue}
 $lc=Get-Content "$dir/relay.lcov"
 if(@($lc -match '^SF:').Count -ne 1 -or !($lc -match '^SF:.*relay[\\/]relay\.cjs$')){throw 'Wrong relay scope'}
