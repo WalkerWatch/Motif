@@ -41,7 +41,7 @@ public sealed partial class Plugin {
     void PickRun(RunExperience mode){
         if(!RunChoices.Allowed(mode,work.Audio.Length>0,soundPrep?.Busy==true||soundClock.Active||PairMode||labPhase!=0))return;
         EndCast();
-        experience=mode;compatChoice=true;compatConsent=soundConsent=false;
+        cueConsent=false;experience=mode;compatChoice=true;compatConsent=soundConsent=false;
         trySilentCue=soundExpanded=mode==RunExperience.WithMusic;
         soundError=packNotice="";musicMode=1;
     }
@@ -64,6 +64,7 @@ public sealed partial class Plugin {
             if(!music&&Btn("More options including Motif Live"))PickRun(RunExperience.Classic);
             return true;
         }
+        if(experience==RunExperience.WithMusic||DanceRun)StageOptions();
         if(Btn("Change performance type")){PickRun(RunExperience.Choose);return true;}
         Gap();
         if(experience==RunExperience.WithMusic){
@@ -293,7 +294,7 @@ public sealed partial class Plugin {
             if(plan.Cues.Length==0)throw new InvalidOperationException("Add a movement before performing.");
             if(!soundClock.Begin(Environment.TickCount64,TryPreloadBeam))throw new InvalidOperationException("XIV declined /beam. Return to idle and try again.");
             plan.SlotStartup=soundSlots.Bound;
-            soundPlan=plan;stopFace=(ushort)smirk;soundPose=compatChoice;
+            plan.Stage.Armed=cueConsent;cueConsent=false;soundPlan=plan;stopFace=(ushort)smirk;soundPose=compatChoice;
             soundError="";compatConsent=false;head=soundFrom;seekingSet=false;speedEdit=false;
         }catch(Exception ex){soundError=ex.Message;}
     }
@@ -418,6 +419,7 @@ public sealed partial class Plugin {
             ImGui.Checkbox("Allow full pose sharing with all connected pairs",ref compatConsent);
             Explain("Requires Simple Heels and LivePose at normal speed. Paired audio works independently.");
         }else compatConsent=false;
+        StageOptions();
         AutoMiniOption();
         bool idle=LaunchIdle(live)&&!soundClock.Checking(Environment.TickCount64);
         if(!idle)Tint(LaunchIdle(live)?"Waiting for the last emote request.":StandFirst,Amber);

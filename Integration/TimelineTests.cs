@@ -3,6 +3,7 @@ using Xunit;
 namespace Motif.Integration;
 public class TimelineTests
 {
+    [Fact] public void PerformanceCuesRespectConsentTimingAndChannels()=>Plugin.StageContract();
     [Fact] public void SelectedBlockInsertionRipplesOnlyWhenNeeded()=>Plugin.InsertContract();
     [Fact] public void PlayheadInsertionRespectsOccupiedSpace()=>Plugin.GapContract();
     [Fact] public void BothHandlesRespectNeighborsAndUndo()=>Plugin.ResizeContract();

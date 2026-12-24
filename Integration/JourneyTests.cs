@@ -7,6 +7,9 @@ namespace Motif.Integration;
 public sealed class JourneyTests
 {
     [Theory]
+    [InlineData("cueSend")]
+    [InlineData("cueEdit")]
+    [InlineData("cueReview")]
     [InlineData("wavePartialAtLimit")]
     [InlineData("wavePartialOverLimit")]
     [InlineData("singleSetCard")]
