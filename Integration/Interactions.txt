@@ -90,14 +90,14 @@ public static unsafe void SetDragReview(string d,string root,int width){
  Frame(0,0);Frame(0,0);
  Drag(1200,9000,55);MediaCheck(p.work.Audio[0]==r.Audio[1]&&p.work.Moves==r.Moves&&p.past.Count==1,"track drag");
  p.Travel(false);
- Drag(3110,3110,236);MediaCheck(p.speedIndex==1&&p.keyPercent==125,"overlapping labels");
- Drag(6800,6800,236);MediaCheck(p.speedIndex==-1&&p.speedEdit&&p.work==r,"new key preview");
+ Drag(3110,3110,272);MediaCheck(p.speedIndex==1&&p.keyPercent==125,"overlapping labels");
+ Drag(6800,6800,272);MediaCheck(p.speedIndex==-1&&p.speedEdit&&p.work==r,"new key preview");
  p.SetStage(2);
- foreach(int y in new[]{55,110,160,196,236}){
- Drag(y==196?4100:3000,8000,y,true);MediaCheck(p.work==r&&!p.Carrying&&p.ghost==null&&!p.keyDragging,"read-only review");
+ foreach(int y in new[]{55,110,160,196,232,272}){
+ Drag(y==232?4100:3000,8000,y,true);MediaCheck(p.work==r&&!p.Carrying&&p.ghost==null&&!p.keyDragging,"read-only review");
  }
  p.SetStage(1);
- Frame(500,260);Frame(500,260,1);p.heldDance=new(401,"Hum",Seconds:.5f,SourceKey:"hum");
+ Frame(500,305);Frame(500,305,1);p.heldDance=new(401,"Hum",Seconds:.5f,SourceKey:"hum");
  Frame(5500,125);Frame(5500,125,0);
  MediaCheck(!p.Carrying&&p.work.Moves.Any(m=>m.Id==401&&m.At==5500&&m.SourceKey=="hum"),"drop movement");
  p.Travel(false);MediaCheck(p.work==r,"undo movement drop");

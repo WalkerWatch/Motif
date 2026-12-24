@@ -59,6 +59,51 @@ static bool ObserveChoice(string name,bool selected=false,ImGuiSelectableFlags f
  widgets?.Add((name,(ImGui.GetItemRectMin()+ImGui.GetItemRectMax())*.5f));
  return hit;
 }
+record FixtureCategory(uint RowId,byte Slot){
+ public FixtureCategory Value=>this;
+ public int Head=>Slot==3?1:0;
+ public int Body=>Slot==4?1:0;
+ public int Gloves=>Slot==5?1:0;
+ public int Legs=>Slot==7?1:0;
+ public int Feet=>Slot==8?1:0;
+ public int Ears=>Slot==9?1:0;
+ public int Neck=>Slot==10?1:0;
+ public int Wrists=>Slot==11?1:0;
+ public int FingerR=>Slot==12?1:0;
+ public int FingerL=>Slot==14?1:0;
+}
+record FixtureGear(uint RowId,WorldName Name,FixtureCategory EquipSlotCategory,ushort Icon=0,byte DyeCount=2);
+sealed class FixtureGearSheet:List<FixtureGear>{
+ public bool TryGetRow(uint id,out FixtureGear row){row=this.FirstOrDefault(x=>x.RowId==id);return row!=null;}
+}
+FixtureGearSheet fixtureGear,fixtureStains;
+record FixtureActor(ulong Id);
+FixtureActor fixtureActor;
+record FixtureIcon(Dalamud.Bindings.ImGui.ImTextureID Handle);
+Func<ushort,FixtureIcon> iconFixture;
+Action<string> fixtureLog;
+FixtureApi fixtureApi;
+sealed class FixtureApi{
+ public int Code;
+ public string Snapshot="""{"Equipment":{"Body":{"ItemId":12,"Stain":1,"Stain2":2}}}""";
+ public Dictionary<Guid,string> Designs;
+ public readonly List<(string Name,object[] Args)> Calls=new();
+ public FixtureEndpoint<R> GetIpcSubscriber<R>(string name)=>new(this,name);
+ public FixtureEndpoint<R> GetIpcSubscriber<T,U,R>(string name)=>new(this,name);
+ public FixtureEndpoint<R> GetIpcSubscriber<T,U,V,W,R>(string name)=>new(this,name);
+ public FixtureEndpoint<R> GetIpcSubscriber<T,U,V,W,X,Y,R>(string name)=>new(this,name);
+}
+record FixtureEndpoint<R>(FixtureApi Api,string Name){
+ public R InvokeFunc(params object[] args){
+ Api.Calls.Add((Name,args));
+ object value=Name switch{
+ "Glamourer.GetDesignList.V2"=>Api.Designs,
+ "Glamourer.GetState"=>(Api.Code,Api.Snapshot==null?null:Newtonsoft.Json.Linq.JObject.Parse(Api.Snapshot)),
+ "Glamourer.ApplyState" or "Glamourer.ApplyDesign" or "Glamourer.SetItem.V3"=>Api.Code,
+ _=>throw new InvalidOperationException(Name)};
+ return (R)value;
+ }}
+
 record FixtureRef(uint RowId,bool IsValid,string Key=""){
  public FixtureRef Value=>this;
  public string Name=>Key;
@@ -143,6 +188,231 @@ public static unsafe void Journey(string root,string mode,string dll){
  return matches[index].Center;}
  void Hit(Action draw,string label,int index=0){
  var pt=Locate(draw,label,index);Frame(draw,pt);Frame(draw,pt,1);Frame(draw,pt,0);}
+ if(mode=="coverageIPC"){
+ var api=p.fixtureApi=new();
+ Check(p.ReadDesigns().Count==0);
+ var design=Guid.NewGuid();api.Designs=new(){{design,"Look"}};Check(p.ReadDesigns()[design]=="Look");
+ var messages=new List<string>();p.fixtureLog=messages.Add;
+ var state=p.CaptureOutfit();Check(state.Contains("Equipment"));
+ p.fixtureLog=null;
+ api.Code=6;Check(p.CaptureOutfit()==null);
+ api.Code=0;api.Snapshot=null;Check(p.CaptureOutfit()==null);
+ api.Snapshot="{}";Check(p.CaptureOutfit()==null);api.Snapshot=state;
+ var restore=new OutfitCue(3,OutfitAction.Restore);
+ var wear=new OutfitCue(1,OutfitAction.Design,0,design,"Look");
+ var change=new OutfitCue(2,OutfitAction.Replace,4,Name:"Coat"){ItemId=12,Primary=5,Secondary=6};
+ p.fixtureGear=[new(12,new("Coat"),new(1,4))];
+ foreach(var code in new[]{0,1,6}){
+ api.Code=code;
+ Check(p.ApplyOutfit(restore,state)==(code<=1));Check(api.Calls.Last().Name=="Glamourer.ApplyState");
+ Check(p.ApplyOutfit(wear,state)==(code<=1));Check(api.Calls.Last().Args[0].Equals(design));
+ Check(p.ApplyOutfit(change,state)==(code<=1));
+ var call=api.Calls.Last();Check(call.Name=="Glamourer.SetItem.V3"&&(byte)call.Args[1]==4&&(ulong)call.Args[2]==12&&((List<byte>)call.Args[3]).SequenceEqual(new byte[]{5,6}));
+ }
+ Check(!p.ApplyOutfit(change with{Slot=3},state)&&!p.ApplyOutfit(change with{ItemId=13},state));
+ api.Code=0;var set=r with{Wardrobe=[change]};
+ var run=new Sequence(set,0,false,Intervention.Stop,0);
+ void Arm(Sequence seq){p.wardrobeConsent=true;p.ArmOutfit(seq,0);Check(!p.wardrobeConsent);}
+ Arm(new Sequence(r,0,false,Intervention.Stop,0));
+ Arm(new Sequence(set,0,true,Intervention.Stop,0));
+ Arm(run);p.head=2;p.StageTick(run,0);Check(run.Stage.Outfit.Failed&&p.wardrobeNotice.Contains("stopped"));
+ p.fixtureActor=new(7);Arm(run);p.StageTick(run,0);p.fixtureActor=null;p.FinishOutfit(run);Check(p.wardrobeNotice!="");
+ p.fixtureActor=new(7);Arm(run);p.StageTick(run,0);Check(api.Calls.Last().Name=="Glamourer.SetItem.V3");
+ p.FinishOutfit(run);Check(api.Calls.Last().Name=="Glamourer.ApplyState");
+ Arm(run);p.StageTick(run,0);api.Code=6;p.FinishOutfit(run);Check(p.wardrobeNotice.Contains("Could not restore"));
+ run.Stopped=true;p.StageTick(run,0);run.Stopped=false;run.Suspended=true;p.StageTick(run,0);
+ var trial=new Sequence(set,0,true,Intervention.Stop,0);trial.Stage.Outfit=new(7,true,0);p.StageTick(trial,0);
+ p.OpenSet(set);p.sequence=run;Frame(()=>p.SetStatus(run));p.sequence=null;
+ Hit(p.SetPage,"Dismiss Wardrobe");Check(p.wardrobeNotice=="");
+ Hit(p.StageOptions,"Review wardrobe");Frame(p.StageOptions);return;}
+ if(mode=="coverageGear"){
+ Check(p.GearList(4).Length==0);Check(!new OutfitCue(1,(OutfitAction)999).Valid(10));
+ foreach(var name in new[]{null,new string('a',257),"bad\n"})Check(!new OutfitCue(1,OutfitAction.Restore,Name:name).Valid(10));
+ Check(!new OutfitCue(1,OutfitAction.Restore,4).Valid(10));
+ Check(!new OutfitCue(1,OutfitAction.Restore,Design:Guid.NewGuid()).Valid(10));
+ p.fixtureGear=[new(0,new("invalid"),new(0,0)),new(1,new(""),new(1,4))];
+ foreach(var x in Clothes)p.fixtureGear.Add(new(x.Slot,new(x.Name),new(1,x.Slot),1,1));
+ p.fixtureStains=[new(0,new("None"),null),new(256,new("Bad"),null),new(1,new("Red"),null),new(3,new(""),null)];
+ foreach(var x in Clothes)Check(p.GearList(x.Slot).Single().Name==x.Name);
+ Check(!FitsSlot(p.fixtureGear.Last(),123)&&p.wardrobeDyes.Count==2);
+ p.GearIcon(0);p.GearIcon(1);
+ p.iconFixture=_=>null;Frame(()=>p.GearIcon(1));p.iconFixture=_=>new(default);Frame(()=>p.GearIcon(1));
+ p.fixtureApi=new();p.outfitDraft=new(500,OutfitAction.Replace,4);
+ Action draw=()=>p.GearPicker(500);
+ Hit(draw,"Capture currently");Check(p.gearHint.Contains("matching"));
+ p.fixtureApi.Snapshot="""{"Equipment":{"Body":{"ItemId":0}}}""";Hit(draw,"Capture currently");Check(p.gearHint.Contains("empty"));
+ p.fixtureApi.Snapshot="""{"Equipment":{"Body":{"ItemId":4,"Stain":1}}}""";Hit(draw,"Capture currently");Check(p.outfitDraft.Primary==1);
+ p.gearQuery="4";Hit(draw,"Item");Frame(draw);p.gearQuery="absent";Frame(draw);return;}
+ if(mode=="coverageSong"){
+ Check(p.SongDetails(null)==null);var savedPrefs=p.prefs;p.prefs=null;Check(p.SongDetails(a)==null);p.prefs=savedPrefs;
+ p.prefs.SongEdits=null;Check(p.SongDetails(a)==null);
+ p.prefs.SongEdits=new(){{a,new(Notes:"Chorus starts after count eight")}};
+ p.librarySearch="count eight";Check(p.Visible().SequenceEqual([a]),"find song by notes");
+ p.librarySearch="";p.prefs.SongEdits[a]=new(null,null,null,null);
+ p.EditSong(a);p.prefsLocked=true;p.SaveSong();Check(p.songError.Contains("read-only"));p.prefsLocked=false;
+ p.prefs.SongEdits[a]=new(Album:"Remix");Check(p.SongAlbum(a)=="Remix");p.prefs.SongEdits[a]=new();
+ p.tags.TryRemove(a,out _);Frame(p.SongEditor);Check(p.SongAlbum(a)==null||p.SongAlbum(a)=="");
+ p.tags[a]=new("Title","Artist","Album",5500,"");Check(p.SongAlbum(a)=="Album");
+ Action library=()=>p.Library(false);
+ Frame(library);Hit(p.SongEditor,"Reset metadata");Hit(p.SongEditor,"Cancel");Check(p.editingSong==null);
+ p.EditSong(a);Hit(p.SongEditor,"< Back");p.EditSong(a);p.SaveSong();Check(!p.prefs.SongEdits.ContainsKey(a));
+ p.prefsPath=root;p.EditSong(a);p.editSongTitle="New";p.SaveSong();Check(p.songError!=""&&p.SongDetails(a)==null);
+ p.prefs.SongEdits[a]=new("Old");p.SaveSong();Check(p.SongDetails(a).Title=="Old");return;}
+ if(mode=="coverageHome"){
+ p.work=null;p.prefs.Quick=new(1,10,5,true,false,true,true,true,pl.Id);
+ Hit(p.Home,"Your first set");Hit(p.Home,"Quick Motif Set");Check(p.quickPlaylist==pl.Id);
+ p.prefs.Quick=p.prefs.Quick with{Playlist=Guid.Empty};p.BeginQuick();Check(p.quickPlaylist==Guid.Empty);
+ p.quickOpen=false;Hit(p.Home,"Continue editing");Check(p.work.Id==r.Id);p.BeginQuick();Hit(p.Home,"Continue editing");return;}
+ if(mode=="coverageToggles"){
+ p.prefs.StudioOpacity=100;Hit(p.Settings,"slider:##studioOpacity");Check(p.prefs.StudioOpacity<100);
+ Hit(p.Settings,"check:Try game");Hit(p.MiniSettings,"check:Compact performance");
+ p.OpenSet(r);p.prefs.GuidedSets=false;Hit(p.SetPage,"More");Hit(p.SetPage,"check:Hide empty chat");Hit(p.SetPage,"check:Hide empty Wardrobe");
+ Check(p.prefs.HideEmptyCues&&p.prefs.HideEmptyWardrobe);Frame(()=>p.SetTimeline());return;}
+
+ if(mode=="coverageWardrobe"){
+ width=2400;
+ p.OpenSet(r);p.snapSet=false;p.zoomSet=1;p.windowStart=0;
+ var id=Guid.NewGuid();p.fixtureApi=new(){Designs=new(){{id,"Look"}}};
+ p.fixtureGear=[new(12,new("Coat"),new(1,4))];p.fixtureStains=[];
+ p.work=r with{Wardrobe=[new(1000,OutfitAction.Remove,4),new(1000,OutfitAction.Remove,7),new(1050,OutfitAction.Restore),new(3000,OutfitAction.Design,0,id,"Look")]};
+ V point=default;int ms=1000;
+ Action lane=()=>{point=ImGui.GetCursorScreenPos()+new V((p.W-2*p.s)*ms/10000f,196*p.s);p.SetTimeline();};
+ void Bottom(){var pos=Locate(lane,"Remove Body");Frame(lane,pos);io.AddMouseWheelEvent(0,-10);Frame(lane,pos);Frame(lane,pos);Frame(lane,pos);}
+ void Click(){Frame(lane);Frame(lane,point);Frame(lane,point,1);Frame(lane,point,0);Frame(lane);}
+ Click();Hit(lane,"Remove Body");var originalDraft=p.outfitDraft;
+ p.outfitDraft=new(ms,OutfitAction.Restore);Frame(lane);p.outfitDraft=new(ms,OutfitAction.Remove,7);Frame(lane);p.outfitDraft=originalDraft;Hit(lane,"Cancel");
+ Click();Hit(lane,"Add another item");Hit(lane,"Action");Hit(lane,"Remove Hands");Hit(lane,"Add cue");
+ Check(p.work.Wardrobe.Length==5,"group add");
+ Click();Hit(lane,"Remove Hands");Hit(lane,"Delete");Check(p.work.Wardrobe.Length==4,"delete");
+ ms=3000;Click();Hit(lane,"Wear Look");Hit(lane,"Action");Bottom();Hit(lane,"Restore starting outfit");Hit(lane,"Save cue");
+ Check(p.work.Wardrobe.Last().Action==OutfitAction.Restore,"save");
+ ms=4000;Click();Hit(lane,"Action");Bottom();Hit(lane,"Apply saved design");Hit(lane,"Design");Hit(lane,"Look");Hit(lane,"Add cue");
+ Check(p.work.Wardrobe.Last().Design==id,"design");
+ ms=5000;Click();Hit(lane,"Action");Hit(lane,"Replace with");Hit(lane,"Slot");Hit(lane,"Body");Hit(lane,"Item");Hit(lane,"Coat");Hit(lane,"Add cue");
+ Check(p.work.Wardrobe.Last().ItemId==12,"item");
+ ms=6000;Click();Hit(lane,"Action");Hit(lane,"Restore individual slot");Hit(lane,"Add cue");
+ Check(p.work.Wardrobe.Last().Action==OutfitAction.RestoreSlot,"restore");
+ ms=7000;p.fixtureApi.Designs.Clear();Click();
+ p.outfitDraft=new(ms,OutfitAction.Replace,4,Name:"Stale"){ItemId=44};Frame(lane);
+ p.outfitDraft=new(ms,OutfitAction.Design,0,id,"Gone");Frame(lane);
+ p.outfitDraft=new(ms,OutfitAction.Remove,4);Hit(lane,"Action");Bottom();Hit(lane,"Apply saved design");Frame(lane);Hit(lane,"Cancel");
+ Check(Trimmed(p.work,0,0,5000,false).Wardrobe.Length==7);return;}
+ if(mode=="coverageMovement"){
+ var q=MappedFixture(root);q.standard=p.standard;q.standardIndex=p.standardIndex;q.allFiles=true;
+ var first=q.LibraryItems().First();
+ q.library=Enumerable.Range(1,16).Select(i=>first with{Key="d"+i,Source=first.Source with{Likely=true},Search="item "+i}).ToList();
+ foreach(var x in q.library)q.links[x.Key]=new(216,"Dance"+x.Key,5,true);
+ q.links["d1"]=new(216,"DanceOne",3,true){Notes=null};
+ Check(!q.MatchMovement(q.library[0],"zzzz"));q.catalog=new SetCatalog(1,[r with{Moves=[new(1,"unlinked",0,500),new(1,"missing",500,500){SourceKey="bad"},..q.library.Select((v,i)=>new Move(216,"dance",1000+500*i,500){SourceKey=v.Key})]}]);
+ Hit(q.RecentSetDances,"Dances from");Frame(q.RecentSetDances);Hit(q.RecentSetDances,"DanceOne");Check(q.picked!=null);
+ q.picked=null;q.catalog=new SetCatalog(1,[r]);Frame(q.RecentSetDances);
+ q.showMoreFilters=true;Hit(q.MovementPage,"check:Ready for Sets");Hit(q.MovementPage,"check:Ready for Sets");
+ Hit(q.MovementPage,"check:Needs emote");Hit(q.MovementPage,"check:Needs emote");
+ q.showMoreFilters=false;q.showOther=true;q.unmappedOnly=true;q.libraryMin=2;Frame(q.MovementPage);
+ q.showOther=false;q.libraryMin=0;Frame(q.MovementPage);q.unmappedOnly=false;q.libraryMin=1;Frame(q.MovementPage);
+ q.libraryMin=0;q.OpenSet(r);
+ q.library.Insert(0,first with{Key="oversized",Source=first.Source with{Likely=true}});q.links["oversized"]=new(70000,"",2,false);
+ q.library.Insert(0,first with{Key="zero",Source=first.Source with{Likely=true}});
+ q.library.Insert(0,first with{Key="wave",Source=first.Source with{Likely=false,Motion="wave"}});
+ q.autoIds=new(){{"zero",0},{"wave",0}};q.chosen=0;
+ Action swap=()=>q.SwapPicker(q.work.Moves[0]);
+ Hit(swap,"Replace dance");q.swapFind="zzzz";Frame(swap);q.swapFind="";Frame(swap);Hit(swap,"DanceOne");
+ Check(q.work.Moves[0].SourceKey=="d1","replacement");q.chosen=0;q.copiedMovement=r.Moves[1];
+ Hit(q.InspectBlock,"Paste over dance");Check(q.work.Moves[0].Id==103);return;}
+ if(mode=="coverageRightClick"){
+ p.OpenSet(r);p.snapSet=false;p.zoomSet=1;p.windowStart=0;
+ var pt=V.Zero;int x=1500,y=111;
+ Action lane=()=>{pt=ImGui.GetCursorScreenPos()+new V((p.W-2*p.s)*x/10000f,y*p.s);p.SetTimeline();};
+ void Right(Action draw){
+ Frame(draw);Frame(draw,pt);io.AddMouseButtonEvent(1,true);Frame(draw,pt);io.AddMouseButtonEvent(1,false);Frame(draw,pt);Frame(draw);}
+ x=100;Right(lane);x=9000;Right(lane);x=1500;Right(lane);Hit(lane,"Copy dance");Check(p.copiedMovement==r.Moves[0]);
+ x=3500;Right(lane);Hit(lane,"Paste dance here");Check(p.work.Moves[1].Id==216);
+ x=1500;Right(lane);Hit(lane,"Duplicate after block");
+ p.OpenSet(r);y=45;Right(lane);Check(p.cutIndex==0,"open trim");p.cutIndex=-1;
+ p.work=r with{Audio=[]};Right(lane);Check(p.cutIndex==-1);p.OpenSet(r);
+ Action rack=()=>{pt=ImGui.GetCursorScreenPos()+new V(12,15);p.RackRow(a,0);};
+ Action row=()=>{pt=ImGui.GetCursorScreenPos()+new V(80,14);p.TrackRow(a,false);};
+ foreach(var note in new[]{"","test"}){p.prefs.SongEdits[a]=new(Notes:note);Frame(row);Frame(row,pt);Frame(rack);Frame(rack,pt);}
+ Right(rack);Check(p.cutIndex==0,"rack trim");
+ p.work=r with{Marks=[r.Marks[0] with{At=0},r.Marks[0],r.Marks[0] with{At=9999}]};
+ p.zoomSet=2;p.windowStart=2500;y=235;
+ foreach(var fraction in new[]{1000,3300,8000}){x=fraction;Frame(lane);Frame(lane,pt);Frame(lane,pt,1);Frame(lane,pt,0);}
+ p.page=4;Action library=()=>p.Library(false);Hit(library,"Edit");Check(p.editingSong!=null);return;}
+ if(mode=="coveragePacks"){
+ p.lab=new RedirectSession(new JournalApi(),Path.Combine(root,"ticket"));p.OpenSet(r);p.packReturn="Penumbra did not resolve the selected animation for Test | path";
+ Hit(p.PackReturnNotice,"Technical details");p.packReturn="Penumbra did not resolve the selected animation";Frame(p.PackReturnNotice);
+ Hit(p.PackReturnNotice,"Reopen Run Set");Check(p.runSetup);
+ return;}
+
+ if(mode=="coverageKeys"){
+ p.OpenSet(r);p.prefs.GuidedSets=false;p.ApplySet(r with{Name="History",Marks=[]});Frame(p.SetPage);
+ void Key(ImGuiKey k,bool down){io.AddKeyEvent(k,down);Frame(p.SetPage);Frame(p.SetPage);}
+ Key(ImGuiKey.ModCtrl,true);Key(ImGuiKey.Z,true);Key(ImGuiKey.Z,false);Check(p.work==r,"undo");
+ Key(ImGuiKey.Y,true);Key(ImGuiKey.Y,false);Check(p.work.Marks.Length==0,"redo");
+ Key(ImGuiKey.ModCtrl,false);
+ p.work=r with{Moves=[new(216,"A",0,1000),new(216,"B",1200,1000)]};
+ p.compatChoice=false;p.runSetup=true;Hit(p.ShowRun,"Emote Replacements");Check(!p.runSetup);return;}
+ if(mode=="coveragePreview"){
+ var q=MappedFixture(root);q.standard=p.standard;q.standardIndex=p.standardIndex;q.allFiles=true;
+ var item=q.LibraryItems().First();q.showOther=true;q.renderedList=q.FilterLibrary();
+ q.lines=[new(new("test"),"Audio",2,1,1,item with{Source=item.Source with{OtherAudio=false,Music=[new("Music","On","Off",[])]}},false)];Frame(q.DrawBranches);
+ q.lines=[new(new("test"),"Music",3,1,1,item with{Source=item.Source with{OtherAudio=true}},false)];Frame(q.DrawBranches);
+ q.allFiles=false;Frame(q.DrawBranches);q.allFiles=true;
+ q.lines=[new(new("test"),"Preview",3,1,1,item,false)];
+ q.links[item.Key]=new(216,"",2,true);q.testUnlock=_=>true;
+ var pt=Locate(q.DrawBranches,"* ");Frame(q.DrawBranches,pt);
+ void Menu(){Frame(()=>{ImGui.PushID(0);ImGui.OpenPopup("previewDance");ImGui.PopID();q.DrawBranches();},pt);Frame(q.DrawBranches,pt);}
+ Menu();q.testUnlock=_=>false;Frame(q.DrawBranches);q.testUnlock=_=>true;
+ q.hearing=true;Frame(q.DrawBranches);q.hearing=false;q.playing=mix;Frame(q.DrawBranches);q.playing=null;
+ q.live=216;Frame(q.DrawBranches);q.live=0;
+ q.autoIds=new(){{item.Key,0}};q.links[item.Key]=new(0,"",2,false);Frame(q.DrawBranches);q.links[item.Key]=new(70000,"",2,false);Frame(q.DrawBranches);
+ q.links[item.Key]=new(216,"",2,true);q.previewSend=_=>false;Hit(q.DrawBranches,"Perform in game");Check(q.libraryNotice.Contains("declined"),q.libraryNotice);
+ q.previewSend=_=>true;Frame(q.DrawBranches,pt);Frame(q.DrawBranches,pt);io.AddMouseButtonEvent(1,true);Frame(q.DrawBranches,pt);io.AddMouseButtonEvent(1,false);Frame(q.DrawBranches,pt);Hit(q.DrawBranches,"Perform in game");Check(q.libraryNotice.StartsWith("Requested"));return;}
+ if(mode=="coverageLegacy"){
+ File.WriteAllText(p.prefsPath,"{\"SongEdits\":null}");p.LoadProfile();Check(p.prefs.SongEdits!=null);
+ var other=Path.Combine(root,"legacy.json");File.WriteAllText(other,"{\"SongEdits\":null}");
+ Vault.Prepare(other,"browser.json",Path.Combine(root,"old"),root);
+ Check(JsonSerializer.Deserialize<Preferences>(File.ReadAllText(other)).SongEdits.Count==0);
+ var desc=new Dance("test",a,1,"","Base","sp05_loop","",true);
+ p.gameMotions=new();
+ Check(p.Candidates(desc with{Paths=["chara/human/c0101/animation/a0001/bt_common/emote_sp/sp05_loop.pap"]}).Contains(149));
+ p.Candidates(desc with{Paths=["other/file.pap","other/emote_sp/sp05_loop.pap"]});
+ return;}
+ if(mode=="coverageQuick"){
+ p.quickStandard=true;p.quickMinSeconds=5;p.eligibilityDue=0;Frame(p.QuickSummary);p.quickMusic=true;p.quickDraft=r;p.quickOpen=true;
+ Hit(p.QuickPanel,"Regenerate dances");Check(p.quickNote!="","incompatible minimum");
+ p.quickMinSeconds=0;p.quickDraft=r;Hit(p.QuickPanel,"Regenerate dances");Check(p.quickDraft.Audio==r.Audio);return;}
+
+ if(mode=="wardrobePicker"){
+ p.OpenSet(r);
+ p.wardrobeItems[4]=Enumerable.Range(1,9).Select(i=>new GearChoice((uint)i,"Coat "+i,0,(byte)(i%3))).ToArray();
+ p.wardrobeDyes[2]="Red";p.wardrobeDyes[5]="Blue";
+ p.outfitDraft=new OutfitCue(3000,OutfitAction.Replace,4);
+ Action picker=()=>p.GearPicker(3000);
+ Hit(picker,"Item");
+ var hover=Locate(picker,"Coat 1");Frame(picker,hover);io.AddMouseWheelEvent(0,-10);Frame(picker,hover);Frame(picker,hover);
+ Hit(picker,"Next");Check(p.gearPage==1,"next");Hit(picker,"Previous");Check(p.gearPage==0,"previous");
+ Hit(picker,"query:##gearSearch");io.AddInputCharacter('2');Frame(picker);Check(p.gearQuery=="2");
+ Hit(picker,"Coat 2");
+ Check(p.outfitDraft.ItemId==2,"pick coat");
+ Hit(picker,"Primary dye");Hit(picker,"Red");
+ Hit(picker,"Secondary dye");Hit(picker,"Blue");
+ Check(p.outfitDraft.Primary==2&&p.outfitDraft.Secondary==5,"both dyes");
+ Hit(picker,"check:Keep dyes");Check(p.outfitDraft.KeepDyes);
+ Hit(picker,"Slot");Hit(picker,"Hands");Check(p.outfitDraft.Slot==5&&p.outfitDraft.ItemId==0&&!p.outfitDraft.KeepDyes,"clear incompatible choice");
+ Hit(picker,"Capture currently");Check(p.gearHint!="","missing Glamourer");
+ p.outfitDraft=new(3000,OutfitAction.RestoreSlot,5);Frame(picker);
+ Check(!widgets.Any(w=>w.Name=="Item"),"restore should not offer items");return;}
+ if(mode=="wardrobeEdit"){
+ p.OpenSet(r);p.page=10;p.prefs.GuidedSets=false;p.zoomSet=1;p.windowStart=0;
+ V pt=default;
+ Action lane=()=>{pt=ImGui.GetCursorScreenPos()+new V((p.W-2*p.s)*.41f,196*p.s);p.SetTimeline();};
+ Frame(lane);Frame(lane,pt);Frame(lane,pt,1);Frame(lane,pt,0);
+ Hit(lane,"Action");Hit(lane,"Remove Hands");Hit(lane,"Add cue");
+ Check(p.work.Wardrobe.Single().Slot==5&&p.work.Stage.Length==0,"wardrobe lane");
+ Check(!p.wardrobeConsent&&p.restoreOutfit);
+ Hit(p.StageOptions,"check:Enable Wardrobe");Hit(p.StageOptions,"check:Restore starting outfit");
+ Check(p.wardrobeConsent&&!p.restoreOutfit);p.Travel(false);Check(p.work.Wardrobe.Length==0);return;}
  if(mode=="cueSend"){
  Check(new StageCue(0,(StageKind)99,"bad").Line=="");
  var line=new StageCue(1000,StageKind.Say,"hello");
@@ -169,6 +439,13 @@ public static unsafe void Journey(string root,string mode,string dll){
  Check(!Dispatch(action with{Body="/fake"}).Stage.Armed);
  Check(Dispatch(action).Stage.Armed&&game.Last==216);
  game.Accept=false;Check(!Dispatch(action).Stage.Armed);
+ p.standard=[new(174,"Test dance","Dance","/testdance"),new(119,"Bad","Dance","/say text"),new(216,"Dance","Dance","/dance")];
+ int priorCalls=ui.Calls;
+ Check(!p.RequestMovement(174,false)&&ui.Calls==priorCalls);
+ p.prefs.MovementCommandFallback=true;
+ Check(!p.RequestMovement(119,false)&&!p.RequestMovement(216,false)&&ui.Calls==priorCalls);
+ Check(p.RequestMovement(174,false)&&ui.Calls==priorCalls+1&&capturedCue=="/testdance");
+ p.prefs.MovementCommandFallback=false;
  }finally{cueUI=null;testGame=null;capturedCue=null;}
  foreach(bool trial in new[]{true,false}){
  p.OpenSet(sample);p.cueConsent=true;var seq=new Sequence(sample,0,trial,Intervention.Stop,0);
@@ -407,7 +684,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  else Hit(order,mode=="listUp"?"Up":"Down",mode=="listUp"?1:0);
  Check(p.book.Lists.Single().Items[0]==pl.Items[1]);return;}
  if(mode=="select"){
- Hit(p.SelectionTools,"+  Add");Hit(p.SelectionTools,"Select visible");Hit(p.SelectionTools,"Select visible");Check(p.picks.Count==2);
+ Hit(p.SelectionTools,"Select multiple");Hit(p.SelectionTools,"Select visible");Hit(p.SelectionTools,"Select visible");Check(p.picks.Count==2);
  Hit(p.SelectionTools,"Clear");Check(p.picks.Count==0);Hit(p.SelectionTools,"Cancel");Check(!p.adding);return;}
  if(mode is "create0" or "create1" or "create2" or "createKeep" or "createDiscard" or "createSave"){
  p.packs=MappedFixture(root).packs;
@@ -536,7 +813,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.page=4;Action library=()=>p.Library(false);
  if(mode=="musicSort"){
  p.librarySearch="Motif Originals";Hit(library,"Show all music");Hit(library,"Sort");Hit(library,"Duration");Check(p.sort=="Duration");
- Hit(library,"+  Add");Hit(library,"##destination");Hit(library,"Night");Hit(library,"Select visible");Hit(library,"Add selected");Check(p.Selected.Items.Length==4);return;}
+ Hit(library,"Select multiple");Hit(library,"##destination");Hit(library,"Night");Hit(library,"Select visible");Hit(library,"Add selected");Check(p.Selected.Items.Length==4);return;}
  if(mode=="musicUse"){
  p.PickStandard(p.standard[0]);p.page=1;Hit(p.Content,"Use");Check(p.page==7&&p.length>0);return;}
  Hit(library,"Fav");Check(p.prefs.Favorites.Count==1);Hit(library,"Remove");Hit(library,"Cancel");Check(p.removing==null);
@@ -578,6 +855,13 @@ public static unsafe void Journey(string root,string mode,string dll){
  Check(p.DanceLabel(linked)==("Mantra","w/ ears"));
  p.links["gold"]=new(119,"My / own / label",0,false);
  Check(p.DanceLabel(linked)==("My / own / label","w/ ears")&&p.work.Moves[0].Name=="Old / Male / loop");
+ var alternate=new Move(174,"Alternate",400,900,false,500){SourceKey="other"};
+ var swapped=SwapKeepingTime(linked,alternate);
+ Check(swapped.Id==174&&swapped.SourceKey=="other"&&swapped.Length==linked.Length&&swapped.At==linked.At&&swapped.Expressions==linked.Expressions&&swapped.Timing==TimingMode.Fixed&&swapped.Range==null);
+ p.links["gold"]=p.links["gold"] with{Notes="start on chorus"};
+ Check(p.MatchMovement(p.library[0],"chorus"));
+ p.library=[new("collection",new Dance("Nightlife",a,0,"Dance","057 Individual title","dance04_loop","",true),"","folder")];p.byKey=null;
+ Check(p.DanceLabel(linked with{SourceKey="collection"})==("Individual title","Nightlife"));
  width=365;p.chosen=0;Frame(p.InspectBlock);return;}
  if(mode=="faceTool"){
  p.OpenSet(r);p.timingTools=true;p.rack=false;p.guideStep=1;
@@ -709,6 +993,12 @@ public static unsafe void Journey(string root,string mode,string dll){
  q.work=single;var plan=new Sequence(single,0,false,Intervention.Stop,0);
  void Prep()=>q.PreparePacks(plan,0,0);
  void Resolve(){foreach(var path in d.Paths)api.Map[path]=d.File;}
+ var songLoop="chara/human/c0101/animation/a0001/bt_common/emote_sp/sp05_loop.pap";
+ var songStart=songLoop.Replace("_loop","_start");
+ var song=leftPack with{Key="songbird",Source=d with{Motion="sp05_loop",Paths=[songLoop,songStart]}};
+ q.library.Add(song);q.byKey=null;q.links[song.Key]=new(149,"",5,false);q.work=single with{Moves=[first with{Id=149,SourceKey=song.Key}]};
+ api.Map[songLoop]=d.File;q.CheckDances();Check(q.routedCount==1,"missing songbird start");
+ api.Map[songStart]=d.File;q.CheckDances();Check(q.routedCount==0);q.work=single;
  var originalLab=q.lab;q.lab=null;Prep();Check(q.packNotice.Contains("unavailable"));q.lab=originalLab;
  q.labPhase=1;Prep();Check(q.packNotice.Contains("active test"));q.labPhase=0;
  q.live=216;Prep();Check(q.packNotice.Contains("#216")&&!q.lab.Applied);q.live=0;
@@ -738,6 +1028,9 @@ public static unsafe void Journey(string root,string mode,string dll){
  Hit(q.PackReturnNotice,"Dismiss preparation notice");Check(q.packReturn=="");
  Prep();api.reject=true;q.PackTick(5000,true);api.reject=false;
  Check(!q.lab.Applied&&q.packReturn.Contains("declined"));
+ Prep();q.lab.Active["other"]=d.File;Resolve();q.work=single with{Moves=[first with{SourceKey=""},first with{SourceKey="unknown"},first]};
+ q.PackTick(5000,true);Check(q.packReturn.Contains("other"));q.work=single;
+ Prep();q.lab.Active["other"]="expected";Resolve();q.work=null;q.PackTick(5000,true);q.work=single;
  Prep();q.lab.Active["other"]="expected";Resolve();q.PackTick(5000,true);Check(!q.lab.Applied&&q.packReturn.Contains("other"));
  Prep();q.lab.Active["other"]="other";
  var gold=d.Paths.First().Replace("dance16_loop","dance04_loop");
@@ -754,7 +1047,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  Ready();q.labDue=Environment.TickCount64+120000;api.badResolve=true;Hit(q.SetPage,"Start prepared set");api.badResolve=false;Check(!q.hearing&&!q.lab.Applied);
  Ready();q.labDue=Environment.TickCount64+120000;q.preparedFrom=single.Length;Hit(q.SetPage,"Start prepared set");Check(!q.hearing&&!q.lab.Applied);
  Ready();q.labDue=Environment.TickCount64+120000;Hit(q.SetPage,"Start prepared set");Check(q.hearing&&q.labPhase==23,q.feedback);
- q.JumpSet(100);Check(q.hearing&&q.sequence==q.preparedRun&&q.head==100,q.feedback);
+ q.JumpSet(50);Check(q.head==50);q.sequence.Stage.Outfit=new(7,true,0);q.JumpSet(100);Check(q.hearing&&q.sequence==q.preparedRun&&q.head==100,q.feedback);
  Frame(q.SetPage);q.LabTick(q.lastContextCheck+20,true);q.LabTick(q.lastContextCheck+501,true);Check(q.hearing);
  q.Stop();q.LabTick(1,true);Check(!q.lab.Applied&&api.activeKey==0&&q.packReturn=="");
  Prep();q.labPhase=23;q.hearing=true;q.sequence=null;q.LabTick(0,true);Check(!q.lab.Applied);
@@ -830,7 +1123,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  q.testUnlock=_=>true;q.hostExists=_=>true;q.redrawPlayer=()=>{};q.unlockCheck=()=>true;
  q.work=Routine.New("Test") with{DanceOnly=true,Moves=[PairFixture(q).Moves[1]]};
  q.page=10;q.beeView=false;
- void Prep(){q.CheckDances();Hit(q.ShowRun,"Prepare selected dances");Frame(q.PairPanel);
+ void Prep(){q.CheckDances();Hit(q.ShowRun,"Emote Replacements");Frame(q.PairPanel);
  Check(widgets.Any(x=>x.Name=="Prepare slots and redraw"),"preparation controls missing");
  q.labConsent=true;q.PrepareSlots(0);}
  Prep();Check(api.activeKey>0&&q.lab.Ticket.Packs.Contains(musical.PackKey),"slot preparation skipped music override "+q.labInfo);
@@ -867,7 +1160,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  api.state.Options.Clear();q.CheckDances();Check(q.danceIssues.Single().Contains("currently wins")&&api.Adds==0);
  api.state=new(true,null);Check(q.DanceReason(q.beeA).Contains("Could not"));api.state=null;
  Hit(q.ShowRun,"Show details");Hit(q.ShowRun,"Hide details");
- Hit(q.ShowRun,"Recheck dances");Hit(q.ShowRun,"Prepare selected dances");
+ Hit(q.ShowRun,"Recheck dances");Hit(q.ShowRun,"Emote Replacements");
  Check(q.PairMode&&q.PairChecked,q.feedback+q.labInfo+q.pairTiming+q.pairHosts);
  q.PrepareSlots(0);Check(!q.lab.Applied);
  q.labConsent=true;q.PrepareSlots(0);q.LabTick(50,true);q.LabTick(3600,true);
@@ -954,11 +1247,19 @@ public static unsafe void Journey(string root,string mode,string dll){
  if(mode is "cheerSources" or "cheerMixed" or "cheerLocked"){
  Check(CheerHosts.Length==15&&Native(6)==null);
  const string prefix="chara/human/c0101/animation/a0001/bt_common";
- foreach(var h in CheerHosts){
+ foreach(var h in CheerHosts.Append(Songbird)){
  var spare=CheerHosts.First(x=>x!=h);var path=prefix+LoopSuffix(h);
  Check(SlotPath(path)&&!SlotPath(path.Replace("emote_sp","emote"))&&p.IsDanceId(h.Id)&&RangeBindings[h.Id]=="cbem_"+h.Motion+"_2lp",h.Name);
  LibraryItem Option(Host host,string name)=>new(name,new Dance(name,name+".pap",5,"Dance","Base",host.Motion+"_loop","c0101",true){Paths=[prefix+LoopSuffix(host)]},name,name);
  var opts=new[]{Option(h,"A"),Option(h,"B"),Option(Native(188),"C"),Option(Native(188),"D")};
+ if(h==Songbird){
+ var start=prefix+"/emote_sp/sp05_start.pap";
+ var intro=opts[0] with{Source=opts[0].Source with{Paths=[path,start]}};
+ var mapped=new Dictionary<string,string>();
+ SongbirdStarts(mapped,[prefix+CanonicalLoop],h,opts[0],"loop");Check(mapped.Count==0);
+ SongbirdStarts(mapped,[prefix+CanonicalLoop],h,intro,"loop");Check(mapped[start]=="loop"&&SlotPath(start));
+ Check(p.Candidates(intro.Source).Single()==149&&!SlotPath(start.Replace("sp05","sp10")));
+ }
  var set=r with{Moves=[new(h.Id,"A",0,1000){SourceKey="A"},new(h.Id,"B",1000,1000){SourceKey="B"}]};
  if(mode=="cheerMixed")set=set with{Moves=[..set.Moves,new(188,"C",2000,1000){SourceKey="C"},new(188,"D",3000,1000){SourceKey="D"}]};
  p.OpenSet(set);Frame(p.ShowRun);Check(widgets.Any(x=>x.Name=="Emote Replacements"),h.Name);
@@ -1139,8 +1440,9 @@ public static unsafe void Journey(string root,string mode,string dll){
  Hit(p.Editor,"##markers");Hit(p.Editor,Stamp(2f));Check(p.cue==2);return;}
  if(mode=="movementDetails"){
  var q=MappedFixture(root);q.showOther=q.allFiles=true;var item=q.LibraryItems().First();
- Hit(q.MovementPage,"##groups");Hit(q.MovementPage,item.Source.Group);Check(q.libGroup==item.Source.Group);
- Hit(q.MovementPage,"##groups");Hit(q.MovementPage,"All categories");Check(q.libGroup=="");
+ Frame(q.MovementPage);Check(!widgets.Any(x=>x.Name=="##groups"));
+ Hit(q.MovementPage,"More filters");Check(q.showMoreFilters);
+ q.libraryMin=50;Hit(q.MovementPage,"Clear filters");Check(q.libraryMin==0&&!q.showOther);
  q.PickMovement(item);Hit(q.MappingSteps,"Advanced details");Frame(q.MappingSteps);Check(q.picked==item);return;}
  if(mode=="path"){
  p.page=1;p.PickStandard(p.standard[0]);p.manual=a;Action library=()=>p.Library(true);
@@ -1172,7 +1474,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.work=r with{Moves=[new(0,"unassigned",0,1000)]};Frame(p.ShowRun);Check(widgets.Any(x=>x.Name=="Back to editor"));return;}
  if(mode=="markerLabel"){
  p.OpenSet(r);p.zoomSet=1;p.windowStart=0;V pt=default;
- Action timeline=()=>{pt=ImGui.GetCursorScreenPos()+new V((p.W-2*p.s)*.41f+15,201*p.s);p.SetTimeline();};Frame(timeline);
+ Action timeline=()=>{pt=ImGui.GetCursorScreenPos()+new V((p.W-2*p.s)*.41f+15,237*p.s);p.SetTimeline();};Frame(timeline);
  Frame(timeline,pt);Frame(timeline,pt,1);Frame(timeline,pt,0);Check(p.markIndex==0,$"head {p.head} marks {p.work.Marks.Length} hover {p.timelineHover}");return;}
  if(mode=="changeCue"){
  p.visible=true;p.page=9;p.live=216;p.free=true;p.PlayFile(a);
@@ -1379,9 +1681,9 @@ public static unsafe void Journey(string root,string mode,string dll){
  Check(p.prefs.Exclusions.Count==1&&p.cached.Count==1&&p.group=="First");Hit(p.Browse,"Groups");Hit(p.Browse,"small:Hide##0");Frame(p.Browse);
  Check(p.prefs.Exclusions.Count==2&&p.group==""&&p.cached.Count==1);return;}
  if(mode=="miniConsistency"){
- width=405;p.page=10;p.OpenSet(r);p.StartSilence(500);p.miniSet=true;
+ r=r with{Wardrobe=[new(3206,OutfitAction.Remove,7)]};width=405;p.page=10;p.OpenSet(r);p.StartSilence(500);p.miniSet=true;
  var run=p.sequence=new Sequence(r,0,false,Intervention.Stop,0);
- run.Current=0;run.Next=1;
+ run.Current=0;run.Next=1;run.Stage.Outfit=new WardrobeRun(7,true,0);
  int effects=0;
  Action shared=()=>p.DrawMiniSet(MiniAudio.PlayerSync,()=>effects++);
  Action local=()=>p.DrawMiniSet(MiniAudio.Local,null);
@@ -1394,6 +1696,19 @@ public static unsafe void Journey(string root,string mode,string dll){
  Check(positions.SequenceEqual(Centers(shared))&&effects==2,"PlayerSync transport moved");
  Check(widgets.All(w=>w.Name!="Unmute"),"shared audio should use XIV volume");
  Check(positions.SequenceEqual(Centers(local)),"local transport moved");
+ var active=run.Stage.Outfit;
+ run.Stage.Outfit=null;
+ Check(positions.SequenceEqual(Centers(local)),"disabled Wardrobe moved controls");
+ run.Stage.Outfit=active;
+ p.head=3210;
+ active.Tick(r.Wardrobe,p.head,true,7,()=>"start",(_,_)=>true);
+ Check(positions.SequenceEqual(Centers(shared)),"applied Wardrobe moved controls");
+ active.Seek(0);
+ try{active.Tick(r.Wardrobe,0,true,7,null,(_,_)=>false);Check(false,"restore failure ignored");}
+ catch(InvalidOperationException){Check(active.Failed);}
+ p.wardrobeNotice="Test lock";
+ Check(positions.SequenceEqual(Centers(p.MiniSetBody)),"failed Wardrobe moved controls");
+ run.Stage.Outfit=null;p.wardrobeNotice="";p.head=500;
  Hit(shared,"Pause");Check(!p.paused&&p.hearing,"shared pause must be disabled");
  Hit(shared,"Open studio");Check(!p.miniSet&&p.hearing&&p.sequence==run);
  p.MinimizeSet();Hit(shared,"Stop");Check(!p.hearing&&p.sequence==null);
@@ -1463,7 +1778,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  Hit(p.SetPlayer,"Unmute");Check(!p.muted);Hit(p.SetPlayer,"Mute");Check(p.muted);
  var seq=p.sequence=new Sequence(p.work,0,true,Intervention.Stop,0);seq.Suspended=true;
  Hit(p.SetPlayer,"Pause");Hit(p.SetPlayer,"Music only");Check(seq.Suspended&&!p.paused);
- Hit(p.SetPlayer,"Resume cues");Check(!seq.Suspended);
+ seq.Stage.Outfit=new(7,true,0);Hit(p.SetPlayer,"Resume cues");Check(!seq.Suspended);
  Hit(p.SetPlayer,"Mini Player");Check(p.miniSet);p.RestoreSetWindow();
  Hit(p.SetPlayer,"Stop");Check(!p.hearing&&p.sequence==null);return;}
  if(mode=="queueCard"){
@@ -1515,7 +1830,12 @@ public static unsafe void Journey(string root,string mode,string dll){
  return;}
  if(mode=="trackDetails"){
  p.page=4;Action row=()=>p.TrackRow(a,false);
- p.tags[a]=new Tag("Track","Artist","Album",5500,""){Number=3};Hit(row,"Fav");Check(p.prefs.Favorites.Contains(a));
+ p.tags[a]=new Tag("Track","Artist","Album",5500,""){Number=3};
+ Hit(row,"Edit");Check(p.editingSong==a);p.editSongTitle="Edited";p.editSongNotes="wait for chorus";p.editArtist="New artist";
+ Hit(p.SongEditor,"Save changes");Check(p.editingSong==null&&p.Song(a)=="Edited"&&p.TrackMatch(a,"chorus")&&p.SongArtist(a)=="New artist"&&p.tags[a].Title=="Track");
+ Check(JsonSerializer.Deserialize<Preferences>(File.ReadAllText(p.prefsPath)).SongEdits[a].Notes=="wait for chorus");
+ Hit(row,"+ Playlist");Check(p.adding&&p.picks.Single()==a);p.adding=false;p.picks.Clear();
+ Hit(row,"Fav");Check(p.prefs.Favorites.Contains(a));
  Hit(row,"Fav +");Check(!p.prefs.Favorites.Contains(a));Hit(row,"Play");Check(p.playing!=null);p.Stop();
  p.tags[a]=new Tag("Track","","",5500,"");Hit(row,"Remove");Hit(row,"Cancel");Check(p.removing==null);
  var loose=FixtureWave(p.home,"loose.wav",500);Action single=()=>p.TrackRow(loose,false);Hit(single,"Remove");Hit(single,"Confirm removal");
@@ -2138,7 +2458,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  q.OpenSet(r with{Speeds=[new(0,75)]});var run=q.sequence=new Sequence(q.work,0,false,Intervention.Stop,0);
  run.Step(1000,0,10,_=>true);run.Step(1100,216,110,_=>true);q.live=216;q.head=1100;q.FollowSpeed(run);
  Check(!q.setSpeed&&!run.SpeedBlocked);q.BeginPose(r.Moves[0]);Check(q.poseBlock==null&&q.poseNote.Contains("No local"));
- q.page=10;q.visible=q.hearing=true;run.Suspended=true;q.SequenceTick();Check(run.Suspended);return;}
+ q.page=10;q.visible=q.hearing=true;run.Suspended=true;q.SequenceTick();run.Stage.Outfit=new(7,true,0);q.SequenceTick();Check(run.Suspended);return;}
  if(mode=="quickRun"){
  p.OpenSet(r with{Moves=[r.Moves[0] with{Length=600},r.Moves[1] with{At=1600}]});
  Frame(p.ShowRun);Check(new Sequence(p.work,0,false,Intervention.Stop,0).Review().Contains("quick"));

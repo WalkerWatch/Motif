@@ -53,6 +53,15 @@ static Sequence TestRun(Intervention policy=Intervention.Stop,bool rehearsal=fal
  return new Sequence(Routine.New("test") with{Moves=[new(216,"A",0,2000),new(103,"B",2000,2000)]},from,rehearsal,policy,0);
 }
 public static void ConfirmationContract(){
+ foreach(var scenario in new[]{"success","late","manual","boundary"}){
+ var q=TestRun();int calls=0;
+ bool Attempt(ushort id){calls++;return calls>1;}
+ q.Step(0,0,1,Attempt);
+ if(scenario=="manual"){q.Step(300,42,301,Attempt);RequirePerformance(q.Stopped&&calls==1,"manual cancels retry");}
+ if(scenario=="success"){q.Step(300,0,301,Attempt);q.Step(620,0,621,Attempt);q.Step(650,216,651,Attempt);RequirePerformance(calls==2&&!q.Waiting&&!q.Suspended,"accepted retry");}
+ if(scenario=="late"){q.Step(300,216,301,Attempt);RequirePerformance(calls==1&&!q.Waiting&&!q.Suspended,"late confirmation");}
+ if(scenario=="boundary"){q.Step(2000,0,2001,Attempt);RequirePerformance(calls==2&&q.Expected==103,"no stale retry");}
+ }
  foreach(var policy in Enum.GetValues<Intervention>()){
  var run=TestRun(policy);int sent=0;bool Send(ushort id){sent++;return true;}
  run.Step(0,0,1,Send);run.Step(100,216,101,Send);run.Step(400,42,401,Send);
@@ -63,6 +72,13 @@ public static void ConfirmationContract(){
  foreach(var mode in new[]{"throw","decline","timeout","manual"}){
  var run=TestRun(Intervention.Rejoin);var log=new List<string>();run.Trace=log.Add;
  run.Step(0,0,100,_=>mode=="throw"?throw new IOException():mode!="decline");
+ if(mode=="decline"){
+ run.Step(299,0,399,_=>throw new Exception("early retry"));
+ RequirePerformance(run.Waiting&&!run.Suspended,"retry pending");
+ run.Step(300,0,400,_=>false);
+ RequirePerformance(run.Waiting&&!run.Suspended,"last retry pending");
+ run.Step(600,0,700,_=>false);
+ }
  if(mode=="timeout"){
  run.Step(500,0,3099,_=>false);RequirePerformance(run.Waiting,"early timeout");
  run.Step(501,0,3100,_=>false);

@@ -2,12 +2,12 @@
   "Author": "Cilian",
   "Name": "Motif",
   "InternalName": "Motif",
-  "AssemblyVersion": "0.8.7.0",
+  "AssemblyVersion": "0.8.9.4",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "Punchline": "Every movement deserves a soundtrack.",
   "Description": "Choreograph dances, build timed sets and share music with an audience in Motif Live. Open /motif to get started. Windows only.",
-  "Changelog": "0.8.7 Alpha adds timed Say, Yell, Shout, custom /em and game emote cues. Review and enable sends for each performance. Rehearsal previews cues locally.",
+  "Changelog": "Wardrobe cues in Motif Sets and the Mini Player. Remove, replace, dye and restore equipment or apply Glamourer designs. Enable Wardrobe for each performance and choose whether to restore on stop.",
   "Tags": [
     "music",
     "dance"
