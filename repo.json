@@ -3,24 +3,24 @@
     "Author": "Cilian",
     "Name": "Motif",
     "InternalName": "Motif",
-    "AssemblyVersion": "0.8.8.4",
+    "AssemblyVersion": "0.8.9.4",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
     "Punchline": "Every movement deserves a soundtrack.",
     "Description": "Choreograph dances, build timed sets and share music with an audience in Motif Live. Open /motif to get started. Windows only.",
-    "Changelog": "0.8.8.4 Alpha simplifies Run Set, adds dance soundchecks in both modes, and brings song editing, notes, per-song playlist actions and Songbird replacement support.",
+    "Changelog": "Wardrobe cues in Motif Sets and the Mini Player. Remove, replace, dye and restore equipment or apply Glamourer designs. Enable Wardrobe for each performance and choose whether to restore on stop.",
     "Tags": [
       "music",
       "dance"
     ],
     "IconUrl": "https://github.com/WalkerWatch/Motif/releases/download/v0.8.7.0/icon.png",
     "RepoUrl": "https://github.com/WalkerWatch/Motif",
-    "DownloadLinkInstall": "https://raw.githubusercontent.com/WalkerWatch/Motif/3a5b0f0c3a24f5bbf406789195e3b6cf163e0c7a/Motif-0.8.8.4-dev.zip",
-    "DownloadLinkUpdate": "https://raw.githubusercontent.com/WalkerWatch/Motif/3a5b0f0c3a24f5bbf406789195e3b6cf163e0c7a/Motif-0.8.8.4-dev.zip",
-    "DownloadLinkTesting": "https://raw.githubusercontent.com/WalkerWatch/Motif/3a5b0f0c3a24f5bbf406789195e3b6cf163e0c7a/Motif-0.8.8.4-dev.zip",
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/WalkerWatch/Motif/fb643e616fd66d3783375c7229b88172073515f8/Motif-0.8.9.4-dev.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/WalkerWatch/Motif/fb643e616fd66d3783375c7229b88172073515f8/Motif-0.8.9.4-dev.zip",
+    "DownloadLinkTesting": "https://raw.githubusercontent.com/WalkerWatch/Motif/fb643e616fd66d3783375c7229b88172073515f8/Motif-0.8.9.4-dev.zip",
     "IsHide": false,
     "IsTestingExclusive": false,
-    "LastUpdate": "1798137255",
+    "LastUpdate": "1798151784",
     "DownloadCount": 0
   }
 ]
