@@ -3,24 +3,24 @@
     "Author": "Cilian",
     "Name": "Motif",
     "InternalName": "Motif",
-    "AssemblyVersion": "0.8.7.0",
+    "AssemblyVersion": "0.8.8.4",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
     "Punchline": "Every movement deserves a soundtrack.",
     "Description": "Choreograph dances, build timed sets and share music with an audience in Motif Live. Open /motif to get started. Windows only.",
-    "Changelog": "0.8.7 Alpha adds timed Say, Yell, Shout, custom /em and game emote cues. Review and enable sends for each performance. Rehearsal previews cues locally.",
+    "Changelog": "0.8.8.4 Alpha simplifies Run Set, adds dance soundchecks in both modes, and brings song editing, notes, per-song playlist actions and Songbird replacement support.",
     "Tags": [
       "music",
       "dance"
     ],
     "IconUrl": "https://github.com/WalkerWatch/Motif/releases/download/v0.8.7.0/icon.png",
     "RepoUrl": "https://github.com/WalkerWatch/Motif",
-    "DownloadLinkInstall": "https://github.com/WalkerWatch/Motif/releases/download/v0.8.7.0/Motif-0.8.7.0.zip",
-    "DownloadLinkUpdate": "https://github.com/WalkerWatch/Motif/releases/download/v0.8.7.0/Motif-0.8.7.0.zip",
-    "DownloadLinkTesting": "https://github.com/WalkerWatch/Motif/releases/download/v0.8.7.0/Motif-0.8.7.0.zip",
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/WalkerWatch/Motif/3a5b0f0c3a24f5bbf406789195e3b6cf163e0c7a/Motif-0.8.8.4-dev.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/WalkerWatch/Motif/3a5b0f0c3a24f5bbf406789195e3b6cf163e0c7a/Motif-0.8.8.4-dev.zip",
+    "DownloadLinkTesting": "https://raw.githubusercontent.com/WalkerWatch/Motif/3a5b0f0c3a24f5bbf406789195e3b6cf163e0c7a/Motif-0.8.8.4-dev.zip",
     "IsHide": false,
     "IsTestingExclusive": false,
-    "LastUpdate": "1798125934",
+    "LastUpdate": "1798137255",
     "DownloadCount": 0
   }
 ]
