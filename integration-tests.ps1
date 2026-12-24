@@ -76,6 +76,8 @@ $b=$modified.IndexOf(' int followRetries;',$a)
 $body=$modified.Substring($a,$b-$a).Replace('LoopClock(','SimulatedClock(').Replace('Environment.TickCount64','simulatedNow')
 if(([regex]::Matches($body,'SimulatedClock\(')).Count -ne 2){throw 'Check phase adapter'}
 $modified=$modified.Substring(0,$a)+$body+$modified.Substring($b)
+# Exercise dispatch without accessing XIV or sending chat.
+$modified=$modified.Replace('FFXIVClientStructs.FFXIV.Client.UI.UIModule.Instance()', 'cueUI').Replace('new FFXIVClientStructs.FFXIV.Client.System.String.Utf8String(line)', 'new CueTextDouble(line)').Replace('!cue.Valid(run.Timeline.Length)||objects.LocalPlayer==null','!cue.Valid(run.Timeline.Length)||!cueActor')
 [IO.File]::WriteAllText("$dir/Instrumented.cs",$modified)
 $cases=foreach($line in Get-Content check.ps1){
  if($line -match '\[Motif.Plugin\]::(\w+)\('){$Matches[1]}
