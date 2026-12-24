@@ -90,6 +90,17 @@ sealed class UnsupportedEndpoint{
  internal UnsupportedEndpoint(){}
  internal UnsupportedEndpoint(string name){}
  }
+[ThreadStatic] static unsafe CueUiDouble* cueUI;
+[ThreadStatic] static string capturedCue;
+bool cueActor;
+struct CueTextDouble{
+ public CueTextDouble(string text){capturedCue=text;}
+ public void Dtor(){}
+}
+struct CueUiDouble{
+ public int Calls;
+ public unsafe void ProcessChatBoxEntry(CueTextDouble* text){Calls++;}
+}
 public static unsafe void Journey(string root,string mode,string dll){
  void Check(bool ok,string why="state"){MediaCheck(ok,mode+" "+why);}
  if(mode is "waveAtLimit" or "waveOverLimit" or "wavePartialAtLimit" or "wavePartialOverLimit"){
@@ -132,6 +143,55 @@ public static unsafe void Journey(string root,string mode,string dll){
  return matches[index].Center;}
  void Hit(Action draw,string label,int index=0){
  var pt=Locate(draw,label,index);Frame(draw,pt);Frame(draw,pt,1);Frame(draw,pt,0);}
+ if(mode=="cueSend"){
+ Check(new StageCue(0,(StageKind)99,"bad").Line=="");
+ var line=new StageCue(1000,StageKind.Say,"hello");
+ var sample=r with{Stage=[line]};
+ Check(Trimmed(sample,0,500,5000,true).Stage.Single().At==500);
+ p.OpenSet(sample);p.head=1000;
+ p.standard=[new(216,"Dance","Dance","/dance"),new(216,"Face","Face","/smile")];
+ Check(p.StageEmote("/smile")==null);
+ CueUiDouble ui=default;GameDouble game=new(){A=true,Accept=true};
+ try{
+ Sequence Dispatch(StageCue input,bool rehearsal=false,bool stopped=false){
+ var seq=new Sequence(sample with{Stage=[line]},0,rehearsal,Intervention.Stop,0);
+ seq.Timeline.Stage[0]=input;seq.Stage.Armed=true;seq.Stopped=stopped;
+ p.StageTick(seq,1000);return seq;}
+ Check(!Dispatch(line).Stage.Armed);
+ p.cueActor=true;
+ Check(!Dispatch(line with{Body=""}).Stage.Armed);
+ Check(!Dispatch(line).Stage.Armed);
+ cueUI=&ui;
+ Dispatch(line,true);Dispatch(line,false,true);Check(ui.Calls==0);
+ Check(Dispatch(line).Stage.Armed&&ui.Calls==1&&capturedCue=="/say hello");
+ testGame=&game;
+ var action=line with{Kind=StageKind.Emote,Body="/dance"};
+ Check(!Dispatch(action with{Body="/fake"}).Stage.Armed);
+ Check(Dispatch(action).Stage.Armed&&game.Last==216);
+ game.Accept=false;Check(!Dispatch(action).Stage.Armed);
+ }finally{cueUI=null;testGame=null;capturedCue=null;}
+ foreach(bool trial in new[]{true,false}){
+ p.OpenSet(sample);p.cueConsent=true;var seq=new Sequence(sample,0,trial,Intervention.Stop,0);
+ p.StartSet(seq,0);Check(seq.Stage.Armed!=trial&&!p.cueConsent,"consent");
+ p.head=0;Frame(()=>p.SetStatus(seq));seq.Suspended=true;Frame(()=>p.SetStatus(seq));seq.Suspended=false;
+ p.hearing=true;p.sequence=seq;Frame(()=>p.DrawMiniSet(MiniAudio.DanceOnly,null));
+ seq.Stage.SkipTo(1000);Check(p.CuePreview(seq)=="");p.EndSetAudio();}
+ return;}
+ if(mode=="cueReview"){
+ p.OpenSet(r);Frame(p.StageOptions);
+ p.OpenSet(r with{Stage=[new(1000,StageKind.Say,"Hi")]});
+ foreach(var kind in Enum.GetValues<StageKind>())Check(CueColor(kind)!=0);
+ Hit(p.StageOptions,"Review cues");Frame(p.StageOptions);Check(!p.cueConsent);return;}
+ if(mode=="cueEdit"){
+ p.OpenSet(r);p.page=10;p.prefs.GuidedSets=false;p.head=1200;
+ Action editor=()=>p.EditorBody(false);
+ Hit(editor,"+ Cue");Frame(editor);p.cueText="Hi";Hit(editor,"Add cue");Check(p.work.Stage.Length==1,"add");
+ void OpenCue(){Frame(()=>{p.EditCue(p.work.Stage[0],1200);p.CueEditor();});Frame(p.CueEditor);}
+ OpenCue();Hit(p.CueEditor,"Channel");Hit(p.CueEditor,"Game emote");Check(p.cueType==StageKind.Emote,"channel");
+ p.cueText="/unknown";Frame(p.CueEditor);p.cueText="/dance";Hit(p.CueEditor,"Save cue");Check(p.work.Stage[0].Body=="/dance","edit");
+ OpenCue();Hit(p.CueEditor,"Duplicate");Frame(p.CueEditor);p.cueAt=1300;Frame(p.CueEditor);Hit(p.CueEditor,"Cancel");
+ p.SaveStage(null,new StageCue(1210,StageKind.Yell,"no"));Check(p.work.Stage.Length==1);
+ OpenCue();Hit(p.CueEditor,"Delete");Check(p.work.Stage.Length==0,"remove");return;}
  if(mode=="singleSetCard"){
  var singleSet=r with{Moves=[r.Moves[0]],Speeds=[new(0,75)],Audio=[r.Audio[0]]};
  Hit(()=>p.SetCard(singleSet,null),"Open set");Check(p.work==singleSet&&p.work.Speeds.Single().Percent==75);return;}
@@ -1112,7 +1172,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.work=r with{Moves=[new(0,"unassigned",0,1000)]};Frame(p.ShowRun);Check(widgets.Any(x=>x.Name=="Back to editor"));return;}
  if(mode=="markerLabel"){
  p.OpenSet(r);p.zoomSet=1;p.windowStart=0;V pt=default;
- Action timeline=()=>{pt=ImGui.GetCursorScreenPos()+new V((p.W-2*p.s)*.41f+15,165*p.s);p.SetTimeline();};Frame(timeline);
+ Action timeline=()=>{pt=ImGui.GetCursorScreenPos()+new V((p.W-2*p.s)*.41f+15,201*p.s);p.SetTimeline();};Frame(timeline);
  Frame(timeline,pt);Frame(timeline,pt,1);Frame(timeline,pt,0);Check(p.markIndex==0,$"head {p.head} marks {p.work.Marks.Length} hover {p.timelineHover}");return;}
  if(mode=="changeCue"){
  p.visible=true;p.page=9;p.live=216;p.free=true;p.PlayFile(a);
@@ -1656,7 +1716,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  void Click(float fraction,int y){
  Action timeline=()=>{pt=ImGui.GetCursorScreenPos()+new V((p.W-2*p.s)*fraction,y*p.s);p.SetTimeline();};
  Frame(timeline);Frame(timeline,pt);Frame(timeline,pt,1);Frame(timeline,pt,0);}
- Click(.72f,164);Check(p.markIndex==-1);Click(.22f,159);Check(p.markIndex==-1);
+ Click(.72f,200);Check(p.markIndex==-1);Click(.22f,195);Check(p.markIndex==-1);
  Click(.82f,110);Check(p.chosen==-1);Click(.6f,60);Click(.6f,60);Check(p.cutIndex==1,"double click");
  p.OpenSet(r with{Audio=[new(new(Guid.NewGuid(),"not-found.wav"),3600000)],Grid=new(400,0,1)});width=360;
  Frame(()=>p.SetTimeline());Check(p.work.Length==3600000);return;}
