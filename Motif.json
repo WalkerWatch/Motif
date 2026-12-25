@@ -2,12 +2,12 @@
   "Author": "Cilian",
   "Name": "Motif",
   "InternalName": "Motif",
-  "AssemblyVersion": "0.9.0.5",
+  "AssemblyVersion": "0.9.0.6",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "Punchline": "Every movement deserves a soundtrack.",
   "Description": "Choreograph dances, build timed sets and share music with an audience in Motif Live. Open /motif to get started. Windows only.",
-  "Changelog": "0.9.0.5 Alpha adds local diagnostic reports in Settings, highlights Tour this page on first use and makes it easier to place chat and emote cues close together.",
+  "Changelog": "0.9.0.6 Alpha prepares starting outfits before shared audio. Shared designs skip linked designs and mods. Individual restores include captured advanced equipment dyes.",
   "Tags": [
     "music",
     "dance"

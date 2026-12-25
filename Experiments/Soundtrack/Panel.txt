@@ -304,7 +304,14 @@ public sealed partial class Plugin {
         if(effectsFailed)Tint("Adjust Sound Effects in XIV Sound Settings.",Amber);
         else if(level==0)Tint("Sound Effects volume is zero.",Amber);
     }
+    void ObserveRedraw(nint _,int index){
+        if(soundClock.LocalRedraw(index))
+            Diagnostic("PlayerSync","Local redraw during "+soundClock.State+" (audio unconfirmed)",true,head);
+    }
+    void StopObservingRedraw()=>pi.GetIpcSubscriber<nint,int,object>("Penumbra.GameObjectRedrawn").Unsubscribe(ObserveRedraw);
     void InitSoundtrack(){
+        try{pi.GetIpcSubscriber<nint,int,object>("Penumbra.GameObjectRedrawn").Subscribe(ObserveRedraw);}
+        catch{Diagnostic("PlayerSync","Redraw notifications unavailable",true);}
         checkSeconds=DanceCheck.SavedSeconds(prefs.SoundcheckSeconds);
         InitEffects();
         try{
@@ -369,13 +376,21 @@ public sealed partial class Plugin {
             }
             long now=Environment.TickCount64;
             if(soundClock.Active&&(!valid||playing!=null||soundPlan==null||
-                soundClock.State==PerformanceClock.Stage.Counting&&!LaunchIdle(live))){
+                (soundClock.State is PerformanceClock.Stage.Counting or PerformanceClock.Stage.Dressing)&&!LaunchIdle(live))){
                 Diagnostic("PlayerSync","Run interrupted",true);message="Soundtrack run interrupted.";CloseSoundtrack();return;
             }
             if(soundPrep.Busy){bool ready=soundPrep.Ready;soundPrep.Tick(now,valid,PrepIdle(live)&&scan==null);if(ready!=soundPrep.Ready)Diagnostic("PlayerSync",soundPrep.Ready?"Soundtrack ready locally":"Local readiness lost",!soundPrep.Ready);}
             if(soundSlots.Bound&&!soundPrep.Ready){message=soundPrep.Status;CloseSoundtrack();return;}
             if(!soundClock.Active)return;
             if(!soundPrep.Ready){message="Soundtrack paths lost. "+soundPrep.Status;CloseSoundtrack();return;}
+            if(soundClock.State==PerformanceClock.Stage.Dressing){
+                if(!soundClock.Dressed(now,TryPreloadBeam)){
+                    Diagnostic("PlayerSync","Start declined after wardrobe",true);
+                    message="XIV declined /beam after Wardrobe. Return to idle and try again.";CloseSoundtrack();return;
+                }
+                if(soundClock.State==PerformanceClock.Stage.Counting)Diagnostic("PlayerSync","Start cue accepted after wardrobe, countdown started",false,soundFrom);
+                return;
+            }
             if(soundClock.StartDue(now)){
                 if(now-soundClock.Deadline>500||soundPose&&!CanBridge()){
                     message="Start missed or pose unavailable. Prepare again.";CloseSoundtrack();return;
@@ -409,10 +424,22 @@ public sealed partial class Plugin {
                 Expressions=m.Expressions.Where(e=>!Reserved(e.EmoteId)).ToArray()}).ToArray()};
             var plan=new Sequence(copy,soundFrom,false,Intervention.Stop,live,allowRanges);
             if(plan.Cues.Length==0)throw new InvalidOperationException("Add a movement before performing.");
-            if(!soundClock.Begin(Environment.TickCount64,TryPreloadBeam))throw new InvalidOperationException("XIV declined /beam. Return to idle and try again.");
-            Diagnostic("PlayerSync","Start cue accepted, countdown started",false,soundFrom);
+            ArmOutfit(plan,soundFrom);
+            try{
+                if(PrimeWardrobe(plan,soundFrom)){
+                    if(!soundClock.Dress(Environment.TickCount64))throw new InvalidOperationException("Wait for Soundcheck to finish.");
+                    Diagnostic("PlayerSync","Starting wardrobe applied before shared audio",false,soundFrom);
+                }else{
+                    if(!soundClock.Begin(Environment.TickCount64,TryPreloadBeam))throw new InvalidOperationException("XIV declined /beam. Return to idle and try again.");
+                    Diagnostic("PlayerSync","Start cue accepted, countdown started",false,soundFrom);
+                }
+            }catch{
+                FinishOutfit(plan);
+                if(plan.Stage.Outfit?.Failed==true)throw new InvalidOperationException("Starting outfit failed. Check the Glamourer design and appearance lock.");
+                throw;
+            }
             plan.SlotStartup=soundSlots.Bound;
-            ArmOutfit(plan,soundFrom);plan.Stage.Armed=cueConsent;cueConsent=false;soundPlan=plan;stopFace=(ushort)smirk;soundPose=compatChoice;
+            plan.Stage.Armed=cueConsent;cueConsent=false;soundPlan=plan;stopFace=(ushort)smirk;soundPose=compatChoice;
             soundError="";compatConsent=false;head=soundFrom;seekingSet=false;speedEdit=false;
         }catch(Exception ex){soundError=ex.Message;}
     }
@@ -567,6 +594,12 @@ public sealed partial class Plugin {
     }
     bool ShowPerformance(){
         if(soundClock.State==PerformanceClock.Stage.Restoring){Tint("Stopping and restoring soundtrack...",Mint);return true;}
+        if(soundClock.State==PerformanceClock.Stage.Dressing){
+            Title("Applying starting outfit...",1.4f);
+            ImGui.TextWrapped("Stay idle. The six-second countdown follows this outfit change.");
+            if(MainButton("Cancel start"))CloseSoundtrack();
+            return true;
+        }
         if(soundClock.State==PerformanceClock.Stage.Counting){
             int ms=soundClock.Remaining(Environment.TickCount64);
             Title("Starting in "+Math.Max(1,(ms+999)/1000),1.8f);

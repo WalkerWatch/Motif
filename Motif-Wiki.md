@@ -1,6 +1,6 @@
 # Motif user guide
 
-**0.9.0.5 · Alpha · By Cilian**
+**0.9.0.6 · Alpha · By Cilian**
 
 Type `/motif` to open Studio and type it again to close. During set playback, closing Studio switches to the mini player. Type `/motif` again to restore Studio. Start with the thing you want to do tonight. If you’re trying the plugin for the first time, you can rehearse a short set using only the included music and two standard emotes.
 
@@ -24,7 +24,7 @@ On Home, expand **Your first set** for a short walkthrough. **Continue editing**
 
 1. Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.
 2. For a manual development build, extract the **plugin ZIP** into a dedicated folder. Keep the files together. Add the extracted `Motif.dll` to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.
-3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.9.0.5. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
+3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.9.0.6. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
 4. Before changing versions, [back up your library](#backup-and-recovery). If you use a manual build, keep the last working folder until you verify the new one.
 
 ### Choose what you need
@@ -472,7 +472,7 @@ Place the playhead and choose **+ Wardrobe**. You can also click the Wardrobe la
 
 **Remove glasses** clears facewear. **Restore glasses** returns the glasses worn when the set began. **Hide weapon** and **Show weapon** change visibility for props such as microphones. They leave the equipped weapon and job alone. **Restore weapon visibility** returns to the opening visibility setting. Glasses and weapon cues can share a timestamp with clothing changes. This does not change character customization.
 
-Enable Wardrobe in Run Set and choose whether to restore your opening outfit when you stop. A full design change or outfit restore can redraw your character and cut off shared music for the rest of the set. Prefer individual slot changes during shared playback. Test custom material colors separately from standard dyes.
+Enable Wardrobe in Run Set and choose whether to restore your opening outfit when you stop. Shared music applies the starting outfit before the six-second countdown. If an outfit is due, stay idle for an extra 1.5 seconds. During shared playback, Wear uses equipment and advanced equipment dyes from the selected design. Linked designs and associated mod changes are skipped. External redraws can still interrupt shared music. Restore individual slot uses both standard dyes and the advanced material rows captured by Glamourer for that slot.
 
 ## Run a set
 
@@ -887,7 +887,7 @@ With thanks to Yuuki S., Sebastriel S., and anyone who has ever heard a song and
 
 ## Release notes
 
-**0.9.0.5 Alpha** adds Performance Cues. Click an empty spot in the Cues lane or choose **+ Cue**. Choose Say, Yell, Shout or Custom emote and type the text without a command. For Game emote, enter a command such as /wave. Game emotes can interrupt dances. Use Expressions for faces. Click a cue to edit, duplicate or delete it. Drag to move it. Leave two seconds between cues.
+**0.9.0.6 Alpha** adds Performance Cues. Click an empty spot in the Cues lane or choose **+ Cue**. Choose Say, Yell, Shout or Custom emote and type the text without a command. For Game emote, enter a command such as /wave. Game emotes can interrupt dances. Use Expressions for faces. Click a cue to edit, duplicate or delete it. Drag to move it. Leave two seconds between cues.
 
 Review the lines in Run Set. Enable **Send chat and emote cues for this performance** for each live run. Rehearsal previews cues locally. The Mini Player shows the next cue. Seeking skips crossed cues and going back never resends them. Stop and start a fresh run to repeat a cue. Use public channels responsibly.
 

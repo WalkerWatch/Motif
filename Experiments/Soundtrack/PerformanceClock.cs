@@ -38,11 +38,25 @@ sealed class PerformanceClock {
     }
     public const int DelayMs=6000;
     public const ushort CueFrame=DelayMs*30/1000;
-    public enum Stage { Idle, Counting, Performing, Restoring }
+    public enum Stage { Idle, Dressing, Counting, Performing, Restoring }
     public Stage State{get;private set;}
     public long Deadline{get;private set;}
-    public bool Active=>State is Stage.Counting or Stage.Performing;
+    public bool Active=>State is Stage.Dressing or Stage.Counting or Stage.Performing;
+    public bool LocalRedraw(int index)=>index==0&&Active;
     public int Remaining(long now)=>(int)Math.Clamp(Deadline-now,0,DelayMs);
+    public bool Dress(long now){
+        if(State!=Stage.Idle||Checking(now))return false;
+        State=Stage.Dressing;
+        Deadline=now+1500;
+        return true;
+    }
+    public bool Dressed(long now,Func<bool> send){
+        if(State!=Stage.Dressing||now<Deadline)return true;
+        if(!send())return false;
+        State=Stage.Counting;
+        Deadline=now+DelayMs;
+        return true;
+    }
     public bool Begin(long now,Func<bool> send){
         if(State!=Stage.Idle||Checking(now)||!send())return false;
         Deadline=now+DelayMs;
@@ -57,11 +71,12 @@ sealed class PerformanceClock {
     // A redraw interrupts a queued expression. A playing bank needs /smirk.
     public bool Stop(long now,Action cancel,Func<bool> stop){
         if(!Active)return true;
+        bool dressing=State==Stage.Dressing;
         bool queued=State==Stage.Counting&&now<Deadline;
         State=Stage.Restoring;
         Deadline=now+1500;
         if(queued)cancel();
-        return queued||stop();
+        return dressing||queued||stop();
     }
     public bool Finish(long now,bool force=false){
         if(State!=Stage.Restoring||(!force&&now<Deadline))return false;

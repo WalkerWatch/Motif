@@ -129,6 +129,16 @@ static class CountdownChecks {
         Check(!pre.CheckDance(3000,true,118,Dance)&&!pre.Begin(3000,()=>true)&&checks==2);
         Check(pre.Begin(3001,()=>true)&&!pre.CheckDance(3002,true,118,Dance));
         Check(pre.StartDue(9001)&&!pre.CheckDance(9002,true,118,Dance)&&checks==2);
+        var outfit=new PerformanceClock();int outfitBeams=0;
+        bool Beam(){outfitBeams++;return true;}
+        Check(!outfit.LocalRedraw(0));
+        Check(outfit.Dress(100)&&!outfit.Dress(101)&&outfit.Active&&!outfit.StartDue(1000));
+        Check(outfit.LocalRedraw(0)&&!outfit.LocalRedraw(1));
+        Check(outfit.Dressed(1599,Beam)&&outfitBeams==0&&outfit.Dressed(1600,Beam)&&outfitBeams==1);
+        Check(outfit.Dressed(1601,Beam)&&outfitBeams==1&&!outfit.StartDue(7599)&&outfit.StartDue(7600));
+        var declined=new PerformanceClock();
+        Check(declined.Dress(0)&&!declined.Dressed(1500,()=>false));
+        Check(declined.Stop(1510,()=>throw new Exception(),()=>throw new Exception()));
         var c=new PerformanceClock();
         int beams=0,redraws=0,stops=0;
         bool Send(){beams++;return true;}

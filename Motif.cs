@@ -23,7 +23,7 @@ using Dalamud.Plugin.Services;
 using Dalamud.Game.Command;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-[assembly:System.Reflection.AssemblyVersion("0.9.0.5")]
+[assembly:System.Reflection.AssemblyVersion("0.9.0.6")]
 namespace Motif;
 // Scan results describe a file and its targets. Multiple race variants may refer to one physical file.
 // Keep per-user edits in MovementLink so a rescan cannot erase a nickname or explicit ID.
@@ -1819,6 +1819,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  const int MajorAnnouncement=2;
  bool announceUpdate,showChangelog;
  static readonly (string Title,string Detail)[] Releases=[
+ ("0.9.0.6   /   Wardrobe and shared audio","Starting outfits settle before the countdown. Shared designs skip linked designs and mods. Individual restores include captured advanced colors."),
  ("0.9.0.5   /   Spotlight and Diagnostics","Open Settings to preview, copy or save a diagnostic report. Choose Tour this page in the sidebar to explore a workspace. Open Settings to replay the introduction, check recent changes or turn off major update announcements."),
  ("0.8.9.4   /   Wardrobe","Add a Wardrobe cue to remove, replace or dye gear, or apply a saved Glamourer design. Enable Wardrobe in Run Set and choose whether to restore your outfit when you stop. The Mini Player counts down to your next change."),
  ("0.8.8.4   /   Run Set and song notes","Soundcheck your dances in either performance mode. Edit songs, add notes and send tracks to playlists from the Music Library."),
@@ -4564,8 +4565,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  OutfitAction.Design=>"Wear "+Name,OutfitAction.Restore=>"Restore starting outfit",_=>Extras.First(x=>x.Action==Action).Text};
  }
  public readonly record struct WornItem(ulong Item,byte Primary,byte Secondary);
+ static string EquipmentKey(byte slot)=>slot switch{3=>"Head",4=>"Body",5=>"Hands",7=>"Legs",8=>"Feet",9=>"Ears",10=>"Neck",11=>"Wrists",12=>"RFinger",14=>"LFinger",_=>throw new ArgumentOutOfRangeException(nameof(slot))};
  public static WornItem ReadWorn(string state,byte slot){
- string key=slot switch{3=>"Head",4=>"Body",5=>"Hands",7=>"Legs",8=>"Feet",9=>"Ears",10=>"Neck",11=>"Wrists",12=>"RFinger",14=>"LFinger",_=>throw new ArgumentOutOfRangeException(nameof(slot))};
+ string key=EquipmentKey(slot);
  using var doc=System.Text.Json.JsonDocument.Parse(state);
  var gear=doc.RootElement.GetProperty("Equipment").GetProperty(key);
  byte Dye(string field)=>gear.TryGetProperty(field,out var dye)?dye.GetByte():(byte)0;
@@ -4622,7 +4624,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  foreach(var x in Clothes)if(ImGui.Selectable(x.Name,x.Slot==slot)&&slot!=x.Slot){
  slot=x.Slot;outfitDraft=new(time,outfitDraft.Action,slot);gearQuery=gearHint="";gearPage=0;}
  ImGui.EndCombo();}
- if(outfitDraft.Action==OutfitAction.RestoreSlot){Tint("Uses the item and dyes worn when the performance began.",Mint);return;}
+ if(outfitDraft.Action==OutfitAction.RestoreSlot){Tint("Restores the starting item, both dyes and any advanced colors captured by Glamourer.",Mint);return;}
  var items=GearList(slot);
  if(Btn("Capture currently worn item")){
  gearHint="";
@@ -4664,6 +4666,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  bool changed,closed,failed;
  public int LastApplied{get;private set;}=-1;
  public bool Failed=>failed;
+ public bool Shared;
  bool rebuild=start>0;
  public void Seek(int at){LastApplied=-1;through=at-1;rebuild=true;}
  public void Skip(int at){through=Math.Max(through,at);rebuild=false;}
@@ -4733,7 +4736,52 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  }
  bool ResetOutfit(string state)=>OutfitCall("Restore outfit",()=>pi.GetIpcSubscriber<object,int,uint,ulong,int>("Glamourer.ApplyState")
  .InvokeFunc(Newtonsoft.Json.Linq.JObject.Parse(state),0,0,OutfitFlags)) is 0 or 1;
+ // Temporary DesignBase v1 keeps equipment and material data without named design links.
+ bool ApplyGear(Newtonsoft.Json.Linq.JObject data,string label)=>OutfitCall(label,()=>
+ pi.GetIpcSubscriber<object,int,uint,ulong,int>("Glamourer.ApplyState").InvokeFunc(data,0,0,OutfitFlags)) is 0 or 1;
+ bool SharedOutfit(OutfitCue cue,string state){
+ if(cue.Action!=OutfitAction.Design)return ApplyOutfit(cue,state);
+ var design=pi.GetIpcSubscriber<Guid,Newtonsoft.Json.Linq.JObject>("Glamourer.GetDesignJObject").InvokeFunc(cue.Design);
+ if(design==null||design["Equipment"] is not Newtonsoft.Json.Linq.JObject gear)return false;
+ var data=new Newtonsoft.Json.Linq.JObject{["FileVersion"]=1,["Equipment"]=gear.DeepClone()};
+ if(design["Bonus"]!=null)data["Bonus"]=design["Bonus"].DeepClone();
+ if(design["Materials"] is Newtonsoft.Json.Linq.JObject rows){
+ var materials=new Newtonsoft.Json.Linq.JObject();
+ foreach(var row in rows.Properties()){
+ if(!uint.TryParse(row.Name,System.Globalization.NumberStyles.HexNumber,null,out var key))continue;
+ uint group=key>>16;
+ if(group is >=0x100 and <=0x109 or 0x110 or 0x111 or 0x200 or 0x300)materials[row.Name]=row.Value.DeepClone();
+ }
+ data["Materials"]=materials;
+ }
+ return ApplyGear(data,"Apply shared equipment and dyes");
+ }
+ bool PrimeWardrobe(Sequence plan,int at){
+ var outfit=plan.Stage.Outfit;
+ if(outfit==null)return false;
+ outfit.Shared=true;
+ outfit.Tick(plan.Timeline.Wardrobe,at,true,objects.LocalPlayer?.GameObjectId??0,CaptureOutfit,SharedOutfit);
+ return outfit.LastApplied>=0;
+ }
+ bool? RestoreMaterials(string state,byte slot){
+ var snapshot=Newtonsoft.Json.Linq.JObject.Parse(state);
+ if(snapshot["Materials"] is not Newtonsoft.Json.Linq.JObject rows)return null;
+ // Glamourer keys are hex draw-object, equipment index, material and row.
+ int index=Array.FindIndex(Clothes,x=>x.Slot==slot);
+ var selected=new Newtonsoft.Json.Linq.JObject();
+ foreach(var row in rows.Properties()){
+ if(uint.TryParse(row.Name,System.Globalization.NumberStyles.HexNumber,null,out var key)&&(key>>16)==0x100+index)
+ selected[row.Name]=row.Value.DeepClone();
+ }
+ if(!selected.HasValues)return null;
+ string name=EquipmentKey(slot);
+ var piece=(Newtonsoft.Json.Linq.JObject)snapshot["Equipment"][name].DeepClone();
+ piece["Apply"]=true;piece["ApplyStain"]=true;
+ var gear=new Newtonsoft.Json.Linq.JObject{[name]=piece};
+ return ApplyGear(new Newtonsoft.Json.Linq.JObject{["FileVersion"]=1,["Equipment"]=gear,["Materials"]=selected},"Restore advanced dyes "+name);
+ }
  bool ApplyOutfit(OutfitCue cue,string state){
+ if(cue.Action==OutfitAction.RestoreSlot&&RestoreMaterials(state,cue.Slot) is bool restored)return restored;
  if(cue.Action==OutfitAction.Restore)return ResetOutfit(state);
  if(cue.Action==OutfitAction.Design)return OutfitCall("Apply design",()=>pi.GetIpcSubscriber<Guid,int,uint,ulong,int>("Glamourer.ApplyDesign").InvokeFunc(cue.Design,0,0,OutfitFlags)) is 0 or 1;
  if(cue.Action is OutfitAction.RemoveGlasses or OutfitAction.RestoreGlasses){
@@ -4767,7 +4815,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  ImGui.Checkbox("Enable Wardrobe for this performance",ref wardrobeConsent);
  if(wardrobeConsent){
  if(work.Wardrobe.Any(c=>c.Action is OutfitAction.Design or OutfitAction.Restore))
- ImGui.TextWrapped("Full outfit changes can redraw your character and interrupt shared music. Use individual slot changes to reduce this risk.");
+ ImGui.TextWrapped("With shared music, designs apply equipment and dyes without linked designs or mod changes. Other plugins may still redraw you and interrupt audio.");
  Tint("Live only. Paired players may see outfit changes. Starting mid-set applies earlier wardrobe cues.",Amber);
  ImGui.Checkbox("Restore starting outfit on stop or finish",ref restoreOutfit);
  Tint(restoreOutfit?"Restores all equipment, including manual changes.":"Your last look stays on unless a restore cue runs.",Amber);
@@ -4854,7 +4902,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  GameEmote StageEmote(string command)=>Standards().FirstOrDefault(e=>e.Command==command&&!Facial(e));
  void StageTick(Sequence run,long now){
  if(run.Stage.Outfit!=null){
- try{outfitStep="Check performer";run.Stage.Outfit.Tick(run.Timeline.Wardrobe,head,!run.Rehearsal&&!run.Stopped&&!run.Suspended,objects.LocalPlayer?.GameObjectId??0,CaptureOutfit,ApplyOutfit);}
+ try{outfitStep="Check performer";run.Stage.Outfit.Tick(run.Timeline.Wardrobe,head,!run.Rehearsal&&!run.Stopped&&!run.Suspended,objects.LocalPlayer?.GameObjectId??0,CaptureOutfit,run.Stage.Outfit.Shared?SharedOutfit:ApplyOutfit);}
  catch(Exception ex){wardrobeNotice=feedback="Wardrobe stopped. "+outfitStep+" ("+ex.GetBaseException().GetType().Name+").";Diagnostic("Wardrobe","Cue failed",true);}
  }
  if(run.Timeline.Stage.Length==0)return;
@@ -8529,6 +8577,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(unloading)return;
  unloading=true;
 #if SOUNDTRACK_LAB
+ Cleanup(StopObservingRedraw);
  Cleanup(()=>CloseSoundtrack(true));
 #endif
 

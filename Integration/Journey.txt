@@ -88,6 +88,7 @@ sealed class FixtureApi{
  public string Snapshot="""{"Equipment":{"Body":{"ItemId":12,"Stain":1,"Stain2":2}}}""";
  public Dictionary<Guid,string> Designs;
  public readonly List<(string Name,object[] Args)> Calls=new();
+ public FixtureEndpoint<R> GetIpcSubscriber<T,R>(string name)=>new(this,name);
  public FixtureEndpoint<R> GetIpcSubscriber<R>(string name)=>new(this,name);
  public FixtureEndpoint<R> GetIpcSubscriber<T,U,R>(string name)=>new(this,name);
  public FixtureEndpoint<R> GetIpcSubscriber<T,U,V,W,R>(string name)=>new(this,name);
@@ -99,6 +100,7 @@ record FixtureEndpoint<R>(FixtureApi Api,string Name){
  Api.Calls.Add((Name,args));
  object value=Name switch{
  "Glamourer.GetDesignList.V2"=>Api.Designs,
+ "Glamourer.GetDesignJObject"=>Api.Snapshot==null?null:Newtonsoft.Json.Linq.JObject.Parse(Api.Snapshot),
  "Glamourer.GetState"=>(Api.Code,Api.Snapshot==null?null:Newtonsoft.Json.Linq.JObject.Parse(Api.Snapshot)),
  "Glamourer.ApplyState" or "Glamourer.ApplyDesign" or "Glamourer.SetItem.V3" or "Glamourer.SetBonusItem" or "Glamourer.SetMetaState"=>Api.Code,
  _=>throw new InvalidOperationException(Name)};
@@ -230,6 +232,22 @@ public static unsafe void Journey(string root,string mode,string dll){
  api.Snapshot="{}";Check(p.CaptureOutfit()==null);api.Snapshot=state;
  var restore=new OutfitCue(3,OutfitAction.Restore);
  var wear=new OutfitCue(1,OutfitAction.Design,0,design,"Look");
+ const string dyed="""{"FileVersion":1,"Equipment":{"Body":{"ItemId":12,"Stain":1,"Stain2":2},"Legs":{"ItemId":42}},"Materials":{"01010001":{"Enabled":true,"DiffuseR":0.4},"01030001":{"Enabled":true},"010A0001":{"Enabled":true}}}""";
+ Check(p.ApplyOutfit(new(10,OutfitAction.RestoreSlot,4),dyed));
+ Check(api.Calls.Last().Name=="Glamourer.ApplyState","advanced body dye lost");
+ Newtonsoft.Json.Linq.JObject SentGear()=>(Newtonsoft.Json.Linq.JObject)api.Calls.Last().Args[0];
+ var bodyGear=SentGear();
+ Check(bodyGear["Equipment"].Count()==1&&bodyGear["Materials"].Count()==1&&(bool)bodyGear["Equipment"]["Body"]["ApplyStain"]&&(int)bodyGear["Equipment"]["Body"]["Stain2"]==2);
+ Check((double)bodyGear["Materials"]["01010001"]["DiffuseR"]==0.4);
+ Check(p.ApplyOutfit(new(10,OutfitAction.RestoreSlot,7),dyed)&&SentGear()["Materials"]["01030001"]!=null);
+ Check(p.ApplyOutfit(new(10,OutfitAction.RestoreSlot,7),dyed.Replace("01030001","badkey"))&&api.Calls.Last().Name=="Glamourer.SetItem.V3");
+ api.Snapshot=null;Check(!p.SharedOutfit(wear,state));api.Snapshot="{}";Check(!p.SharedOutfit(wear,state));
+ api.Snapshot=state;Check(p.SharedOutfit(wear,state));
+ api.Snapshot=dyed.Replace("\"FileVersion\":1","\"FileVersion\":3,\"Identifier\":\"test\",\"Bonus\":{},\"Links\":{},\"Customize\":{}").Replace("\"010A0001\"", "\"invalid\":{},\"010A0001\"");
+ Check(p.SharedOutfit(wear,state));
+ var plain=SentGear();Check(plain["Identifier"]==null&&plain["Links"]==null&&plain["Customize"]==null&&plain["Bonus"]!=null&&plain["Materials"].Count()==2);
+ api.Code=6;Check(!p.SharedOutfit(wear,state));api.Code=0;
+ api.Snapshot=state;
  var change=new OutfitCue(2,OutfitAction.Replace,4,Name:"Coat"){ItemId=12,Primary=5,Secondary=6};
  p.fixtureGear=[new(12,new("Coat"),new(1,4))];
  foreach(var code in new[]{0,1,6}){
@@ -257,6 +275,13 @@ public static unsafe void Journey(string root,string mode,string dll){
  void Arm(Sequence seq){p.wardrobeConsent=true;p.ArmOutfit(seq,0);Check(!p.wardrobeConsent);}
  Arm(new Sequence(r,0,false,Intervention.Stop,0));
  Arm(new Sequence(set,0,true,Intervention.Stop,0));
+ var mid=new Sequence(r with{Wardrobe=[wear,change]},1,false,Intervention.Stop,0);
+ Check(!p.PrimeWardrobe(mid,1));
+ p.fixtureActor=new(7);p.wardrobeConsent=true;p.ArmOutfit(mid,1);Check(p.PrimeWardrobe(mid,1));
+ int beforeTick=api.Calls.Count;p.head=1;p.StageTick(mid,0);Check(api.Calls.Count==beforeTick);
+ p.head=2;p.StageTick(mid,0);Check(api.Calls.Last().Name=="Glamourer.SetItem.V3");
+ Arm(run);Check(!p.PrimeWardrobe(run,0));p.fixtureActor=null;
+ try{p.PrimeWardrobe(run,2);Check(false,"missing performer accepted");}catch(InvalidOperationException){Check(run.Stage.Outfit.Failed);}
  Arm(run);p.head=2;p.StageTick(run,0);Check(run.Stage.Outfit.Failed&&p.wardrobeNotice.Contains("stopped"));
  p.fixtureActor=new(7);Arm(run);p.StageTick(run,0);p.fixtureActor=null;p.FinishOutfit(run);Check(p.wardrobeNotice!="");
  p.fixtureActor=new(7);Arm(run);p.StageTick(run,0);Check(api.Calls.Last().Name=="Glamourer.SetItem.V3");
