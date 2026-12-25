@@ -48,7 +48,7 @@ code{font: .94em Consolas,monospace;color:#a8eee1;background:#272a36;padding:2px
 <a href="#about-motif"><small>22</small>About Motif</a>
 <a href="#release-notes"><small>23</small>Release notes</a></nav></aside>
 <main><div id="none" hidden>No matching chapters. Try a shorter phrase or clear the search.</div><section id="guide"><h1 id="motif-user-guide">Motif user guide</h1>
-<p><strong>0.9.0.6 · Alpha · By Cilian</strong></p>
+<p><strong>0.9.0.7 · Alpha · By Cilian</strong></p>
 <p>Type <code>/motif</code> to open Studio and type it again to close. During set playback, closing Studio switches to the mini player. Type <code>/motif</code> again to restore Studio. Start with the thing you want to do tonight. If you’re trying the plugin for the first time, you can rehearse a short set using only the included music and two standard emotes.</p>
 <div class="table"><table>
 <thead>
@@ -102,7 +102,7 @@ code{font: .94em Consolas,monospace;color:#a8eee1;background:#272a36;padding:2px
 <ol>
 <li>Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.</li>
 <li>For a manual development build, extract the <strong>plugin ZIP</strong> into a dedicated folder. Keep the files together. Add the extracted <code>Motif.dll</code> to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.</li>
-<li>Open <code>/motif</code>. Check <strong>About Motif</strong> for the installed version. This guide covers 0.9.0.6. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.</li>
+<li>Open <code>/motif</code>. Check <strong>About Motif</strong> for the installed version. This guide covers 0.9.0.7. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.</li>
 <li>Before changing versions, <a href="#backup-and-recovery">back up your library</a>. If you use a manual build, keep the last working folder until you verify the new one.</li>
 </ol>
 <h3 id="choose-what-you-need">Choose what you need</h3>
@@ -618,7 +618,7 @@ code{font: .94em Consolas,monospace;color:#a8eee1;background:#272a36;padding:2px
 <p>Choose <strong>Dance only</strong> for a DJ or silent setup. <strong>Dance + music</strong> offers two ways to test a set.</p>
 <ul>
 <li><strong>Practice with local music</strong> plays songs on your PC. Drag the Studio bar to check a transition immediately.</li>
-<li><strong>PlayerSync soundtrack</strong> uses the audio encoder included with Motif. You need PlayerSync to share the music with paired listeners. Only share material you have permission to distribute. Prepare ahead of time and check transfers with your listener. Local readiness cannot confirm audience downloads. Leave /beam and /smirk free for starting and stopping. Wait for the six-second countdown.</li>
+<li><strong>PlayerSync soundtrack</strong> uses the audio encoder included with Motif. You need PlayerSync to share the music with paired listeners. Only share material you have permission to distribute. Prepare ahead of time and check transfers with your listener. Local readiness cannot confirm audience downloads. Leave /beam and /smirk free for starting and stopping. If XIV declines the stop cue, Motif retries up to twice for the same performer. Allow a moment for outfit restoration. If audio persists after cleanup, use /smirk. Wait for the six-second countdown.</li>
 <li>During shared playback, drag the Studio bar and choose <strong>Stop and set start</strong> to prepare from another position. <strong>Keep playing</strong> cancels that selection.</li>
 </ul>
 <p>If two packs compete for a supported dance loop, Motif tries the selected file on its original emote before redrawing. Stop restores temporary settings. If verification fails, look for <strong>Set did not start</strong> on Review.</p>
@@ -1054,7 +1054,7 @@ code{font: .94em Consolas,monospace;color:#a8eee1;background:#272a36;padding:2px
 <em>Stay Shiny.</em></p>
 <p>With thanks to Yuuki S., Sebastriel S., and anyone who has ever heard a song and been unable to stop themselves from moving.</p>
 </section><section><h2 id="release-notes">Release notes</h2>
-<p><strong>0.9.0.6 Alpha</strong> adds Performance Cues. Click an empty spot in the Cues lane or choose <strong>+ Cue</strong>. Choose Say, Yell, Shout or Custom emote and type the text without a command. For Game emote, enter a command such as /wave. Game emotes can interrupt dances. Use Expressions for faces. Click a cue to edit, duplicate or delete it. Drag to move it. Leave two seconds between cues.</p>
+<p><strong>0.9.0.7 Alpha</strong> adds Performance Cues. Click an empty spot in the Cues lane or choose <strong>+ Cue</strong>. Choose Say, Yell, Shout or Custom emote and type the text without a command. For Game emote, enter a command such as /wave. Game emotes can interrupt dances. Use Expressions for faces. Click a cue to edit, duplicate or delete it. Drag to move it. Leave two seconds between cues.</p>
 <p>Review the lines in Run Set. Enable <strong>Send chat and emote cues for this performance</strong> for each live run. Rehearsal previews cues locally. The Mini Player shows the next cue. Seeking skips crossed cues and going back never resends them. Stop and start a fresh run to repeat a cue. Use public channels responsibly.</p>
 <p><strong>0.8.6 Alpha</strong> adds Dance only and Dance + music. Prepare a PlayerSync soundtrack, choose the time spent checking each dance, and use Freeze to hold a pose. Practice with local music to scrub through a transition.</p>
 <p><strong>0.8.5.3 Alpha</strong> keeps Run Set open while you interact with XIV, recognizes idle poses during preparation and prepares linked original dances alongside Emote Replacements. Stop and restore reverses temporary changes.</p>

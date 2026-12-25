@@ -139,6 +139,34 @@ static class CountdownChecks {
         var declined=new PerformanceClock();
         Check(declined.Dress(0)&&!declined.Dressed(1500,()=>false));
         Check(declined.Stop(1510,()=>throw new Exception(),()=>throw new Exception()));
+        var retry=new PerformanceClock();
+        int attempts=0;
+        bool Reject(){attempts++;return false;}
+        bool Accept(){attempts++;return true;}
+        void Decline(){
+            Check(retry.Begin(0,()=>true)&&retry.StartDue(6000));
+            Check(!retry.Stop(7000,()=>throw new Exception(),Reject));
+        }
+        Decline();
+        Check(retry.RetryStop(7249,true,Reject)==PerformanceClock.StopResult.Waiting&&attempts==1);
+        Check(retry.RetryStop(7250,true,Reject)==PerformanceClock.StopResult.Waiting&&attempts==2);
+        Check(retry.RetryStop(7749,true,Reject)==PerformanceClock.StopResult.Waiting&&attempts==2);
+        Check(retry.RetryStop(7750,true,Accept)==PerformanceClock.StopResult.Accepted&&attempts==3);
+        Check(retry.RetryStop(8250,true,Accept)==PerformanceClock.StopResult.Waiting&&attempts==3);
+        Check(!retry.Finish(9249)&&retry.Finish(9250));
+        Decline();
+        retry.RetryStop(7250,true,Reject);
+        Check(retry.RetryStop(7750,true,Reject)==PerformanceClock.StopResult.Exhausted);
+        retry.RetryStop(8300,true,Accept);
+        Check(attempts==6&&retry.Finish(8500));
+        Decline();
+        Check(retry.RetryStop(7100,false,Accept)==PerformanceClock.StopResult.Cancelled);
+        retry.RetryStop(7300,true,Accept);
+        Check(attempts==7&&retry.Finish(8500));
+        Decline();
+        Check(retry.RetryStop(8500,true,Accept)==PerformanceClock.StopResult.Cancelled&&attempts==8&&retry.Finish(8500));
+        Decline();
+        Check(retry.Finish(7010,true)&&retry.RetryStop(7400,true,Accept)==PerformanceClock.StopResult.Waiting&&attempts==9);
         var c=new PerformanceClock();
         int beams=0,redraws=0,stops=0;
         bool Send(){beams++;return true;}

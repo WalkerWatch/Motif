@@ -23,7 +23,7 @@ using Dalamud.Plugin.Services;
 using Dalamud.Game.Command;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-[assembly:System.Reflection.AssemblyVersion("0.9.0.6")]
+[assembly:System.Reflection.AssemblyVersion("0.9.0.7")]
 namespace Motif;
 // Scan results describe a file and its targets. Multiple race variants may refer to one physical file.
 // Keep per-user edits in MovementLink so a rescan cannot erase a nickname or explicit ID.
@@ -311,6 +311,8 @@ public sealed partial class Plugin:IDalamudPlugin {
  if(sequence!=null)Diagnostic("Playback","Audio session closing");
 #if SOUNDTRACK_LAB
  if(soundClock.Active)StopPerformance();
+ // CloseSoundtrack owns this outfit until the stop cue has resolved.
+ if(!ReferenceEquals(sequence,soundPlan))
 #endif
  FinishOutfit(sequence);
  silentClock=false;ReleasePose();EndRate("Playback stopped.");sequence=null;hearing=false;CancelTest();queue=null;studioListen=selectionListen=false;
@@ -1819,6 +1821,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  const int MajorAnnouncement=2;
  bool announceUpdate,showChangelog;
  static readonly (string Title,string Detail)[] Releases=[
+ ("0.9.0.7   /   Wardrobe and soundtrack stops","Equipment restores include appearance context for Glamourer validation. Motif retries a declined soundtrack stop up to twice before cleanup."),
  ("0.9.0.6   /   Wardrobe and shared audio","Starting outfits settle before the countdown. Shared designs skip linked designs and mods. Individual restores include captured advanced colors."),
  ("0.9.0.5   /   Spotlight and Diagnostics","Open Settings to preview, copy or save a diagnostic report. Choose Tour this page in the sidebar to explore a workspace. Open Settings to replay the introduction, check recent changes or turn off major update announcements."),
  ("0.8.9.4   /   Wardrobe","Add a Wardrobe cue to remove, replace or dye gear, or apply a saved Glamourer design. Enable Wardrobe in Run Set and choose whether to restore your outfit when you stop. The Mini Player counts down to your next change."),
@@ -4737,8 +4740,20 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  bool ResetOutfit(string state)=>OutfitCall("Restore outfit",()=>pi.GetIpcSubscriber<object,int,uint,ulong,int>("Glamourer.ApplyState")
  .InvokeFunc(Newtonsoft.Json.Linq.JObject.Parse(state),0,0,OutfitFlags)) is 0 or 1;
  // Temporary DesignBase v1 keeps equipment and material data without named design links.
- bool ApplyGear(Newtonsoft.Json.Linq.JObject data,string label)=>OutfitCall(label,()=>
- pi.GetIpcSubscriber<object,int,uint,ulong,int>("Glamourer.ApplyState").InvokeFunc(data,0,0,OutfitFlags)) is 0 or 1;
+ bool ApplyGear(Newtonsoft.Json.Linq.JObject data,Newtonsoft.Json.Linq.JObject snapshot,string label){
+ // Glamourer validates Customize before filtering the equipment-only flags.
+ // Use the performer's original values, never the target design's customization.
+ if(snapshot["Customize"] is not Newtonsoft.Json.Linq.JObject original){
+ outfitStep="Missing starting customization data";
+ Diagnostic("Wardrobe",outfitStep,true);
+ return false;
+ }
+ var context=(Newtonsoft.Json.Linq.JObject)original.DeepClone();
+ foreach(var field in context.Properties().Select(x=>x.Value).OfType<Newtonsoft.Json.Linq.JObject>())field.Remove("Apply");
+ data["Customize"]=context;
+ return OutfitCall(label,()=>pi.GetIpcSubscriber<object,int,uint,ulong,int>("Glamourer.ApplyState")
+ .InvokeFunc(data,0,0,OutfitFlags)) is 0 or 1;
+ }
  bool SharedOutfit(OutfitCue cue,string state){
  if(cue.Action!=OutfitAction.Design)return ApplyOutfit(cue,state);
  var design=pi.GetIpcSubscriber<Guid,Newtonsoft.Json.Linq.JObject>("Glamourer.GetDesignJObject").InvokeFunc(cue.Design);
@@ -4754,7 +4769,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  }
  data["Materials"]=materials;
  }
- return ApplyGear(data,"Apply shared equipment and dyes");
+ return ApplyGear(data,Newtonsoft.Json.Linq.JObject.Parse(state),"Apply shared equipment and dyes");
  }
  bool PrimeWardrobe(Sequence plan,int at){
  var outfit=plan.Stage.Outfit;
@@ -4778,7 +4793,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  var piece=(Newtonsoft.Json.Linq.JObject)snapshot["Equipment"][name].DeepClone();
  piece["Apply"]=true;piece["ApplyStain"]=true;
  var gear=new Newtonsoft.Json.Linq.JObject{[name]=piece};
- return ApplyGear(new Newtonsoft.Json.Linq.JObject{["FileVersion"]=1,["Equipment"]=gear,["Materials"]=selected},"Restore advanced dyes "+name);
+ return ApplyGear(new Newtonsoft.Json.Linq.JObject{["FileVersion"]=1,["Equipment"]=gear,["Materials"]=selected},snapshot,"Restore advanced dyes "+name);
  }
  bool ApplyOutfit(OutfitCue cue,string state){
  if(cue.Action==OutfitAction.RestoreSlot&&RestoreMaterials(state,cue.Slot) is bool restored)return restored;

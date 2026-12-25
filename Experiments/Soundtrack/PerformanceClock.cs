@@ -68,6 +68,21 @@ sealed class PerformanceClock {
         State=Stage.Performing;
         return true;
     }
+    public enum StopResult { Waiting, Accepted, Exhausted, Cancelled }
+    int retries;
+    long retryAt;
+    public StopResult RetryStop(long now,bool eligible,Func<bool> send){
+        if(retries==0)return StopResult.Waiting;
+        if(!eligible||now>=Deadline){retries=0;return StopResult.Cancelled;}
+        if(now<retryAt)return StopResult.Waiting;
+        if(send()){
+            retries=0;
+            Deadline=now+1500;
+            return StopResult.Accepted;
+        }
+        retryAt=now+500;
+        return --retries==0?StopResult.Exhausted:StopResult.Waiting;
+    }
     // A redraw interrupts a queued expression. A playing bank needs /smirk.
     public bool Stop(long now,Action cancel,Func<bool> stop){
         if(!Active)return true;
@@ -76,11 +91,14 @@ sealed class PerformanceClock {
         State=Stage.Restoring;
         Deadline=now+1500;
         if(queued)cancel();
-        return dressing||queued||stop();
+        if(dressing||queued||stop())return true;
+        retries=2;
+        retryAt=now+250;
+        return false;
     }
     public bool Finish(long now,bool force=false){
         if(State!=Stage.Restoring||(!force&&now<Deadline))return false;
-        State=Stage.Idle;Deadline=0;return true;
+        State=Stage.Idle;Deadline=0;retries=0;return true;
     }
 }
 

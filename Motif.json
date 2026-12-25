@@ -2,12 +2,12 @@
   "Author": "Cilian",
   "Name": "Motif",
   "InternalName": "Motif",
-  "AssemblyVersion": "0.9.0.6",
+  "AssemblyVersion": "0.9.0.7",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "Punchline": "Every movement deserves a soundtrack.",
   "Description": "Choreograph dances, build timed sets and share music with an audience in Motif Live. Open /motif to get started. Windows only.",
-  "Changelog": "0.9.0.6 Alpha prepares starting outfits before shared audio. Shared designs skip linked designs and mods. Individual restores include captured advanced equipment dyes.",
+  "Changelog": "0.9.0.7 Alpha addresses Glamourer customization warnings and retries declined soundtrack stops up to twice.",
   "Tags": [
     "music",
     "dance"

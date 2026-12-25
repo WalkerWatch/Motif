@@ -326,24 +326,39 @@ public sealed partial class Plugin {
     bool delayedSound,soundPose;
     ushort stopFace;
     bool SamePerformer()=>soundActor!=0&&objects.LocalPlayer?.GameObjectId==soundActor;
+    bool TryStopCue(){
+        try{return SamePerformer()&&SendDance(stopFace);}
+        catch{Diagnostic("PlayerSync","Stop cue request failed",true);return false;}
+    }
     void StopPerformance(){
         Diagnostic("PlayerSync","Soundtrack stop requested");
         try{
             if(!soundClock.Stop(Environment.TickCount64,
                 ()=>{if(SamePerformer())redrawPlayer();},
-                ()=>SamePerformer()&&SendDance(stopFace)))
-                {Diagnostic("PlayerSync","Stop cue declined",true);message="Stop cue declined. Use /smirk immediately if music continues.";}
+                TryStopCue))
+                Diagnostic("PlayerSync","Stop cue declined, retry pending",true);
         }catch{message="Could not stop the soundtrack. Check playback and use /smirk.";}
         // Give /smirk time to resolve before removing dance redirects and redrawing.
         if(UsingSoundSlots&&pairLive){pairLive=false;labPhase=12;triggerBee=false;}
-        FinishOutfit(soundPlan);EndBridge();soundPlan=null;
+        EndBridge();
     }
     void CloseSoundtrack(bool wait=false){
         if(soundClock.Active){
             StopPerformance();
             if(hearing)EndSetAudio();
         }
-        if(soundClock.State==PerformanceClock.Stage.Restoring&&!soundClock.Finish(Environment.TickCount64,wait))return;
+        if(soundClock.State==PerformanceClock.Stage.Restoring){
+            long now=Environment.TickCount64;
+            var result=soundClock.RetryStop(now,!wait&&SamePerformer(),TryStopCue);
+            if(result==PerformanceClock.StopResult.Accepted)
+                Diagnostic("PlayerSync","Stop retry accepted");
+            if(result is PerformanceClock.StopResult.Exhausted or PerformanceClock.StopResult.Cancelled){
+                Diagnostic("PlayerSync","Stop retries ended / "+result,true);
+                message="Soundtrack stop unconfirmed. Use /smirk if music continues.";
+            }
+            if(!soundClock.Finish(now,wait))return;
+            FinishOutfit(soundPlan);
+        }
         bool restoreSlots=UsingSoundSlots;
         ResetCheck();
         soundSlots.Clear();
