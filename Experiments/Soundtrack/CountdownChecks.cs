@@ -3,6 +3,14 @@ using System;
 static class CountdownChecks {
     public static void Run(){
         static void Check(bool ok){if(!ok)throw new Exception("Countdown regression");}
+        Check(RunChoices.Tour(RunExperience.Choose,false,false,false)==16);
+        Check(RunChoices.Tour(RunExperience.Classic,false,false,false)==15);
+        foreach(bool review in new[]{false,true}){
+            Check(RunChoices.Tour(RunExperience.DanceOnly,review,false,false)==(review?20:17));
+            Check(RunChoices.Tour(RunExperience.WithMusic,review,false,false)==18);
+            Check(RunChoices.Tour(RunExperience.WithMusic,review,true,false)==22);
+            Check(RunChoices.Tour(RunExperience.WithMusic,review,true,true)==(review?21:19));
+        }
         var seek=new SoundtrackSeek();
         Check(!seek.CanRestart(8000));
         seek.Select(7900);Check(seek.Target==7900&&seek.CanRestart(8000));
@@ -10,6 +18,12 @@ static class CountdownChecks {
         seek.Select(9100);Check(!seek.CanRestart(8000));
         seek.Select(0);Check(seek.CanRestart(8000));
         seek.Clear();Check(seek.Target==null);
+        // Test original and routed IDs in performance order. Exclude faces and invalid IDs.
+        var direct=DanceCheck.Unique(new[]{103,103,216,119,103},x=>x,_=>false);
+        Check(string.Join(",",direct)=="103,216,119");
+        var mixed=DanceCheck.Unique(new[]{216,174,103,174,999,0,65536,118},x=>x,id=>id==999);
+        Check(string.Join(",",mixed)=="216,174,103,118");
+        Check(DanceCheck.Unique(Array.Empty<int>(),x=>x,_=>false).Length==0);
         var test=new DanceCheck();
         var hosts=new ushort[]{216,174,119,118};
         var sent=new System.Collections.Generic.List<ushort>();
@@ -75,6 +89,10 @@ static class CountdownChecks {
         }
         Check(RunChoices.NeedsFinish(false,174,174)&&!RunChoices.NeedsFinish(true,174,174));
         Check(!RunChoices.NeedsFinish(false,174,108)&&!RunChoices.NeedsFinish(false,0,0));
+        // Stop on a confirmed Box Step replacement may end only the loop Motif sent.
+        Check(RunChoices.NeedsFinish(false,173,173)&&RunChoices.CanReturn(7,7,173,173,173,true,true));
+        Check(!RunChoices.CanReturn(7,7,173,173,108,true,true));
+        Check(!RunChoices.CanReturn(7,7,173,173,173,false,true));
         Check(RunChoices.CanReturn(1,1,174,174,174,true,true));
         Check(!RunChoices.CanReturn(1,2,174,174,174,true,true));
         Check(!RunChoices.CanReturn(0,0,174,174,174,true,true));

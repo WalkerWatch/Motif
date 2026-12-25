@@ -1,6 +1,6 @@
 # Motif user guide
 
-**0.8.7 · Alpha · By Cilian**
+**0.9.0.4 · Alpha · By Cilian**
 
 Type `/motif` to open Studio and type it again to close. During set playback, closing Studio switches to the mini player. Type `/motif` again to restore Studio. Start with the thing you want to do tonight. If you’re trying the plugin for the first time, you can rehearse a short set using only the included music and two standard emotes.
 
@@ -18,11 +18,13 @@ Type `/motif` to open Studio and type it again to close. During set playback, cl
 
 ## First launch
 
+On Home, expand **Your first set** for a short walkthrough. **Continue editing** opens the current draft or the most recently saved set. Choose **+ Create → Quick Motif Set** to generate a routine. If a draft has unsaved changes, save it, discard it or keep editing. Use **Hide this guide** to hide the walkthrough. To restore it, clear **Hide Your first set on Home** in Settings.
+
 ### Install or update Alpha
 
 1. Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.
 2. For a manual development build, extract the **plugin ZIP** into a dedicated folder. Keep the files together. Add the extracted `Motif.dll` to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.
-3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.8.7. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
+3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.9.0.4. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
 4. Before changing versions, [back up your library](#backup-and-recovery). If you use a manual build, keep the last working folder until you verify the new one.
 
 ### Choose what you need
@@ -60,7 +62,7 @@ The **Volume** slider in both players controls Motif audio on this computer. It 
 
 Consider a three-song show. If your music should continue no matter which dance you choose, create a playlist. If the chorus needs a particular dance at 01:12, create a set. If you only want one song whenever you start one emote, create a performance.
 
-**New Motif Set** opens Track Manager in Studio or Music in Guided. If you already have a draft, choose **Save and create**, **Discard and create** or **Keep editing**. For a guided set exercise, see [First rehearsal](#first-rehearsal).
+**New Motif Set** opens Music in both Studio and Guided. If you already have a draft, choose **Save and create**, **Discard and create** or **Keep editing**. For a guided set exercise, see [First rehearsal](#first-rehearsal).
 
 ## First rehearsal
 
@@ -68,7 +70,7 @@ Consider a three-song show. If your music should continue no matter which dance 
 
 1. Use **Music Library → Add demo songs** or open **Music Library → Import music** and choose a local track at least 20 seconds long. If your dance mod includes its own soundtrack, disable the bundled music before live playback.
 2. Go to **Motif Sets → + New set**. Give the set a name such as *First rehearsal*.
-3. In **Track Manager → Songs** or **1 Music**, click **+ Add** next to your track. A waveform appears. Choose **Done** in Studio or **Next** in Guided.
+3. In **Music → Songs** or **1 Music**, click **+ Add** next to your track. A waveform appears. Choose **Done** in Studio or **Next** in Guided.
 4. Return to the start. In **2 Movements**, select **Standard emotes** and add the first dance. In Studio use **+ Movement**. Select the block, open **Edit timing** and set the start to **0 ms** and duration to **8000 ms**.
 5. Leave that block selected. Add the second movement. It should begin immediately after the first. Give it a duration of **8000 ms**. If the timeline extends beyond the music, check that you edited the duration of both blocks.
 6. Save the set. In Guided, choose **3 Review**. Choose **Return to start → Run set → Rehearse**.
@@ -92,6 +94,10 @@ A **playhead** marks your position in the entire set. A **block** reserves time 
 | 01:12.500 | 72.5 | 72500 |
 
 ## Music Library
+
+Choose **Edit** beside a song to change its title, artist or album and add rehearsal notes. Blank fields use the file metadata. **Reset metadata** clears the three display overrides and leaves notes alone. Choose **Save changes** to commit. Motif stores these edits in the local profile and its backups. The audio file stays unchanged.
+
+Search by notes in Music Library or the Music tab. Hover a marked song title or a song row in Music to read the notes. Choose **+ Playlist** to start with that song selected, or **Select multiple** to build a selection from scratch.
 
 ### Import your own soundtrack
 
@@ -131,7 +137,11 @@ If two mod options use the same emote, switching the active mod in Penumbra can 
 
 ## Movement Library
 
-Choose **Standard emotes** to browse named game emotes by category or search by name, command or ID. In Guided, open **2 Movements**. In Studio, open **+ Movement** or **Track Manager → Movements** and choose **Standard emotes** to add one. Your character still needs access to the emote. Active Penumbra replacements still apply. Check the block length when the game provides no duration.
+Search by notes, variant or emote. Keep **Favorites** and **Ready for Sets** handy. Open **More filters** for All animations, assignment and duration filters. **Needs emote** finds missing assignments. **Minimum seconds** uses known loop durations. Packs with favorites appear first. Expand **Dances from recently saved sets** for direct links.
+
+An **[Audio]** label means Motif detected sound files or music options. Right-click a movement and choose **Perform in game** to try the assigned emote with your current mods. This can be visible and audible to others. It leaves your Penumbra settings alone. Move in XIV to stop.
+
+Choose **Standard emotes** to browse named game emotes by category or search by name, command or ID. In Guided, open **2 Movements**. In Studio, open **+ Movement** or **Music → Dance mods** and choose **Standard emotes** to add one. Your character still needs access to the emote. Active Penumbra replacements still apply. Check the block length when the game provides no duration.
 
 Choose **Mod packs** for installed animations. Start with the game emote name. Motif groups recognized race and intro variants within the same pack, group, option and motion, favoring the loop. Saved mappings and unresolved files stay separate. Turn on **Show file variants** to find a specific file or compare versions with different timing.
 
@@ -184,9 +194,11 @@ Hiding affects browsing in Motif, including the movement pickers in Sets. It lea
 
 ## Motif Sets
 
+Quick Motif Set counts distinct eligible emotes, grouping variants on the same emote. A minimum can require extra file checks during generation. Motif remembers the settings from a successful generation. **Regenerate dances** changes only the choreography of a music draft, preserving song order and trims.
+
 ### Build a Quick Motif Set
 
-Open **Motif Sets → Quick Motif Set**. Choose **15 min**, **20 min**, **30 min** or enter minutes and seconds. A slot can run from one second to three hours.
+Open **+ Create → Quick Motif Set** or choose **Quick Motif Set** on the Motif Sets page. Choose **15 min**, **20 min**, **30 min** or enter minutes and seconds. A slot can run from one second to three hours.
 
 1. Choose **My music** for the Music Library or a playlist. Choose **Live DJ** to fill your slot with dancing only.
 2. Pick **All dances** for visible mapped dances, **Favorites** for starred ones or **Standard dances** for unlocked game dances. Your active mods still determine what plays. Quick sets use one variant per emote, so you can start without configuring replacements.
@@ -210,20 +222,24 @@ On **Motif Sets**, click **Delete** on the card. Check its name and the number o
 
 ### Dance without music
 
-**Dancing without a soundtrack** — Choose **Start without music** in a new set, then add your first movement. The timeline grows to the end of the last dance. Use **Preview timing** to watch the playhead, or **Run set** to rehearse or perform. Pause and seek work without audio. You can add music later through **1 Music** or **Track Manager**. Intentional dance-only sets save without a warning. A set with a song that ends before the choreography still warns you.
+**Dancing without a soundtrack** — Choose **Start without music** in a new set, then add your first movement. The timeline grows to the end of the last dance. Use **Preview timing** to watch the playhead, or **Run set** to rehearse or perform. Pause and seek work without audio. You can add music later through **1 Music** or **Music**. Intentional dance-only sets save without a warning. A set with a song that ends before the choreography still warns you.
 
 **Example for a live DJ** — Add three movements lasting 16, 32 and 16 seconds. With no gaps the end time is **01:04**. Preview timing, pause at **00:16**, then seek to **00:48** to check your final cue. The DJ’s audio and Motif’s clock run independently. Agree on a count-in with the DJ.
 
 ## Editor map
 
+Right-click a song on the editable timeline or its row in the Music tab running order to trim that occurrence. The original audio file stays unchanged. Use **+ Cue** beside **+ Wardrobe** to add a timed command.
+
+Right-click a movement to copy, paste, duplicate or replace it. **Replace dance** and **Paste dance here** keep the block start, duration and expressions, reset the source range and use fixed duration. The clipboard holds one dance during this session. Undo with Ctrl+Z and redo with Ctrl+Y or Ctrl+Shift+Z when the editor has focus. Under **More**, hide the empty chat cue lane to save space. Show it again to add the first cue.
+
 ### Choose a layout
 
 Open **Settings → Motif Sets layout**. Your choice saves automatically for all sets. Return to **Motif Sets** to resume the same draft, playhead, selection and undo history.
 
-- **Studio** is available in Settings. Add music in Track Manager and choose **Done**. Wide windows put movements on the left, the timeline in the middle and the selected block on the right. Narrower windows move panels below the timeline. At the smallest size, expand **Movement Library** or use **+ Movement**.
+- **Studio** is available in Settings. Add music in the Music tab and choose **Done**. Wide windows put movements on the left, the timeline in the middle and the selected block on the right. Narrower windows move panels below the timeline. At the smallest size, expand **Movement Library** or use **+ Movement**.
 - **Guided** is the default for new layouts. Saved Studio choices stay in place. New sets open at **1 Music**. Add a song and choose **Next**, or choose **Start without music**. In **2 Movements**, add dances and adjust timing. Choose **3 Review** to check cue times, pick a starting point and open **Run set**. Select any available step to return to it. Sets with music open at **2 Movements**.
 
-Look directly below the timeline for **Track Manager**, **Trim song** and **Snap** while arranging dances. Zoom and pan remain above the tracks.
+Look directly below the timeline for **+ Cue**, **+ Wardrobe**, **Trim song** and **Snap** while arranging dances. Zoom and pan remain above the tracks.
 
 In **Guided → 2 Movements**, choose **Mod packs**, **Standard emotes** or **Performances**. Search, then click **+ Add** beside a result. The browser stays open for your next choice. You can also drag a result onto the movement lane. A saved performance adds its movement while keeping the set soundtrack. **Options** contains the fallback duration and mod filters.
 
@@ -232,7 +248,7 @@ In **Guided → 2 Movements**, choose **Mod packs**, **Standard emotes** or **Pe
 | Rename or save | Edit the name at the top. **Save** with an asterisk indicates unsaved changes. |
 | Try a variation | Save first, then choose **More → Duplicate**. |
 | Remove a saved set | **More → Delete saved set**, then confirm. Music stays in the library. |
-| Add tracks or linked dance mods | **Track Manager → Songs** or **Movements**. **Done** returns to editing. |
+| Add tracks or linked dance mods | **Music → Songs** or **Movements**. **Done** returns to editing. |
 | Shorten music | Click the waveform. Check the mint outline and the track number and title below the timeline before choosing **Trim song**. At a boundary the next song is selected. |
 | Find a precise moment | Scroll over the timeline to zoom. Use **Pan** to move the visible window. |
 | Hear the soundtrack | **Play preview** plays audio from the playhead. |
@@ -240,7 +256,7 @@ In **Guided → 2 Movements**, choose **Mod packs**, **Standard emotes** or **Pe
 | Add a cue point, tempo or speed change | **Timing** groups markers, **Beat grid** and **+ Speed**. |
 | Recover an edit | **Undo** reverses the last edit. **Redo** restores it. |
 
-If the editing tools are hidden, stop playback and close Track Manager. When a speed editor is open, apply or cancel the change first.
+If the editing tools are hidden, stop playback and select Movements. When a speed editor is open, apply or cancel the change first.
 
 ### Join two tracks
 
@@ -450,7 +466,21 @@ To keep a silent ending, choose **Save** and review the duration without music. 
 
 Back up sets.json before downgrading. Older builds may reject a library that includes dances extending beyond the soundtrack.
 
+### Wardrobe changes
+
+Place the playhead and choose **+ Wardrobe**. You can also click the Wardrobe lane. Click the thin marker to edit a change or add another item at the same time. Click farther along the label to schedule a separate change. For **Apply saved design**, open **Design** and type part of the name to filter the list.
+
+**Remove glasses** clears facewear. **Restore glasses** returns the glasses worn when the set began. **Hide weapon** and **Show weapon** change visibility for props such as microphones. They leave the equipped weapon and job alone. **Restore weapon visibility** returns to the opening visibility setting. Glasses and weapon cues can share a timestamp with clothing changes. This does not change character customization.
+
+Enable Wardrobe in Run Set and choose whether to restore your opening outfit when you stop. A full design change or outfit restore can redraw your character and cut off shared music for the rest of the set. Prefer individual slot changes during shared playback. Test custom material colors separately from standard dyes.
+
 ## Run a set
+
+In Settings, adjust **Studio opacity** from 30% to 100% to see your character through Studio during Soundcheck. Mini Player opacity is separate.
+
+**Try game emote commands for locked movements** is off by default. During a performance or Soundcheck, if XIV declines a movement it reports as locked, this option tries the emote command from the game data once. Motif waits for the active emote ID to match. Commands can be visible to others. Support for other plugins depends on how they handle emotes.
+
+Follow the numbered steps for your performance type. When different dances share an emote, use **Emote Replacements** to prepare temporary slots. Review the suggested mapping before applying changes. If preparation fails, wait for restoration, then choose **Reopen Run Set** to rerun checks. Mini Player settings include a compact view that hides the set title and time readout while keeping upcoming cues visible.
 
 Choose **Dance only** for a DJ or silent setup. **Dance + music** offers two ways to test a set.
 
@@ -464,7 +494,7 @@ If two packs compete for a supported dance loop, Motif tries the selected file o
 
 1. Use a dedicated Penumbra collection. In **Dance + music**, check the start time and keep the six-second countdown enabled. Only share songs and dances you have permission to distribute. A pair can receive the entire prepared soundtrack.
 2. Choose **Prepare soundtrack** before the show. Motif sends /beam and redraws you. You or a listener may hear music during preparation. Leave Run Set open and let your pairs finish downloading.
-3. If you use **Emote Replacements**, choose how many seconds to spend on each host dance. Motif remembers this setting. Use **Prepare slots and soundcheck**, then ask a listener to confirm the dances.
+3. Choose **Soundcheck dances** to try the remaining dances. With Emote Replacements, use **Prepare slots and soundcheck**. Ask a listener to confirm the dances, then select **Continue to performance** when available.
 4. Return to a standing idle. Choose **Perform with 6-second countdown** once. Let Motif trigger the soundtrack. Manually repeating /beam can start a second copy.
 5. Use **Stop performance** to end early. If music continues, use /smirk before restoring the soundtrack. Wait for restoration before unloading Motif.
 
@@ -515,6 +545,8 @@ The mini player shows elapsed and remaining time. Rehearsal and live playback al
 | Keep music, suspend cues | The song continues. Choose **Resume cues** when ready. |
 | Rejoin at next cue if idle | Motif tries once at the next cue. If another emote is active or the window passes, resume manually. |
 
+If XIV declines a dance, Motif tries up to two more times, 300 ms apart, while the cue is current. After three declines, use **Resume cues** in Studio or the Mini Player. Shared music keeps playing. Motif skips retries if the dance starts or you change emotes. Chat messages are never retried by this feature.
+
 Drag the bottom seek bar and release to jump. Motif selects the movement for that moment, including a held dance in a gap. For an enabled dance range, Motif also estimates the position inside the selected section using elapsed time and speed keys. Exact frame alignment is not guaranteed. **Stop** ends audio and future cues. Cancel the final emote in XIV.
 
 ## Emote Replacements
@@ -531,11 +563,17 @@ Use **Emote Replacements** when several variants compete for one animation path.
 
 ### Soundcheck and PlayerSync
 
+In **Dance Only**, choose **Soundcheck dances** to test the mods currently active. If you change temporary pack settings, check again after preparation to test what will actually play. In **Dance + Music**, prepare the PlayerSync soundtrack first. Neither flow requires Emote Replacements.
+
+Choose **Start soundcheck** while standing idle. Motif tries each distinct remaining dance emote in order from your chosen start, including any prepared replacements. Set 1–30 seconds per dance. Motif remembers the duration. Give slower connections more time.
+
+Other players can see the dances and may hear bundled mod sounds. Soundcheck skips chat cues and the set soundtrack. It gives PlayerSync a chance to transfer files. Ask a listener to confirm they see the intended dances before performing. If the final dance keeps looping, move in XIV to return to idle.
+
 Run Set stays open inside Studio while you click back into XIV. All 20 Change Pose variants and base chair, ground and bed idles allow preparation. Return to standing before launching from seated, resting, weapon or accessory poses. Standing idles #91, #92, #107, #108, #218 and #219 can remain active through launch. Stop active dances first. Use **Close Run Set** or **Cancel** to leave without starting.
 
 Rescan the Movement Library after updating. Open **Run set** and review the packs under bundled music. Choose **Silence music** (default), **Keep settings**, or, for a set without a soundtrack, **Use dance music**. These choices take effect when you **Prepare temporary pack settings**. Use a dedicated character collection. A music checkbox can also control related effects and animation timing for the whole pack.
 
-Motif recognizes specific Music or BGM selectors and checkboxes. Check ambiguous packs and sounds without a switch manually. Motif does not replace sound files. For **Silence music**, preparation checks that Penumbra no longer redirects the recognized sound paths. A remaining redirect stops preparation and identifies the pack and sound path. Listen for any additional audio. Use **Keep settings** for direct playback. **Prepare selected dances** and **Emote Replacements** also apply **Silence music** to recognized enabled packs during **Prepare slots and redraw**. The check includes linked dances outside the replacement slots. For packs used only by replacement slots, a music override preserves pack priority and other options. Original emotes use the pack preparation settings described above. Stop restores temporary changes.
+Motif recognizes specific Music or BGM selectors and checkboxes. Check ambiguous packs and sounds without a switch manually. Motif does not replace sound files. For **Silence music**, preparation checks that Penumbra no longer redirects the recognized sound paths. A remaining redirect stops preparation and identifies the pack and sound path. Listen for any additional audio. Use **Keep settings** for direct playback. **Emote Replacements** also applies **Silence music** to recognized enabled packs during **Prepare slots and redraw**. The check includes linked dances outside the replacement slots. For packs used only by replacement slots, a music override preserves pack priority and other options. Original emotes use the pack preparation settings described above. Stop restores temporary changes.
 
 For a two-player test, use one dance with bundled music and no Motif soundtrack. Leave Motif Live disconnected.
 
@@ -560,9 +598,11 @@ For example, a disabled dance pack with **Dance → Mantra** and **Outfit → Bl
 
 If verification fails, check your pack options and conflicts in Penumbra. **Perform in game** still uses your current settings without preparing packs.
 
-For example, if your chosen Hum loop loses to another mod, choose **Prepare selected dances**. Review the listed loops and confirm your dedicated collection before preparing. Motif uses temporary file redirects and restores them when stopped. Your permanent mod settings stay untouched. **Perform in game** uses your current collection as it stands.
+For example, if your chosen Hum loop loses to another mod, choose **Emote Replacements**. Review the listed loops and confirm your dedicated collection before preparing. Motif uses temporary file redirects and restores them when stopped. Your permanent mod settings stay untouched. **Perform in game** uses your current collection as it stands.
 
 **Two dances on /hum or /confirm** — Add the two distinct mod options from the movement library. For existing blocks, use **Link dance** or **Relink** on each one. Both should have the same emote ID (187 for Hum or 188 for Confirm) and different linked loop files. Repeating the same linked movement does not require an extra slot.
+
+**Songbird replacements** - Link each Songbird dance to its own movement block using Songbird #149. For two distinct Songbird animations, leave one supported looping Cheer unused and unlocked. Run Emote Replacements and Soundcheck before performing. Songbird itself is never assigned as a spare. A spare carries the loop animation and may omit effects, facial animations or a separate intro.
 
 **Looping Cheer replacements** — For two different mods on the same looping Cheer, link each mod to a separate block. Leave one other unlocked looping Cheer unused as a spare. Three different mods on the same Cheer need two spares. Check the props and animation on a viewer before a show. Plain `/cheer` is a one-shot and cannot be routed this way.
 
@@ -572,7 +612,7 @@ Motif accepts 32 other standard loop sources in addition to its dance hosts. If 
 
 Choose **Emote Replacements** when two different mods replace the same dance. Motif temporarily assigns the dances to separate in-game emotes. For example, a verse and chorus may both replace Bee's Knees. Standard playback uses the same active replacement for both.
 
-1. Add each replacement from **Track Manager → Movements**. For an older block, select it and choose **Link dance** or **Relink**.
+1. Add each replacement from **Music → Dance mods**. For an older block, select it and choose **Link dance** or **Relink**.
 2. Choose **Run set → Emote Replacements**. Check the proposed host emotes, tracks, movement files and timing. A host is an unlocked dance Motif can temporarily use for another replacement.
 3. Use **Rehearse without changes** to preview the routed cues. Return to Emote Replacements for a live run.
 4. Confirm the Penumbra collection is dedicated to your character. Temporary redirects affect everyone using that collection. If it is shared, back out before preparing.
@@ -818,6 +858,16 @@ Enable **Settings → Advanced → Show Movement Lab** to reveal this developer 
 This is a local timing test on one PC. It needs no Simple Heels, network or partner. No characters are controlled, files shared or rooms created online. It cannot measure internet latency or confirm visible synchronization between players.
 
 ## About Motif
+
+### Spotlight tours
+
+On your first visit to Home, choose **Walk me through it** for a short introduction or **Explore on my own** to skip it. Returning users can start from **Settings → Replay introduction**. Choose **Tour this page** in the sidebar to highlight controls in the current workspace. The Home tour covers the sidebar, the calendar and **+ Booking**. Save a set to unlock bookings. Open a set for a separate editor tour. In **Run Set**, choose **Tour this page** to compare performance types. After choosing a mode, use the same sidebar button for help with that stage of setup. Tours pause during soundcheck, countdown and playback.
+
+Use **Back** and **Next** to move between steps. Clicking outside the card pauses a tour. Return to the same page and choose **Resume tour** to pick up where you left off. **Skip tour** clears the saved step. Tours only point to controls. They never press them or start a performance.
+
+### Release announcements
+
+Open **Settings → Changelog** to read recent updates. Returning users see a one-time announcement on Home for selected major releases. Choose **View changelog** to see the details or **Got it** to dismiss it. To skip future announcements, check **Hide major update announcements** in the changelog.
 
 Open **About Motif** below Settings to check the installed version, read the credits, or expand **Third-party licenses**. The plugin ZIP includes **THIRD-PARTY-NOTICES.txt** and **NAudio-LICENSE.txt**.
 

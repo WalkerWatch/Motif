@@ -62,7 +62,7 @@ $modified=$modified.Replace('if(File.ReadAllText(temp)!=text)', 'Plugin.Simulate
 $modified=$modified.Replace('ImGui.SetClipboardText(', 'CopyTestCode(').Replace('Available(pendingPair.First.Id)&&pendingPair.Used.All(h=>Available(h.Id))','testUnlock(pendingPair.First.Id)&&pendingPair.Used.All(h=>testUnlock(h.Id))')
 $modified=$modified.Replace('bool draw=ImGui.Begin("Motif   /   Audience','bool draw=ObserveMini("Motif   /   Audience').Replace('bool draw=ImGui.Begin("Motif   /   Set player','bool draw=ObserveMini("Motif   /   Set player')
 $modified=$modified.Replace('ImGui.InputText("##stamp"+title,ref value,16,','ObserveStamp("##stamp"+title,ref value,16,')
-$modified=$modified.Replace('ImGui.InputTextWithHint(key,hint,ref query,120)','ObserveSearch(key,hint,ref query,120)').Replace('ImGui.InputTextWithHint("##findSets"', 'ObserveSearch("##findSets"')
+$modified=$modified.Replace('ImGui.InputTextWithHint("##designSearch"','ObserveSearch("##designSearch"').Replace('ImGui.InputTextWithHint("##gearSearch"','ObserveSearch("##gearSearch"').Replace('ImGui.InputTextWithHint(key,hint,ref query,120)','ObserveSearch(key,hint,ref query,120)').Replace('ImGui.InputTextWithHint("##findSets"', 'ObserveSearch("##findSets"')
 $modified=$modified.Replace('ImGui.InputFloat(label,ref value,0,0,"%.3f")','TrackControl("field:"+label,ImGui.InputFloat(label,ref value,0,0,"%.3f"))')
 foreach($inputCall in 'ImGui.InputInt("In (ms)",ref cutIn,0)','ImGui.InputInt("Out (ms)",ref cutOut,0)','ImGui.InputInt("Emote ID",ref mapId)','ImGui.InputText("Search options",ref search,200)'){
  $modified=$modified.Replace($inputCall,('TrackControl("field:'+$inputCall.Split('"')[1]+'",'+$inputCall+')'))
@@ -78,6 +78,17 @@ if(([regex]::Matches($body,'SimulatedClock\(')).Count -ne 2){throw 'Check phase 
 $modified=$modified.Substring(0,$a)+$body+$modified.Substring($b)
 # Exercise dispatch without accessing XIV or sending chat.
 $modified=$modified.Replace('FFXIVClientStructs.FFXIV.Client.UI.UIModule.Instance()', 'cueUI').Replace('new FFXIVClientStructs.FFXIV.Client.System.String.Utf8String(line)', 'new CueTextDouble(line)').Replace('!cue.Valid(run.Timeline.Length)||objects.LocalPlayer==null','!cue.Valid(run.Timeline.Length)||!cueActor')
+# Supply sheet rows, character identity and IPC endpoints on the offline Wardrobe fixture.
+$lo=$modified.IndexOf(' static bool FitsSlot(')
+$hi=$modified.IndexOf(' void OutfitOptions()', $lo)
+$ward=$modified.Substring($lo,$hi-$lo)
+$ward=$ward.Replace('sheets.GetExcelSheet<Lumina.Excel.Sheets.Item>()','fixtureGear').Replace('sheets.GetExcelSheet<Lumina.Excel.Sheets.Stain>()','fixtureStains').Replace('Lumina.Excel.Sheets.Item item','FixtureGear item').Replace('sheets==null','fixtureGear==null')
+$ward=$ward.Replace('textures==null','iconFixture==null').Replace('textures.GetFromGameIcon(new Dalamud.Interface.Textures.GameIconLookup(icon)).GetWrapOrDefault()','iconFixture(icon)').Replace('setLog?.Information(', 'fixtureLog?.Invoke(')
+$ward=$ward.Replace('pi.GetIpcSubscriber<','fixtureApi.GetIpcSubscriber<')
+$modified=$modified.Substring(0,$lo)+$ward+$modified.Substring($hi)
+$modified=$modified.Replace('objects.LocalPlayer?.GameObjectId??0,restoreOutfit','fixtureActor?.Id??0,restoreOutfit').Replace('Finish(objects.LocalPlayer?.GameObjectId??0,ResetOutfit)','Finish(fixtureActor?.Id??0,ResetOutfit)').Replace('objects.LocalPlayer?.GameObjectId??0,CaptureOutfit','fixtureActor?.Id??0,CaptureOutfit')
+$modified=$modified.Replace('Available((ushort)id)&&!PerformanceBusy','testUnlock((ushort)id)&&!PerformanceBusy').Replace('libraryNotice=SendDance((ushort)id)?','libraryNotice=previewSend((ushort)id)?')
+
 [IO.File]::WriteAllText("$dir/Instrumented.cs",$modified)
 $cases=foreach($line in Get-Content check.ps1){
  if($line -match '\[Motif.Plugin\]::(\w+)\('){$Matches[1]}

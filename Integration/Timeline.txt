@@ -124,10 +124,10 @@ public static unsafe void TimelinePointer(string d,string root){
  Drag(1100,2100,160);
  EditCheck(Math.Abs(p.work.Stage.Single().At-2000)<25&&p.work.Marks[0].At==4100,"cue drag "+width);
  p.Travel(false);EditCheck(p.work.Stage.Single().At==1000,"undo cue drag");
- Drag(4100,4600,196);
+ Drag(4100,4600,232);
  EditCheck(Math.Abs(p.work.Marks[0].At-4600)<25,"marker drag");
  p.work=p.work with{Speeds=[new(8000,125,500,true)]};
- Drag(8000,8500,236);
+ Drag(8000,8500,272);
  EditCheck(p.work.Speeds.Single()==new SpeedKey(8500,125,500,true),"speed key drag "+width+" "+p.work.Speeds[0].At);
  p.Travel(false);EditCheck(p.work.Speeds[0].At==8000,"undo speed drag");
  var snapshot=p.work;

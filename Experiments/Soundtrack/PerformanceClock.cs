@@ -5,6 +5,13 @@ using System;
 // Use the original deadline even when a framework tick arrives slightly late.
 enum RunExperience { Choose, DanceOnly, WithMusic, Classic }
 static class RunChoices {
+    // Persistent Spotlight keys distinguish setup, review and prepared audio.
+    public static int Tour(RunExperience mode,bool review,bool ready,bool countdown)=>mode switch{
+        RunExperience.Choose=>16,
+        RunExperience.DanceOnly=>review?20:17,
+        RunExperience.WithMusic=>!ready?18:!countdown?22:review?21:19,
+        _=>15
+    };
     public static bool Allowed(RunExperience mode,bool hasMusic,bool busy)=>
         !busy&&(mode==RunExperience.Choose||mode==RunExperience.DanceOnly||
         mode==RunExperience.Classic||hasMusic&&mode==RunExperience.WithMusic);
@@ -84,6 +91,16 @@ sealed class SoundSlots<T> where T:class {
 // A local emote confirmation is evidence of playback only. Give paired
 // clients time to request each PAP, without claiming they received it.
 sealed class DanceCheck {
+    // Input is already in playback order after the start offset and replacement mapping.
+    public static T[] Unique<T>(T[] moves,Func<T,int> key,Func<int,bool> reserved){
+        var seen=new System.Collections.Generic.HashSet<int>();
+        var list=new System.Collections.Generic.List<T>();
+        foreach(var move in moves){
+            int id=key(move);
+            if(id is >0 and <=65535&&seen.Add(id)&&!reserved(id))list.Add(move);
+        }
+        return list.ToArray();
+    }
     public const int DefaultSeconds=4,MinSeconds=1,MaxSeconds=30,Timeout=3000;
     public static int SavedSeconds(int seconds)=>seconds is >=MinSeconds and <=MaxSeconds?seconds:DefaultSeconds;
     int hold;
@@ -102,33 +119,33 @@ sealed class DanceCheck {
         if(seconds<MinSeconds||seconds>MaxSeconds)throw new ArgumentOutOfRangeException(nameof(seconds));
         hold=seconds*1000;
         if(hosts<1)throw new ArgumentOutOfRangeException(nameof(hosts));
-        count=hosts;Index=0;phase=Phase.Ready;Status="Waiting for slot verification and redraw.";
+        count=hosts;Index=0;phase=Phase.Ready;Status="Ready to check the next dance.";
     }
     public void Stop(string reason){phase=Phase.Off;Status=reason;}
     public void Tick(long now,int live,bool idle,ushort target,Func<ushort,bool> send){
         if(!Active)return;
         if(phase==Phase.Ready){
-            if(Index==0 ? !idle : live!=prior){Stop("Stand idle and use the manual tests.");return;}
+            if(Index==0 ? !idle : live!=prior){Stop("Stand idle and restart soundcheck.");return;}
         }else if(phase==Phase.Waiting){
             if(live==target){
                 phase=Phase.Playing;due=now+hold;
                 Status=$"Dance {Index+1} of {count}";
             }else if(now>=due||live!=prior&&live!=0)
-                Stop($"Host {(char)('A'+Index)} was unconfirmed. Check it manually.");
+                Stop($"Dance {Index+1} was unconfirmed. Check it manually.");
             return;
         }else{
-            if(live!=target){Stop("Dance interrupted. Check remaining hosts manually.");return;}
+            if(live!=target){Stop("Dance interrupted. Check the remaining dances manually.");return;}
             if(now<due)return;
             if(++Index==count){
-                Stop($"All {count} hosts played locally. Cancel the last dance in XIV and check listener transfers.");
+                Stop($"Checked {count} locally. Cancel the last dance in XIV and check listener transfers.");
                 return;
             }
             // Caller resolves the next host from the verified plan on the next tick.
             phase=Phase.Ready;prior=live;return;
         }
-        if(target==0||!send(target)){Stop($"Host {(char)('A'+Index)} declined. Check it manually.");return;}
+        if(target==0||!send(target)){Stop($"Dance {Index+1} declined. Check it manually.");return;}
         phase=Phase.Waiting;prior=live;due=now+Timeout;
-        Status=$"Waiting for host {(char)('A'+Index)} ({Index+1} of {count}).";
+        Status=$"Waiting for dance {Index+1} of {count}.";
     }
 }
 

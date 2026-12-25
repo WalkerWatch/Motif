@@ -91,7 +91,7 @@
  Console.WriteLine("Direct audio insert, repeated song, history, invalid drop, order list, reorder, Add and performance drop passed");
  ClickControl(223,93);
  Drop(559,151,182,153);if(test.work.Audio[0]!=demo.Audio[1])throw new Exception("direct lane reorder");test.Travel(false);
- Drop(338,235,370,235);if(test.work.Marks[0].At<=15000)throw new Exception("marker drag");test.Travel(false);
+ Drop(338,271,370,271);if(test.work.Marks[0].At<=15000)throw new Exception("marker drag");test.Travel(false);
  test.OpenSet(Routine.New("Empty"));ClickControl(165,38);Drop(252,243,395,139);
  if(test.work.Audio.Length!=1)throw new Exception("empty lane");
  test.OpenSet(demo);test.baseline=demo;ClickControl(223,93);
@@ -413,7 +413,7 @@ test.free=true;test.ToggleShuffle(true);var pool=new[]{"A","B","C","D"};string c
  q.libQuery="216";Check(q.FilterLibrary().Length==1,"emote ID search");
  q.prefs.Exclusions.Add(new("Venue","Dancing"));q.InvalidateLibrary();Check(q.LibraryItems().Count==0,"hidden category");
  q.prefs.Exclusions.Clear();q.InvalidateLibrary();Check(q.FilterLibrary().Length==1,"restored category retains mapping");
- q.libGroup="Other";Check(q.FilterLibrary().Length==0,"category filter");
+ q.libraryMin=13;Check(q.FilterLibrary().Length==0,"minimum excludes short loops");q.libraryMin=12;Check(q.FilterLibrary().Length==1,"minimum includes matching loops");
  q.WriteLink(a.Key,q.links[a.Key] with{Id=0});var r=Open();r.mappedOnly=true;Check(r.FilterLibrary().Length==0&&r.links[a.Key].Star,"clear mapping keeps favorite");
  r.mixes.Add(new Mix(53,MovementName(a.Source),"none",1,0,1000));r.PickMovement(a);Check(r.mapId==53&&r.links[a.Key].Id==0,"suggestion requires confirmation");
  r.mixes.Add(new Mix(22,MovementName(a.Source),"none",1,0,1000));r.PickMovement(a);Check(r.mapId==0,"ambiguous suggestions withheld");
@@ -513,7 +513,7 @@ test.free=true;test.ToggleShuffle(true);var pool=new[]{"A","B","C","D"};string c
  foreach(int t in new[]{0,1500,3000})dry.Step(t,999,t,Send);
  Check(dry.Next==3&&sent.Count==0,"rehearsal never triggers game");
  r=New();r.Step(1800,0,0,Send);Check(sent.Single()==23,"skip stale cue");
- r=New();r.Step(0,0,0,_=>false);Check(r.Suspended&&!r.Stopped,"rejected cue suspends");
+ r=New();foreach(int ms in new[]{0,300,600})r.Step(ms,0,ms,_=>false);Check(r.Suspended&&!r.Stopped,"rejected cue suspends");
  r=New();r.Step(0,0,0,Send);r.Step(100,0,3010,Send);Check(r.Suspended,"unconfirmed cue times out");
  foreach(var policy in Enum.GetValues<Intervention>()){
  r=New(policy);r.Step(0,0,0,Send);r.Step(90,8,90,Send);r.Step(190,44,190,Send);
@@ -792,7 +792,7 @@ test.free=true;test.ToggleShuffle(true);var pool=new[]{"A","B","C","D"};string c
  Start();q.Step(400,44,400,Send);q.Step(2000,44,2000,Send);q.Step(2800,0,2800,Send);
  Check(q.Suspended&&!q.AutoRejoin&&sent.Count==1,"manual emote takes priority");
  Start();q.Step(400,44,400,Send);q.Step(2350,0,2350,Send);Check(q.Suspended&&!q.AutoRejoin,"missed rejoin stays suspended");
- q=Plan();q.Step(0,0,0,_=>false);Check(q.Suspended&&!q.AutoRejoin,"no auto retry after rejection");
+ q=Plan();foreach(int ms in new[]{0,300,600})q.Step(ms,0,ms,_=>false);Check(q.Suspended&&!q.AutoRejoin,"no auto rejoin after three rejections");
  }
  public static void Choreo670(string root){
  void Check(bool ok,string name){if(!ok)throw new Exception(name);Console.WriteLine("PASS "+name);}
@@ -1146,7 +1146,7 @@ public static void Formats674(){
  p.RestoreSetWindow();p.head=8100;p.SequenceTick();Check(!p.miniSet,"restore stays open");
  p.sequence=new Sequence(p.work,0,true,Intervention.Free,216){OpenMini=true};p.SequenceTick();Check(!p.miniSet,"rehearsal stays open");
  p.live=0;p.sequence=new Sequence(p.work,0,false,Intervention.Free,0){OpenMini=true};
- p.sequence.Step(0,0,100,_=>false);p.CheckAutoMini(p.sequence);Check(!p.miniSet&&p.sequence.Suspended,"rejected dance stays open");
+ foreach(int ms in new[]{0,300,600})p.sequence.Step(ms,0,100+ms,_=>false);p.CheckAutoMini(p.sequence);Check(!p.miniSet&&p.sequence.Suspended,"rejected dance stays open");
  ImGui.CreateContext();var io=ImGui.GetIO();io.DisplaySize=new V(1920,1080);io.DeltaTime=1f/60;io.Fonts.AddFontDefault();io.Fonts.Build();
  try{
  foreach(int width in new[]{815,990,1510}){

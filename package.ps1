@@ -11,13 +11,14 @@ $repo='https://github.com/WholeHorizon/Motif-PreAlpha'
 $base='https://raw.githubusercontent.com/WholeHorizon/Motif-PreAlpha/main'
 $folder="dist/$v"
 if($alpha){
- if($Tester746 -or $v -cne '0.8.7.0'){throw 'Alpha requires 0.8.7.0 and the full release check'}
+ if($Tester746 -or $v -cne '0.9.0.4'){throw 'Alpha requires 0.9.0.4 and the full release check'}
  $repo='https://github.com/WholeHorizon/Motif'
- $base="$repo/releases/download/v0.8.7.0"
+ $base="$repo/releases/download/v0.9.0.4"
  $folder="dist/alpha/$v"
- if($manifest.Changelog -notmatch '^0\.8\.7\b'){throw 'Update the Alpha changelog'}
+ if($manifest.Changelog -notmatch '^0\.9\.0\.4\b'){throw 'Update the Alpha changelog'}
 } elseif([version]$v -ge [version]'0.8.0.0'){throw 'Select the Alpha channel explicitly'}
-if($manifest.IconUrl -cne "$base/icon.png"){throw 'Icon URL does not match channel'}
+$expectedIcon=if($alpha){"https://raw.githubusercontent.com/WholeHorizon/Motif/24da777e21f948c7a942fa49e673e2b1356dbd4b/icon.png"}else{"$base/icon.png"}
+if($manifest.IconUrl -cne $expectedIcon){throw 'Icon URL does not match channel'}
 $name="Motif-$v.zip"
 $source="Motif-Source-v$v.zip"
 $meta=[ordered]@{RepoUrl=$repo;DownloadLinkInstall="$base/$name";DownloadLinkUpdate="$base/$name";DownloadLinkTesting="$base/$name";IsHide=$false;IsTestingExclusive=$false;LastUpdate=[DateTimeOffset]::UtcNow.ToUnixTimeSeconds().ToString();DownloadCount=0}
@@ -39,7 +40,7 @@ try {
  'Compiler.cs','SetBank.cs','SoundPreparation.cs','UploadWatch.cs','PerformanceClock.cs','Panel.txt',
  'Checks.cs','CountdownChecks.cs','PreparationChecks.cs','Soundtrack.csproj','build.ps1','README.md') |
  ForEach-Object {"Experiments/Soundtrack/$_"}
-foreach($path in $inputs+$soundInputs+@('AGENTS.md','.github/test-changes.cjs','Tests/test-changes.cjs','integration-tests.ps1','release-check.ps1','coverage-summary.ps1','Tests/relay.test.cjs','Integration/Integration.csproj','Integration/Subject/Subject.csproj','Integration/Windows.cs','Integration/Subject/Windows.cs','Integration/SmokeTests.cs','Integration/LibraryTests.cs','Integration/Recovery.txt','Integration/Performance.txt','Integration/Timeline.txt','Integration/Media.txt','Integration/Movement.txt','Integration/Boundary.txt','Integration/BoundaryTests.cs','Integration/Journey.txt','Integration/JourneyTests.cs','Integration/Ownership.txt','Integration/OwnershipTests.cs','Integration/Workflow.txt','Integration/WorkflowTests.cs','Integration/Interactions.txt','Integration/InteractionTests.cs','Integration/Experience.txt','Integration/ExperienceTests.cs','Integration/Backup.txt','Integration/BackupTests.cs','Integration/Integrity.txt','Integration/IntegrityTests.cs','Integration/Failure.txt','Integration/FailureTests.cs','Integration/Startup.txt','Integration/StartupTests.cs','Integration/Schedule.txt','Integration/ScheduleTests.cs','Integration/MovementTests.cs','Integration/MediaTests.cs','Integration/TimelineTests.cs','Integration/PerformanceTests.cs','Integration/coverage.runsettings','Core/Timing.cs','Core/Motif.Timing.csproj','Tests/TimingTests.cs','Tests/Motif.Tests.csproj','.github/workflows/timing.yml','.github/pull_request_template.md','.config/dotnet-tools.json')){
+foreach($path in $inputs+$soundInputs+@('AGENTS.md','.github/test-changes.cjs','Tests/test-changes.cjs','integration-tests.ps1','release-check.ps1','coverage-summary.ps1','Tests/relay.test.cjs','Integration/Integration.csproj','Integration/Subject/Subject.csproj','Integration/Windows.cs','Integration/Subject/Windows.cs','Integration/SmokeTests.cs','Integration/LibraryTests.cs','Integration/Recovery.txt','Integration/Performance.txt','Integration/Timeline.txt','Integration/Media.txt','Integration/Movement.txt','Integration/Boundary.txt','Integration/BoundaryTests.cs','Integration/Journey.txt','Integration/WardrobeTests.cs','Integration/JourneyTests.cs','Integration/Ownership.txt','Integration/OwnershipTests.cs','Integration/Workflow.txt','Integration/WorkflowTests.cs','Integration/Interactions.txt','Integration/InteractionTests.cs','Integration/Experience.txt','Integration/ExperienceTests.cs','Integration/Backup.txt','Integration/BackupTests.cs','Integration/Integrity.txt','Integration/IntegrityTests.cs','Integration/Failure.txt','Integration/FailureTests.cs','Integration/Startup.txt','Integration/StartupTests.cs','Integration/Schedule.txt','Integration/ScheduleTests.cs','Integration/MovementTests.cs','Integration/MediaTests.cs','Integration/TimelineTests.cs','Integration/PerformanceTests.cs','Integration/coverage.runsettings','Core/Timing.cs','Core/Motif.Timing.csproj','Tests/TimingTests.cs','Tests/Motif.Tests.csproj','.github/workflows/timing.yml','.github/pull_request_template.md','.config/dotnet-tools.json')){
   foreach($file in Get-ChildItem -LiteralPath $path -Recurse -File){
    $entry=[IO.Path]::GetRelativePath($pwd.Path,$file.FullName).Replace('\','/')
    [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip,$file.FullName,$entry)|Out-Null
