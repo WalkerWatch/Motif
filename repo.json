@@ -3,24 +3,24 @@
     "Author": "Cilian",
     "Name": "Motif",
     "InternalName": "Motif",
-    "AssemblyVersion": "0.9.0.7",
+    "AssemblyVersion": "0.10.0.0",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
     "Punchline": "Every movement deserves a soundtrack.",
     "Description": "Choreograph dances, build timed sets and share music with an audience in Motif Live. Open /motif to get started. Windows only.",
-    "Changelog": "0.9.0.7 Alpha addresses Glamourer customization warnings and retries declined soundtrack stops up to twice.",
+    "Changelog": "0.10.0.0 Alpha preview adds three workspaces and ten independent light and dark colour themes in Settings, including Inara Edition.",
     "Tags": [
       "music",
       "dance"
     ],
     "IconUrl": "https://raw.githubusercontent.com/WholeHorizon/Motif/24da777e21f948c7a942fa49e673e2b1356dbd4b/icon.png",
     "RepoUrl": "https://github.com/WholeHorizon/Motif",
-    "DownloadLinkInstall": "https://raw.githubusercontent.com/WholeHorizon/Motif/882ea8bf6ae3a2eead497f5977795036b21891d8/Motif-0.9.0.7.zip",
-    "DownloadLinkUpdate": "https://raw.githubusercontent.com/WholeHorizon/Motif/882ea8bf6ae3a2eead497f5977795036b21891d8/Motif-0.9.0.7.zip",
-    "DownloadLinkTesting": "https://raw.githubusercontent.com/WholeHorizon/Motif/882ea8bf6ae3a2eead497f5977795036b21891d8/Motif-0.9.0.7.zip",
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/WholeHorizon/Motif/74d5815bebe91ea5f9367c582a1dc5fc5e3c585e/Motif-0.10.0.0.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/WholeHorizon/Motif/74d5815bebe91ea5f9367c582a1dc5fc5e3c585e/Motif-0.10.0.0.zip",
+    "DownloadLinkTesting": "https://raw.githubusercontent.com/WholeHorizon/Motif/74d5815bebe91ea5f9367c582a1dc5fc5e3c585e/Motif-0.10.0.0.zip",
     "IsHide": false,
     "IsTestingExclusive": false,
-    "LastUpdate": "1798226264",
+    "LastUpdate": "1798240470",
     "DownloadCount": 0
   }
 ]
