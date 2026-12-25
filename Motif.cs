@@ -23,7 +23,7 @@ using Dalamud.Plugin.Services;
 using Dalamud.Game.Command;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-[assembly:System.Reflection.AssemblyVersion("0.9.0.4")]
+[assembly:System.Reflection.AssemblyVersion("0.9.0.5")]
 namespace Motif;
 // Scan results describe a file and its targets. Multiple race variants may refer to one physical file.
 // Keep per-user edits in MovementLink so a rescan cannot erase a nickname or explicit ID.
@@ -308,6 +308,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  // This also runs during a track change or seek. Stopping the audio device does not necessarily
  // mean the user left a broadcast. The caller decides which higher-level state to retain.
  void Stop(){
+ if(sequence!=null)Diagnostic("Playback","Audio session closing");
 #if SOUNDTRACK_LAB
  if(soundClock.Active)StopPerformance();
 #endif
@@ -341,7 +342,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  WasapiOut OpenAudio(Func<WasapiOut> standard,bool audience=false){
  if(!directEndpoint){
  try{return standard();}
- catch(InvalidCastException){directEndpoint=true;try{setLog?.Information("Motif audio | WASAPI cast failed. Using direct Windows endpoint selection.");}catch{}}
+ catch(InvalidCastException){directEndpoint=true;Diagnostic("Audio","WASAPI fallback to direct endpoint");}
  }
  var endpoint=DefaultRender();
  try{
@@ -445,6 +446,79 @@ public sealed partial class Plugin:IDalamudPlugin {
 
 
 
+ // Session-only support history. Callers supply fixed labels and numeric state only.
+ // Never forward exception messages, UI status strings or user-supplied names.
+ const int ReportLimit=250;
+ readonly Queue<string> history=new();
+ long runEpoch=Environment.TickCount64,lastEventTime;
+ int reportRun;
+ string lastEvent="",reportPreview="",reportStatus="";
+ bool detailedEvents,showReport;
+ void Diagnostic(string area,string result,bool warning=false,int? at=null){
+ try{
+ long now=Environment.TickCount64;
+ string key=area+" | "+result;
+ lock(history){
+ if(lastEvent==key&&now-lastEventTime<1000)return;
+ lastEvent=key;lastEventTime=now;
+ string line=$"Run {reportRun}  +{Stamp((int)Math.Min(int.MaxValue,now-runEpoch))}  set {Stamp(Math.Max(0,at??head))}  {(warning?"WARN":"INFO")}  {key}";
+ if(history.Count==ReportLimit)history.Dequeue();
+ history.Enqueue(line);
+ if(warning)setLog?.Warning("Motif | "+line);
+ else setLog?.Information("Motif | "+line);
+ }
+ }catch{} // A logger failure must never alter playback or rollback.
+ }
+ void BeginReportRun(){
+ lock(history){reportRun++;runEpoch=Environment.TickCount64;lastEvent="";}
+ Diagnostic("Run Set",Guided?"Opened Guided":"Opened Studio");
+ }
+ string SupportReport(){
+ var text=new StringBuilder();
+ text.AppendLine($"Motif {typeof(Plugin).Assembly.GetName().Version} | Dalamud assembly {typeof(IPluginLog).Assembly.GetName().Version} | Windows {Environment.OSVersion.Version}");
+ text.AppendLine($"Captured {DateTime.UtcNow:yyyy-MM-dd HH:mm:ss} UTC | {(Guided?"Guided":"Studio")} | Detailed logging {(detailedEvents?"on":"off")}");
+ try{
+ var versions=pi.InstalledPlugins.Where(x=>x.IsLoaded).ToDictionary(x=>x.InternalName,x=>x.Version);
+ foreach(string name in new[]{"Penumbra","Glamourer","MareSempiterne","SimpleHeels","LightlessSync","Proteus"})
+ text.AppendLine((name=="MareSempiterne"?"PlayerSync":name)+" | "+(versions.TryGetValue(name,out var version)?version.ToString():"not detected"));
+ }catch{text.AppendLine("Plugin versions unavailable");}
+ text.AppendLine("Local events only. Listener downloads and playback are unconfirmed.");
+ lock(history){
+ text.AppendLine($"Recent events ({history.Count}/{ReportLimit}) | elapsed and set times in mm:ss.mmm");
+ foreach(string line in history)text.AppendLine(line);
+ }
+ return text.ToString();
+ }
+ void ReportAction(Action action,string success){
+ try{action();reportStatus=success;}catch{reportStatus="Could not complete that action. Try copying the preview or saving a file.";}
+ }
+ void Diagnostics(){
+ if(Btn(showReport?"Close diagnostics":"Diagnostics")){
+ showReport=!showReport;reportStatus="";reportPreview=showReport?SupportReport():"";
+ }
+ FocusItem("diagnostics");
+ if(!showReport)return;
+ ImGui.TextWrapped("Only recent Motif events from this session are kept. Review the snapshot before sharing. Nothing is uploaded automatically.");
+ ImGui.Checkbox("Detailed cue logging for this session",ref detailedEvents);
+ Explain("Include extra emote timing on the next run. Refresh after reproducing the issue.");
+ if(Btn("Refresh preview")){reportPreview=SupportReport();reportStatus="";}
+ JoinRow(190);if(Btn("Copy diagnostic report"))ReportAction(()=>ImGui.SetClipboardText(reportPreview),"Report copied.");
+ JoinRow(170);if(Btn("Save report")){
+ string name="Motif-report-"+Guid.NewGuid().ToString("N")+".txt";
+ ReportAction(()=>{
+ string path=Path.Combine(Path.GetDirectoryName(prefsPath),name);
+ using var file=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None);
+ file.Write(Encoding.UTF8.GetBytes(reportPreview));
+ },"Saved in Motif's plugin configuration folder as "+name);
+ }
+ JoinRow(140);if(Btn("Clear history")){
+ lock(history){history.Clear();lastEvent="";}
+ reportPreview=SupportReport();reportStatus="History cleared. Previously saved files are unchanged.";
+ }
+ ImGui.TextWrapped(reportStatus);
+ Box("diagnosticPreview",0,225*s,()=>{ImGui.PushTextWrapPos();ImGui.TextUnformatted(reportPreview);ImGui.PopTextWrapPos();},0x1e1c2b,true);
+ ImGui.Separator();
+ }
  readonly IPluginLog setLog;
  public Plugin(IDalamudPluginInterface p,ICommandManager c,IObjectTable o,IFramework f,ITextureProvider images,IDataManager data,IPluginLog log){setLog=log;sheets=data; textures=images;
  pi=p;commands=c;objects=o;framework=f;
@@ -1745,7 +1819,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  const int MajorAnnouncement=2;
  bool announceUpdate,showChangelog;
  static readonly (string Title,string Detail)[] Releases=[
- ("0.9.0.4   /   Spotlight","Choose Tour this page in the sidebar to explore a workspace. Open Settings to replay the introduction, check recent changes or turn off major update announcements."),
+ ("0.9.0.5   /   Spotlight and Diagnostics","Open Settings to preview, copy or save a diagnostic report. Choose Tour this page in the sidebar to explore a workspace. Open Settings to replay the introduction, check recent changes or turn off major update announcements."),
  ("0.8.9.4   /   Wardrobe","Add a Wardrobe cue to remove, replace or dye gear, or apply a saved Glamourer design. Enable Wardrobe in Run Set and choose whether to restore your outfit when you stop. The Mini Player counts down to your next change."),
  ("0.8.8.4   /   Run Set and song notes","Soundcheck your dances in either performance mode. Edit songs, add notes and send tracks to playlists from the Music Library."),
  ("0.8.7   /   Timed cues","Schedule chat and emotes on the Cues lane. Rehearse locally before enabling sends for a performance."),
@@ -1801,7 +1875,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  new("nav10","Broadcast a set","Run Set offers audio and sharing choices. Use a rehearsal to check the order before going live.")],
  [9]=[new("speed","Try another tempo","Test the movement at different speeds, including Freeze. Others may see your in-game tests."),new("sync","Check with a partner","Use Sync check with a paired viewer before relying on shared movement changes."),new("slots","Avoid shared emote conflicts","Use Emote Replacements to put dances that share an animation on separate temporary emotes."),
  new("nav10","Bring it to the stage","Use Run Set to prepare your dances and soundcheck them before the performance.")],
- [5]=[new("news","Catch up","Open Changelog to review updates or silence announcements."),new("layout","Choose a workspace","Guided walks through music, movements and review. Studio keeps more editing tools together."),new("firstPref","Simplify Home","Hide the first-set guide once you know the basics. Clear this checkbox to show it again."),
+ [5]=[new("diagnostics","Get help","Open Diagnostics to preview a private report. Copy or save it if you choose to share it."),new("news","Catch up","Open Changelog to review updates or silence announcements."),new("layout","Choose a workspace","Guided walks through music, movements and review. Studio keeps more editing tools together."),new("firstPref","Simplify Home","Hide the first-set guide once you know the basics. Clear this checkbox to show it again."),
  new("nav9","Practice in the Lab","Use Movement Lab to experiment with animation speed before adding changes to a set.")],
  [13]=[new("credits","Meet the team","Find version information and credits here."),new("licenses","Explore the project","Expand Third-party licenses to see what powers Motif."),new("nav5","See recent changes","Open Settings and choose Changelog to catch up on recent releases."),
  new("nav6","Return to the Studio","Head Home to check your next booking or continue your latest set.")]};
@@ -1835,13 +1909,17 @@ public sealed partial class Plugin:IDalamudPlugin {
  if(!TourSafe)return;
  if((prefs.TourId==0&&!runSetup||prefs.TourId==PageTour)&&Tours.TryGetValue(prefs.TourId,out var saved)){
  if(Btn("Resume tour"))StartTour(prefs.TourId,Math.Clamp(prefs.TourStep,0,saved.Length-1));
- }else if(Tours.ContainsKey(PageTour)&&Btn("Tour this page"))StartTour(PageTour);
+ }else if(Tours.ContainsKey(PageTour)){
+ if(Btn("Tour this page"))StartTour(PageTour);
+ FocusItem("tourLink");
+ }
  }
  void TourSettings(){
  if(!TourSafe)return;
  bool hide=prefs.HideFirstSet;
  if(ImGui.Checkbox("Hide Your first set on Home",ref hide)){prefs.HideFirstSet=hide;SavePrefs();}FocusItem("firstPref");
  if(Btn("Replay introduction"))StartTour(0);
+ if(Btn("Replay welcome")){Go(6);SaveTour(-2,0);}
  Same();if(Btn("Reset tour progress"))SaveTour(-1,0);
  }
  void FocusItem(string key){
@@ -1871,7 +1949,8 @@ public sealed partial class Plugin:IDalamudPlugin {
  void TourFrame(){
  focusMax=V.Zero;focusKey="";
  if(!TourSafe||tour>0&&tour!=PageTour){tour=-1;openTour=false;return;}
- if(tour==-1&&page==6&&prefs.TourId==-2&&!prefsLocked){tour=-2;openTour=true;SaveTour(-1,0);}
+ if(tour==-1&&page==6&&prefs.TourId==-2&&!prefsLocked){tour=-2;openTour=true;}
+ if(tour==-2)focusKey="tourLink";
  if(tour>=0)focusKey=CurrentStep.Target;
  }
  void TourCard(){
@@ -1885,9 +1964,9 @@ public sealed partial class Plugin:IDalamudPlugin {
  try{
  if(tour==-2){
  Tint("M O T I F    /    S P O T L I G H T",Mint);Title("Welcome to Motif");
- ImGui.TextWrapped("Take a quick look around the Studio. You can skip at any time and replay the tour in Settings.");Gap();
- if(MainButton("Walk me through it")){SaveTour(0,0);tour=step=0;}
- Same();if(Btn("Explore on my own"))EndTour();
+ ImGui.TextWrapped("Choose Tour this page in the sidebar for a walkthrough of the screen you're on. Each tour highlights one control at a time. You can skip it or come back whenever you like.");Gap();
+ if(MainButton("Take the Home tour")){tour=6;step=0;SaveTour(tour,step);}
+ Same();if(Btn("Got it"))EndTour();
  return;}
  var steps=Tours[tour];var current=CurrentStep;bool last=step==steps.Length-1;
  Tint($"SPOTLIGHT    /    {step+1} of {steps.Length}",Mint);
@@ -1910,7 +1989,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  Gap();ImGui.Separator();
  }
  void UpdatePopup(){
- if(PerformanceBusy||runSetup||prefsLocked||prefs.HideAnnouncements)return;
+ if(tour!=-1||PerformanceBusy||runSetup||prefsLocked||prefs.HideAnnouncements)return;
  const string key="Motif updates";
  if(announceUpdate){
  ImGui.SetNextWindowPos(ImGui.GetWindowPos()+Pt(18,52));
@@ -1929,7 +2008,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  }
  }finally{ImGui.EndPopup();}
  }
- void Settings(){Title("Settings");ImGui.TextWrapped("Choose your editing layout, set up the mini player and tell Motif where to find your mods.");Gap();TourSettings();Changelog();BackupSettings();LayoutSettings();
+ void Settings(){Title("Settings");ImGui.TextWrapped("Choose your editing layout, set up the mini player and tell Motif where to find your mods.");Gap();TourSettings();Changelog();Diagnostics();BackupSettings();LayoutSettings();
  Accent("Studio opacity");
  int opacity=Math.Clamp(prefs.StudioOpacity,30,100);
  ImGui.SetNextItemWidth(Math.Min(340*s,W));
@@ -3476,6 +3555,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  return changes.ToArray();
  }
  void PrepareSlots(long now){
+ Diagnostic("Preparation","Slots requested");
  if(!labConsent||lab.Applied||testCollection==Guid.Empty||labPhase!=0)return;
  try{
   if(PairMode){
@@ -3541,8 +3621,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  redrawSent=false;
  try{
  if(penApi.Context().Id!=collection)throw new IOException();
- redrawPlayer();slotCleanup="Restoration redraw requested. Cancel any remaining emote.";
- }catch{slotCleanup="Redraw yourself manually after restoring the original collection.";}
+ redrawPlayer();Diagnostic("Restoration","Redraw requested");slotCleanup="Restoration redraw requested. Cancel any remaining emote.";
+ }catch{Diagnostic("Restoration","Redraw unavailable",true);slotCleanup="Redraw yourself manually after restoring the original collection.";}
  }
  if(slotFile!=null){try{File.Delete(slotFile);slotFile=null;}catch{slotCleanup+=" Temporary copy still in MotifSlots.";}} foreach(var tmp in extraCopies.ToArray())try{File.Delete(tmp);extraCopies.Remove(tmp);}catch{slotCleanup+=" Temporary copy still in MotifSlots."; }
  slotReady=slotsVerifiedA=slotsVerifiedB=false;
@@ -3566,7 +3646,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  }
  if(!MusicReady(now,10))return;}
  if(labPhase==10){
- redrawPlayer();redrawSent=true;labPhase=11;labDue=now+3500;
+ redrawPlayer();Diagnostic("Preparation","Redraw requested");redrawSent=true;labPhase=11;labDue=now+3500;
  labInfo="Preparation redraw requested. Wait for your character to return.";return;
  }
  if(labPhase==11){labPhase=12;slotReady=true;labInfo="Check your character is fully visible, then start from idle.";return;}
@@ -4634,11 +4714,11 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  4=>"Design missing",5=>"Item rejected",6=>"Appearance locked",7=>"Invalid outfit",
  8=>"Could not read outfit",_=>"Glamourer error "+code};
  string outfitStep;
- void OutfitLog(string detail){try{setLog?.Information("Motif wardrobe | "+detail);}catch{}}
+
  int OutfitCall(string step,Func<int> invoke){
  outfitStep=step;
  int code=invoke();
- OutfitLog(step+" / "+WardrobeResult(code));
+ Diagnostic("Wardrobe",step+" / "+WardrobeResult(code),code>1);
  if(code!=0)outfitStep+=" / "+WardrobeResult(code);
  return code;
  }
@@ -4680,7 +4760,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  void FinishOutfit(Sequence run){
  if(run?.Stage.Outfit==null)return;
  try{if(run.Stage.Outfit.Finish(objects.LocalPlayer?.GameObjectId??0,ResetOutfit))return;}catch{}
- wardrobeNotice=feedback="Could not restore your outfit. Check Glamourer.";
+ Diagnostic("Wardrobe","Restore failed",true);wardrobeNotice=feedback="Could not restore your outfit. Check Glamourer.";
  }
  void OutfitOptions(){
  if(work.Wardrobe.Length==0)return;
@@ -4775,7 +4855,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  void StageTick(Sequence run,long now){
  if(run.Stage.Outfit!=null){
  try{outfitStep="Check performer";run.Stage.Outfit.Tick(run.Timeline.Wardrobe,head,!run.Rehearsal&&!run.Stopped&&!run.Suspended,objects.LocalPlayer?.GameObjectId??0,CaptureOutfit,ApplyOutfit);}
- catch(Exception ex){wardrobeNotice=feedback="Wardrobe stopped. "+outfitStep+" ("+ex.GetBaseException().GetType().Name+").";OutfitLog(wardrobeNotice);}
+ catch(Exception ex){wardrobeNotice=feedback="Wardrobe stopped. "+outfitStep+" ("+ex.GetBaseException().GetType().Name+").";Diagnostic("Wardrobe","Cue failed",true);}
  }
  if(run.Timeline.Stage.Length==0)return;
  var cue=run.Stage.Advance(run.Timeline.Stage,head,now,!run.Rehearsal&&!run.Stopped&&!run.Suspended);
@@ -4789,7 +4869,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  var row=StageEmote(cue.Body);
  if(row==null||!SendDance((ushort)row.Id))throw new InvalidOperationException();
  }else SendStageChat(cue.Line);
- }catch{run.Stage.Armed=false;feedback="Cue unavailable. Performance cues disabled for this run.";}
+ Diagnostic("Stage cue",cue.Kind+" requested");
+ }catch{Diagnostic("Stage cue","Unavailable, cues disabled",true);run.Stage.Armed=false;feedback="Cue unavailable. Performance cues disabled for this run.";}
  }
  public sealed record CuePoint(int At,string Name);
   public sealed record BeatGrid(double Bpm,int Origin,int Meter){
@@ -5445,12 +5526,14 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  int outfitY=cueY+(showCueLane?36:0);
  bool onOutfit=showOutfit&&y>=outfitY&&y<outfitY+36;
  var changes=work.Wardrobe.GroupBy(x=>x.At).ToArray();
+ // Only the marker owns a click. Labels leave nearby times available.
+ float MarkerReach(float room)=>Math.Clamp(room,3*s,6*s);
  float OutfitWidth(int i)=>Math.Max(0,Math.Min(160*s,(i+1<changes.Length?X(changes[i+1].Key):p.X+width)-X(changes[i].Key)-3*s));
  string OutfitLabel(int i)=>changes[i].Count()==1?changes[i].First().Label:changes[i].Count()+" items";
 
  if(onOutfit&&timelineHover&&!reviewOnly&&work.Length>0){
  int i=Array.FindLastIndex(changes,g=>X(g.Key)<=mouse.X+2*s);
- var group=i>=0&&mouse.X-X(changes[i].Key)<=Math.Min(Math.Max(3*s,OutfitWidth(i)),6*s)?changes[i]:null;
+ var group=i>=0&&mouse.X-X(changes[i].Key)<=MarkerReach(OutfitWidth(i))?changes[i]:null;
  ImGui.SetTooltip(group==null?"Click to add a Wardrobe cue":(Stamp(group.Key)+"  "+string.Join(", ",group.Select(c=>c.Label))).Replace("%","%%"));
  if(hit){
  hit=false;EndSetAudio();head=group?.Key??Math.Clamp(Snap(now),0,work.Length-1);
@@ -5473,10 +5556,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  int index=Array.FindLastIndex(work.Stage,c=>X(c.At)<=mouse.X+2*s);
  StageCue item=null;
  if(index>=0){
- // Measure the displayed label, including truncation. Empty lane space adds a new cue.
- float room=ChipWidth(index);
- string label=CueLabel(index,room);
- float right=label.Length==0?3*s:Math.Min(room,ImGui.CalcTextSize(label).X+9*s);
+ float right=MarkerReach(ChipWidth(index));
  if(mouse.X-X(work.Stage[index].At)<=right)item=work.Stage[index];
  }
  if(!handlingStage&&(item!=null||!reviewOnly))ImGui.SetTooltip(item==null?"Click to add a performance cue":Stamp(item.At)+"  "+item.Line.Replace("%","%%"));
@@ -7122,7 +7202,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }
  // Keep setup inside Studio. The game must receive outside clicks so the dancer can return to idle.
  bool runSetup;
- void OpenRunSetup(){wardrobeConsent=false;wardrobeNotice="";cueConsent=false;EndCast();compatChoice=true;compatConsent=false;danceDetails=false;broadcastLevel=1;tryGroup=false;playerSyncResult=null;musicMode=1;packReturn="";CheckDances();runSetup=true;
+ void OpenRunSetup(){BeginReportRun();wardrobeConsent=false;wardrobeNotice="";cueConsent=false;EndCast();compatChoice=true;compatConsent=false;danceDetails=false;broadcastLevel=1;tryGroup=false;playerSyncResult=null;musicMode=1;packReturn="";CheckDances();runSetup=true;
 #if SOUNDTRACK_LAB
  PickRun(RunExperience.Choose);
 #endif
@@ -7331,10 +7411,10 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  int observed,prior;
  long pendingUntil,zeroSince=-1,firstConfirmed=-1;
  int idleLimit=300;
- public Action<string> Trace;public bool SlotStartup;
+ public Action<string> Trace;public bool SlotStartup,Detailed;
  void Report(string kind,int at,int live,long now){
  if(Trace==null||Rehearsal)return;
- Trace($"Motif cue | {kind} | atMs={at} cue={Current+1} expected={Expected} previous={observed} live={live} idleMs={(zeroSince<0?0:now-zeroSince)} limitMs={idleLimit} policy={Policy}");
+ Trace($"{kind} | cue={Current+1} expected={Expected} live={live} idleMs={(zeroSince<0?0:now-zeroSince)}"+(Detailed?$" atMs={at} previous={observed} limitMs={idleLimit} policy={Policy}":""));
  }
  public readonly bool UseRanges;public Sequence(Routine set,int from,bool rehearsal,Intervention policy,int initial,bool ranges=true){UseRanges=ranges;
   Timeline=set;Stage=new(from);
@@ -7747,9 +7827,10 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
 #if SOUNDTRACK_LAB
  if(plan!=null)plan.RunActor=objects.LocalPlayer?.GameObjectId??0;
 #endif
- if(setLog==null||plan==null||plan.Rehearsal)return;
- plan.Trace=line=>{try{setLog.Information(line);}catch{}};
- plan.Trace($"Motif cue | start | atMs={from} slots={PairMode} live={live} firstMs={(plan.Cues.Length>0?plan.Cues[0].At:-1)} policy={plan.Policy}");
+ if(plan==null||plan.Rehearsal)return;
+ plan.Trace=line=>Diagnostic("Movement",line,line.Split(' ')[0] is "declined" or "timeout" or "interruption" or "send" or "unexpected");
+ plan.Detailed=detailedEvents;
+ plan.Trace($"start | atMs={from} slots={PairMode} live={live} firstMs={(plan.Cues.Length>0?plan.Cues[0].At:-1)} policy={plan.Policy}");
  }
  // Only attach sharing services after validation and successful playback startup. Rehearsal is local.
  void StartSet(Sequence plan,int from){
@@ -7767,6 +7848,11 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
 #endif
  foreach(var clip in work.Audio)if(!File.Exists(Resolve(clip.Song))){feedback="Restore missing audio before running the set.";return;}
  ArmOutfit(plan,from);plan.Stage.Armed=cueConsent&&!plan.Rehearsal;cueConsent=false;
+ string mode=work.NoSong?"Dance only":"Local audio";
+#if SOUNDTRACK_LAB
+ if(DanceRun)mode="Dance only";
+#endif
+ Diagnostic("Playback",plan.Rehearsal?"Rehearsal requested":mode+" requested",false,from);
  plan.SlotStartup=PairMode;AttachTrace(plan,from);plan.OpenMini=prefs.AutoMini&&!plan.Rehearsal;
 #if SOUNDTRACK_LAB
  if(DanceRun){
@@ -7935,6 +8021,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  return items.ToArray();
  }
  void PreparePacks(Sequence plan,int at,long now){
+ Diagnostic("Preparation","Temporary packs requested",false,at);
  packNotice=packReturn="";
  try{
  if(PackBlocker() is {} reason)throw new IOException(reason);
@@ -7982,7 +8069,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }
  if(!MusicReady(now,20))return;
  if(labPhase==20){
- redrawPlayer();redrawSent=true;labPhase=21;labDue=now+3500;labInfo="Waiting for your character to return.";
+ redrawPlayer();Diagnostic("Preparation","Redraw requested");redrawSent=true;labPhase=21;labDue=now+3500;labInfo="Waiting for your character to return.";
  }else if(labPhase==21){labPhase=22;labDue=now+120000;labInfo="Verified. Return to idle before starting.";}
  }catch(Exception e){RestoreLab(e.Message);}
  }
@@ -8194,6 +8281,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }
  void RestoreSetWindow(){miniSet=false;seekingSet=false;}
  void StopMini(){
+ Diagnostic("Playback","Stop requested");
 #if SOUNDTRACK_LAB
  NoteFinish(sequence);
  if(soundClock.Active){CloseSoundtrack();return;}
@@ -8454,7 +8542,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }
 
  void Cleanup(Action action){
- try{action();}catch(Exception e){try{setLog?.Warning("Motif cleanup failed in {Step}: {Error}",action.Method.Name,e.Message);}catch{}}
+ try{action();}catch{Diagnostic("Cleanup","Step failed",true);}
  }
 }
 

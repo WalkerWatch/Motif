@@ -191,6 +191,7 @@ public sealed partial class Plugin {
         checkPack=labPhase==22?preparedRun:null;
         checkExpanded=false;
         danceCheck.Arm(dances.Length,checkSeconds);
+        Diagnostic("Soundcheck",$"Armed {dances.Length} dances at {checkSeconds}s each");
         long budget=Environment.TickCount64+120000+danceCheck.ExtraTimeMs;
         if(checkRoute!=null)slotLimit=Math.Max(slotLimit,budget);
         if(checkPack!=null)labDue=Math.Max(labDue,budget);
@@ -204,7 +205,7 @@ public sealed partial class Plugin {
         Text(Fit(DanceLabel(m).Title,W-8*s));
         ImGui.ProgressBar(danceCheck.Progress(stamp),new System.Numerics.Vector2(-1,14*s),"");
         ImGui.TextWrapped((labPhase is 10 or 11?"Waiting for redraw":danceCheck.Status)+(left>0?$"   /   {left}s left":""));
-        if(Btn("Stop soundcheck"))danceCheck.Stop("Stopped. Cancel any active dance in XIV.");
+        if(Btn("Stop soundcheck")){Diagnostic("Soundcheck","Stopped by user");danceCheck.Stop("Stopped. Cancel any active dance in XIV.");}
         return true;
     }
     bool OfferCheck(Routine draft,int from,bool music){
@@ -238,11 +239,11 @@ public sealed partial class Plugin {
            (checkMusic&&(!runSetup||!SamePerformer()||soundPrep?.Ready!=true||!ReferenceEquals(soundDraft,work)))||
            (checkRoute==null&&(checkPack==null?(!runSetup||labPhase!=0):labPhase!=22||preparedRun!=checkPack))||
            (checkRoute!=null&&(!labConsent||pairLive||!lab.Applied||now>=slotLimit))){
-            danceCheck.Stop("Soundcheck interrupted. Check your setup and try again.");return;
+            Diagnostic("Soundcheck","Interrupted",true);danceCheck.Stop("Soundcheck interrupted. Check your setup and try again.");return;
         }
         if(checkRoute!=null){
             if(labPhase is 10 or 11)return;
-            if(labPhase!=12||!slotReady){danceCheck.Stop("Slots unavailable.");return;}
+            if(labPhase!=12||!slotReady){Diagnostic("Soundcheck","Slots unavailable",true);danceCheck.Stop("Slots unavailable.");return;}
         }
         try{
             var dance=checkList[danceCheck.Index];
@@ -256,9 +257,11 @@ public sealed partial class Plugin {
                             throw new IOException("Dance settings changed.");
                     }
                 }
+                Diagnostic("Soundcheck",$"Request {danceCheck.Index+1} emote {id}");
                 return soundClock.CheckDance(now,danceCheck.Index>0||LaunchIdle(live),id,value=>RequestMovement(value,true),danceCheck.Index>0);
             });
         }catch(Exception e){danceCheck.Stop("Soundcheck stopped. "+e.Message);}
+        if(!danceCheck.Active)Diagnostic("Soundcheck",danceCheck.Index>=checkList.Length?"Completed locally":"Stopped early",danceCheck.Index<checkList.Length);
     }
     Guid soundCollection;
     bool soundConsent,soundExpanded,observeUploads,trySilentCue;
@@ -317,11 +320,12 @@ public sealed partial class Plugin {
     ushort stopFace;
     bool SamePerformer()=>soundActor!=0&&objects.LocalPlayer?.GameObjectId==soundActor;
     void StopPerformance(){
+        Diagnostic("PlayerSync","Soundtrack stop requested");
         try{
             if(!soundClock.Stop(Environment.TickCount64,
                 ()=>{if(SamePerformer())redrawPlayer();},
                 ()=>SamePerformer()&&SendDance(stopFace)))
-                message="Stop cue declined. Use /smirk immediately if music continues.";
+                {Diagnostic("PlayerSync","Stop cue declined",true);message="Stop cue declined. Use /smirk immediately if music continues.";}
         }catch{message="Could not stop the soundtrack. Check playback and use /smirk.";}
         // Give /smirk time to resolve before removing dance redirects and redrawing.
         if(UsingSoundSlots&&pairLive){pairLive=false;labPhase=12;triggerBee=false;}
@@ -366,9 +370,9 @@ public sealed partial class Plugin {
             long now=Environment.TickCount64;
             if(soundClock.Active&&(!valid||playing!=null||soundPlan==null||
                 soundClock.State==PerformanceClock.Stage.Counting&&!LaunchIdle(live))){
-                message="Soundtrack run interrupted.";CloseSoundtrack();return;
+                Diagnostic("PlayerSync","Run interrupted",true);message="Soundtrack run interrupted.";CloseSoundtrack();return;
             }
-            if(soundPrep.Busy)soundPrep.Tick(now,valid,PrepIdle(live)&&scan==null);
+            if(soundPrep.Busy){bool ready=soundPrep.Ready;soundPrep.Tick(now,valid,PrepIdle(live)&&scan==null);if(ready!=soundPrep.Ready)Diagnostic("PlayerSync",soundPrep.Ready?"Soundtrack ready locally":"Local readiness lost",!soundPrep.Ready);}
             if(soundSlots.Bound&&!soundPrep.Ready){message=soundPrep.Status;CloseSoundtrack();return;}
             if(!soundClock.Active)return;
             if(!soundPrep.Ready){message="Soundtrack paths lost. "+soundPrep.Status;CloseSoundtrack();return;}
@@ -384,7 +388,7 @@ public sealed partial class Plugin {
                 StartSilence(soundFrom);silentSince=soundClock.Deadline;
                 sequence=soundPlan;sequence.OpenMini=prefs.AutoMini;
                 if(soundPose){sequence.Compatible=true;bridge=new Bridge{Actor=soundActor};compatNote="";}
-                AttachTrace(sequence,soundFrom);
+                Diagnostic("PlayerSync","Shared timeline started",false,soundFrom);AttachTrace(sequence,soundFrom);
             }
         }catch(Exception e){message=soundError=e.Message;CloseSoundtrack();}
     }
@@ -406,6 +410,7 @@ public sealed partial class Plugin {
             var plan=new Sequence(copy,soundFrom,false,Intervention.Stop,live,allowRanges);
             if(plan.Cues.Length==0)throw new InvalidOperationException("Add a movement before performing.");
             if(!soundClock.Begin(Environment.TickCount64,TryPreloadBeam))throw new InvalidOperationException("XIV declined /beam. Return to idle and try again.");
+            Diagnostic("PlayerSync","Start cue accepted, countdown started",false,soundFrom);
             plan.SlotStartup=soundSlots.Bound;
             ArmOutfit(plan,soundFrom);plan.Stage.Armed=cueConsent;cueConsent=false;soundPlan=plan;stopFace=(ushort)smirk;soundPose=compatChoice;
             soundError="";compatConsent=false;head=soundFrom;seekingSet=false;speedEdit=false;
@@ -657,6 +662,7 @@ public sealed partial class Plugin {
                     trySilentCue=false;
                     string library=home;
                     soundDraft=work;
+                    Diagnostic("PlayerSync","Soundtrack preparation requested",false,soundFrom);
                     soundPrep.Start(ctx.Id,(folder,ct)=>{
                         SetBank.Render(snapshot,library,folder,SoundAssets.Header,ct);
                         ct.ThrowIfCancellationRequested();

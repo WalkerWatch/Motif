@@ -81,7 +81,7 @@ record FixtureActor(ulong Id);
 FixtureActor fixtureActor;
 record FixtureIcon(Dalamud.Bindings.ImGui.ImTextureID Handle);
 Func<ushort,FixtureIcon> iconFixture;
-Action<string> fixtureLog;
+
 FixtureApi fixtureApi;
 sealed class FixtureApi{
  public int Code;
@@ -189,13 +189,42 @@ public static unsafe void Journey(string root,string mode,string dll){
  return matches[index].Center;}
  void Hit(Action draw,string label,int index=0){
  var pt=Locate(draw,label,index);Frame(draw,pt);Frame(draw,pt,1);Frame(draw,pt,0);}
+ if(mode=="diagnostics"){
+ const string secret="private-token-6438";
+ p.OpenSet(r with{Name=secret,Stage=[new(100,StageKind.Say,secret)]});
+ p.prefs.GuidedSets=false;p.BeginReportRun();
+ p.Cleanup(()=>throw new IOException(secret));p.Cleanup(()=>throw new IOException(secret));
+ Check(p.history.Count==2,"repeat suppression");
+ p.fixtureApi=new();p.ApplyOutfit(new OutfitCue(5,OutfitAction.Design,0,Guid.NewGuid(),secret),"{}");
+ Hit(p.Diagnostics,"Diagnostics");Check(p.reportPreview.Contains("Wardrobe")&&!p.reportPreview.Contains(secret));
+ Hit(p.Diagnostics,"check:Detailed cue");Check(p.detailedEvents);
+ var plan=TestRun();p.AttachTrace(plan,0);plan.Step(0,0,10,_=>false);plan.Step(300,0,310,_=>false);
+ Check(!p.reportPreview.Contains("retry"),"preview must remain stable");
+ Hit(p.Diagnostics,"Refresh preview");Check(p.reportPreview.Contains("retry")&&p.reportPreview.Contains("idleMs=")&&p.reportPreview.Contains("limitMs=")&&p.reportPreview.Contains("WARN")&&!p.reportPreview.Contains(root));
+ Hit(p.Diagnostics,"Copy diagnostic");Check(p.copiedCode==p.reportPreview);
+ Hit(p.Diagnostics,"Save report");var file=Directory.GetFiles(Path.GetDirectoryName(p.prefsPath),"Motif-report-*.txt").Single();
+ Check(File.ReadAllText(file)==p.copiedCode);
+ var before=p.prefsPath;p.prefsPath=Path.Combine(file,"browser.json");Hit(p.Diagnostics,"Save report");Check(p.reportStatus.StartsWith("Could not"));p.prefsPath=before;
+ for(int i=1;i<=ReportLimit+1;i++)p.Diagnostic("Test","Item "+i);
+ Check(p.history.Count==ReportLimit&&p.history.Peek().EndsWith("Item 2"));
+ Hit(p.Diagnostics,"Clear history");Check(p.history.Count==0&&!p.reportPreview.Contains("Item ")&&File.Exists(file));
+ Hit(p.Diagnostics,"Close diagnostics");Check(p.reportPreview.Length==0);
+ var bad=(IPluginLog)ServiceDouble.Make(typeof(IPluginLog),(method,args)=>throw new IOException(secret));
+ using var q=WithServices(Path.Combine(root,"report"),new(),null,(method,args)=>{
+ var type=method.ReturnType.GetGenericArguments().Single();var plugins=Array.CreateInstance(type,2);
+ for(int i=0;i<2;i++){bool active=i==0;plugins.SetValue(ServiceDouble.Make(type,(m,arguments)=>m.Name switch{
+ "get_InternalName"=>active?"Penumbra":secret,"get_IsLoaded"=>active,"get_Version"=>new Version(1,2,3),_=>null}),i);}
+ return plugins;},bad);
+ q.Diagnostic("Cleanup","Failed",true);q.Diagnostic("Audio","Requested");
+ string report=q.SupportReport();Check(report.Contains("Penumbra | 1.2.3")&&report.Contains("not detected")&&report.Contains("Audio")&&!report.Contains(secret),report);
+ return;}
  if(mode=="coverageIPC"){
  var api=p.fixtureApi=new();
  Check(p.ReadDesigns().Count==0);
  var design=Guid.NewGuid();api.Designs=new(){{design,"Look"}};Check(p.ReadDesigns()[design]=="Look");
- var messages=new List<string>();p.fixtureLog=messages.Add;
+
  var state=p.CaptureOutfit();Check(state.Contains("Equipment"));
- p.fixtureLog=null;
+ Check(p.SupportReport().Contains("Save starting outfit / Success"));
  api.Code=6;Check(p.CaptureOutfit()==null);
  api.Code=0;api.Snapshot=null;Check(p.CaptureOutfit()==null);
  api.Snapshot="{}";Check(p.CaptureOutfit()==null);api.Snapshot=state;
@@ -275,14 +304,18 @@ public static unsafe void Journey(string root,string mode,string dll){
  Action guide=()=>{p.TourFrame();p.Sidebar();p.TourCard();};
  p.page=6;p.runSetup=true;Frame(guide);Check(p.tour==-1);
  p.runSetup=false;p.prefsLocked=true;Frame(guide);Check(p.tour==-1);p.prefsLocked=false;
- Hit(guide,"Explore on my own");Check(p.tour==-1);p.LoadProfile();Check(p.prefs.TourId==-1);
- p.prefs.TourId=-2;Hit(guide,"Walk me through it");Check(p.tour==0&&p.step==0);
+ Frame(guide);Check(p.focusKey=="tourLink"&&p.focusMax!=V.Zero&&p.prefs.TourId==-2,"welcome must highlight Tour this page until acknowledged");
+ Hit(guide,"Got it");Check(p.tour==-1);p.LoadProfile();Check(p.prefs.TourId==-1);
+ p.page=5;Hit(p.TourSettings,"Replay welcome");Check(p.page==6);
+ Frame(guide);p.announceUpdate=true;Frame(()=>{p.TourFrame();p.UpdatePopup();p.Sidebar();p.TourCard();});
+ Check(p.announceUpdate,"welcome before news");p.announceUpdate=false;
+ Hit(guide,"Take the Home tour");Check(p.tour==6&&p.step==0);
  Hit(guide,"Next");Check(p.step==1&&p.focusMax!=V.Zero);
  Hit(guide,"Back");Check(p.step==0);Hit(guide,"Next");
  p.hearing=true;Frame(guide);Frame(p.TourSettings);p.hearing=false;p.LoadProfile();
  Check(p.tour==-1&&p.prefs.TourStep==1);
- Hit(guide,"Resume tour");Check(p.tour==0&&p.step==1);
- for(int i=2;i<Tours[0].Length;i++){Hit(guide,"Next");Check(p.step==i);}
+ Hit(guide,"Resume tour");Check(p.tour==6&&p.step==1);
+ for(int i=2;i<Tours[6].Length;i++){Hit(guide,"Next");Check(p.step==i);}
  Hit(guide,"Finish tour");Check(p.tour==-1&&p.prefs.TourId==-1);
  Hit(guide,"Tour this page");Check(p.tour==6);
  Hit(guide,"Skip tour");Check(p.tour==-1);

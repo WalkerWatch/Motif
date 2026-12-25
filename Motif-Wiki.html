@@ -48,7 +48,7 @@ code{font: .94em Consolas,monospace;color:#a8eee1;background:#272a36;padding:2px
 <a href="#about-motif"><small>22</small>About Motif</a>
 <a href="#release-notes"><small>23</small>Release notes</a></nav></aside>
 <main><div id="none" hidden>No matching chapters. Try a shorter phrase or clear the search.</div><section id="guide"><h1 id="motif-user-guide">Motif user guide</h1>
-<p><strong>0.9.0.4 · Alpha · By Cilian</strong></p>
+<p><strong>0.9.0.5 · Alpha · By Cilian</strong></p>
 <p>Type <code>/motif</code> to open Studio and type it again to close. During set playback, closing Studio switches to the mini player. Type <code>/motif</code> again to restore Studio. Start with the thing you want to do tonight. If you’re trying the plugin for the first time, you can rehearse a short set using only the included music and two standard emotes.</p>
 <div class="table"><table>
 <thead>
@@ -102,7 +102,7 @@ code{font: .94em Consolas,monospace;color:#a8eee1;background:#272a36;padding:2px
 <ol>
 <li>Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.</li>
 <li>For a manual development build, extract the <strong>plugin ZIP</strong> into a dedicated folder. Keep the files together. Add the extracted <code>Motif.dll</code> to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.</li>
-<li>Open <code>/motif</code>. Check <strong>About Motif</strong> for the installed version. This guide covers 0.9.0.4. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.</li>
+<li>Open <code>/motif</code>. Check <strong>About Motif</strong> for the installed version. This guide covers 0.9.0.5. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.</li>
 <li>Before changing versions, <a href="#backup-and-recovery">back up your library</a>. If you use a manual build, keep the last working folder until you verify the new one.</li>
 </ol>
 <h3 id="choose-what-you-need">Choose what you need</h3>
@@ -343,7 +343,7 @@ code{font: .94em Consolas,monospace;color:#a8eee1;background:#272a36;padding:2px
 <p><strong>Dancing without a soundtrack</strong> — Choose <strong>Start without music</strong> in a new set, then add your first movement. The timeline grows to the end of the last dance. Use <strong>Preview timing</strong> to watch the playhead, or <strong>Run set</strong> to rehearse or perform. Pause and seek work without audio. You can add music later through <strong>1 Music</strong> or <strong>Music</strong>. Intentional dance-only sets save without a warning. A set with a song that ends before the choreography still warns you.</p>
 <p><strong>Example for a live DJ</strong> — Add three movements lasting 16, 32 and 16 seconds. With no gaps the end time is <strong>01:04</strong>. Preview timing, pause at <strong>00:16</strong>, then seek to <strong>00:48</strong> to check your final cue. The DJ’s audio and Motif’s clock run independently. Agree on a count-in with the DJ.</p>
 </section><section><h2 id="editor-map">Editor map</h2>
-<p>Right-click a song on the editable timeline or its row in the Music tab running order to trim that occurrence. The original audio file stays unchanged. Use <strong>+ Cue</strong> beside <strong>+ Wardrobe</strong> to add a timed command.</p>
+<p>Right-click a song on the editable timeline or its row in the Music tab running order to trim that occurrence. The original audio file stays unchanged. Use <strong>+ Cue</strong> beside <strong>+ Wardrobe</strong> to add a timed command. Hover over a colored cue marker to read the full command, click the marker to edit it or drag it to change its time. Click the text beside a marker to add a separate cue there. Turn off <strong>Snap</strong> for closely spaced cues.</p>
 <p>Right-click a movement to copy, paste, duplicate or replace it. <strong>Replace dance</strong> and <strong>Paste dance here</strong> keep the block start, duration and expressions, reset the source range and use fixed duration. The clipboard holds one dance during this session. Undo with Ctrl+Z and redo with Ctrl+Y or Ctrl+Shift+Z when the editor has focus. Under <strong>More</strong>, hide the empty chat cue lane to save space. Show it again to add the first cue.</p>
 <h3 id="choose-a-layout">Choose a layout</h3>
 <p>Open <strong>Settings → Motif Sets layout</strong>. Your choice saves automatically for all sets. Return to <strong>Motif Sets</strong> to resume the same draft, playhead, selection and undo history.</p>
@@ -943,6 +943,14 @@ code{font: .94em Consolas,monospace;color:#a8eee1;background:#272a36;padding:2px
 <li>Check the playlist order or set timeline and scheduled dates before saving. If the file is missing or still unreadable, the retry keeps changes locked. Keep your backups and avoid editing the damaged file in place.</li>
 </ol>
 </section><section><h2 id="troubleshooting">Troubleshooting</h2>
+<h3 id="share-a-diagnostic-report">Share a diagnostic report</h3>
+<ol>
+<li>After the problem, open <strong>Settings → Diagnostics</strong> before reloading Motif. If you're already on the page, choose <strong>Refresh preview</strong>.</li>
+<li>Review the snapshot. Each line identifies the run, elapsed time since opening Run Set, timeline position, severity and action. A request alone does not confirm that the game or another player received it.</li>
+<li>Choose <strong>Copy diagnostic report</strong> or <strong>Save report</strong>. The file is saved as <code>Motif-report-….txt</code> in Motif's plugin configuration folder, next to <code>browser.json</code>. Share just the report and what you expected to happen. For sensitive issues follow SECURITY.md.</li>
+<li>For timing issues, enable <strong>Detailed cue logging for this session</strong> before starting another run. Reproduce the issue, then refresh the preview.</li>
+</ol>
+<p>The report contains up to 250 recent Motif events and version information. Motif doesn't upload reports. Chat contents, character and design names, song titles, local paths, room keys and raw Dalamud logs are excluded. <strong>Clear history</strong> clears the in-memory events and refreshes the preview. It leaves files, clipboard contents and Dalamud's own logs alone.</p>
 <div class="table"><table>
 <thead>
 <tr>
@@ -1037,7 +1045,7 @@ code{font: .94em Consolas,monospace;color:#a8eee1;background:#272a36;padding:2px
 <p>This is a local timing test on one PC. It needs no Simple Heels, network or partner. No characters are controlled, files shared or rooms created online. It cannot measure internet latency or confirm visible synchronization between players.</p>
 </section><section><h2 id="about-motif">About Motif</h2>
 <h3 id="spotlight-tours">Spotlight tours</h3>
-<p>On your first visit to Home, choose <strong>Walk me through it</strong> for a short introduction or <strong>Explore on my own</strong> to skip it. Returning users can start from <strong>Settings → Replay introduction</strong>. Choose <strong>Tour this page</strong> in the sidebar to highlight controls in the current workspace. The Home tour covers the sidebar, the calendar and <strong>+ Booking</strong>. Save a set to unlock bookings. Open a set for a separate editor tour. In <strong>Run Set</strong>, choose <strong>Tour this page</strong> to compare performance types. After choosing a mode, use the same sidebar button for help with that stage of setup. Tours pause during soundcheck, countdown and playback.</p>
+<p>On your first visit to Home, Spotlight highlights <strong>Tour this page</strong>. Choose <strong>Take the Home tour</strong> to begin or <strong>Got it</strong> to dismiss the welcome. Use <strong>Settings → Replay welcome</strong> to see the card again. Returning users can start from <strong>Settings → Replay introduction</strong>. Choose <strong>Tour this page</strong> in the sidebar to highlight controls in the current workspace. The Home tour covers the sidebar, the calendar and <strong>+ Booking</strong>. Save a set to unlock bookings. Open a set for a separate editor tour. In <strong>Run Set</strong>, choose <strong>Tour this page</strong> to compare performance types. After choosing a mode, use the same sidebar button for help with that stage of setup. Tours pause during soundcheck, countdown and playback.</p>
 <p>Use <strong>Back</strong> and <strong>Next</strong> to move between steps. Clicking outside the card pauses a tour. Return to the same page and choose <strong>Resume tour</strong> to pick up where you left off. <strong>Skip tour</strong> clears the saved step. Tours only point to controls. They never press them or start a performance.</p>
 <h3 id="release-announcements">Release announcements</h3>
 <p>Open <strong>Settings → Changelog</strong> to read recent updates. Returning users see a one-time announcement on Home for selected major releases. Choose <strong>View changelog</strong> to see the details or <strong>Got it</strong> to dismiss it. To skip future announcements, check <strong>Hide major update announcements</strong> in the changelog.</p>
@@ -1046,7 +1054,7 @@ code{font: .94em Consolas,monospace;color:#a8eee1;background:#272a36;padding:2px
 <em>Stay Shiny.</em></p>
 <p>With thanks to Yuuki S., Sebastriel S., and anyone who has ever heard a song and been unable to stop themselves from moving.</p>
 </section><section><h2 id="release-notes">Release notes</h2>
-<p><strong>0.8.7 Alpha</strong> adds Performance Cues. Click an empty spot in the Cues lane or choose <strong>+ Cue</strong>. Choose Say, Yell, Shout or Custom emote and type the text without a command. For Game emote, enter a command such as /wave. Game emotes can interrupt dances. Use Expressions for faces. Click a cue to edit, duplicate or delete it. Drag to move it. Leave two seconds between cues.</p>
+<p><strong>0.9.0.5 Alpha</strong> adds Performance Cues. Click an empty spot in the Cues lane or choose <strong>+ Cue</strong>. Choose Say, Yell, Shout or Custom emote and type the text without a command. For Game emote, enter a command such as /wave. Game emotes can interrupt dances. Use Expressions for faces. Click a cue to edit, duplicate or delete it. Drag to move it. Leave two seconds between cues.</p>
 <p>Review the lines in Run Set. Enable <strong>Send chat and emote cues for this performance</strong> for each live run. Rehearsal previews cues locally. The Mini Player shows the next cue. Seeking skips crossed cues and going back never resends them. Stop and start a fresh run to repeat a cue. Use public channels responsibly.</p>
 <p><strong>0.8.6 Alpha</strong> adds Dance only and Dance + music. Prepare a PlayerSync soundtrack, choose the time spent checking each dance, and use Freeze to hold a pose. Practice with local music to scrub through a transition.</p>
 <p><strong>0.8.5.3 Alpha</strong> keeps Run Set open while you interact with XIV, recognizes idle poses during preparation and prepares linked original dances alongside Emote Replacements. Stop and restore reverses temporary changes.</p>

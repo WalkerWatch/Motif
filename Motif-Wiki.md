@@ -1,6 +1,6 @@
 # Motif user guide
 
-**0.9.0.4 · Alpha · By Cilian**
+**0.9.0.5 · Alpha · By Cilian**
 
 Type `/motif` to open Studio and type it again to close. During set playback, closing Studio switches to the mini player. Type `/motif` again to restore Studio. Start with the thing you want to do tonight. If you’re trying the plugin for the first time, you can rehearse a short set using only the included music and two standard emotes.
 
@@ -24,7 +24,7 @@ On Home, expand **Your first set** for a short walkthrough. **Continue editing**
 
 1. Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.
 2. For a manual development build, extract the **plugin ZIP** into a dedicated folder. Keep the files together. Add the extracted `Motif.dll` to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.
-3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.9.0.4. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
+3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.9.0.5. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
 4. Before changing versions, [back up your library](#backup-and-recovery). If you use a manual build, keep the last working folder until you verify the new one.
 
 ### Choose what you need
@@ -228,7 +228,7 @@ On **Motif Sets**, click **Delete** on the card. Check its name and the number o
 
 ## Editor map
 
-Right-click a song on the editable timeline or its row in the Music tab running order to trim that occurrence. The original audio file stays unchanged. Use **+ Cue** beside **+ Wardrobe** to add a timed command.
+Right-click a song on the editable timeline or its row in the Music tab running order to trim that occurrence. The original audio file stays unchanged. Use **+ Cue** beside **+ Wardrobe** to add a timed command. Hover over a colored cue marker to read the full command, click the marker to edit it or drag it to change its time. Click the text beside a marker to add a separate cue there. Turn off **Snap** for closely spaced cues.
 
 Right-click a movement to copy, paste, duplicate or replace it. **Replace dance** and **Paste dance here** keep the block start, duration and expressions, reset the source range and use fixed duration. The clipboard holds one dance during this session. Undo with Ctrl+Z and redo with Ctrl+Y or Ctrl+Shift+Z when the editor has focus. Under **More**, hide the empty chat cue lane to save space. Show it again to add the first cue.
 
@@ -800,6 +800,15 @@ In the development build, a damaged playlist or set catalog locks changes to tha
 
 ## Troubleshooting
 
+### Share a diagnostic report
+
+1. After the problem, open **Settings → Diagnostics** before reloading Motif. If you're already on the page, choose **Refresh preview**.
+2. Review the snapshot. Each line identifies the run, elapsed time since opening Run Set, timeline position, severity and action. A request alone does not confirm that the game or another player received it.
+3. Choose **Copy diagnostic report** or **Save report**. The file is saved as `Motif-report-….txt` in Motif's plugin configuration folder, next to `browser.json`. Share just the report and what you expected to happen. For sensitive issues follow SECURITY.md.
+4. For timing issues, enable **Detailed cue logging for this session** before starting another run. Reproduce the issue, then refresh the preview.
+
+The report contains up to 250 recent Motif events and version information. Motif doesn't upload reports. Chat contents, character and design names, song titles, local paths, room keys and raw Dalamud logs are excluded. **Clear history** clears the in-memory events and refreshes the preview. It leaves files, clipboard contents and Dalamud's own logs alone.
+
 | Symptom | First thing to check |
 |---|---|
 | Only the last few cues play | Run set uses the current playhead. Choose **Return to start**. |
@@ -861,7 +870,7 @@ This is a local timing test on one PC. It needs no Simple Heels, network or part
 
 ### Spotlight tours
 
-On your first visit to Home, choose **Walk me through it** for a short introduction or **Explore on my own** to skip it. Returning users can start from **Settings → Replay introduction**. Choose **Tour this page** in the sidebar to highlight controls in the current workspace. The Home tour covers the sidebar, the calendar and **+ Booking**. Save a set to unlock bookings. Open a set for a separate editor tour. In **Run Set**, choose **Tour this page** to compare performance types. After choosing a mode, use the same sidebar button for help with that stage of setup. Tours pause during soundcheck, countdown and playback.
+On your first visit to Home, Spotlight highlights **Tour this page**. Choose **Take the Home tour** to begin or **Got it** to dismiss the welcome. Use **Settings → Replay welcome** to see the card again. Returning users can start from **Settings → Replay introduction**. Choose **Tour this page** in the sidebar to highlight controls in the current workspace. The Home tour covers the sidebar, the calendar and **+ Booking**. Save a set to unlock bookings. Open a set for a separate editor tour. In **Run Set**, choose **Tour this page** to compare performance types. After choosing a mode, use the same sidebar button for help with that stage of setup. Tours pause during soundcheck, countdown and playback.
 
 Use **Back** and **Next** to move between steps. Clicking outside the card pauses a tour. Return to the same page and choose **Resume tour** to pick up where you left off. **Skip tour** clears the saved step. Tours only point to controls. They never press them or start a performance.
 
@@ -878,7 +887,7 @@ With thanks to Yuuki S., Sebastriel S., and anyone who has ever heard a song and
 
 ## Release notes
 
-**0.8.7 Alpha** adds Performance Cues. Click an empty spot in the Cues lane or choose **+ Cue**. Choose Say, Yell, Shout or Custom emote and type the text without a command. For Game emote, enter a command such as /wave. Game emotes can interrupt dances. Use Expressions for faces. Click a cue to edit, duplicate or delete it. Drag to move it. Leave two seconds between cues.
+**0.9.0.5 Alpha** adds Performance Cues. Click an empty spot in the Cues lane or choose **+ Cue**. Choose Say, Yell, Shout or Custom emote and type the text without a command. For Game emote, enter a command such as /wave. Game emotes can interrupt dances. Use Expressions for faces. Click a cue to edit, duplicate or delete it. Drag to move it. Leave two seconds between cues.
 
 Review the lines in Run Set. Enable **Send chat and emote cues for this performance** for each live run. Rehearsal previews cues locally. The Mini Player shows the next cue. Seeking skips crossed cues and going back never resends them. Stop and start a fresh run to repeat a cue. Use public channels responsibly.
 

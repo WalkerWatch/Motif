@@ -2,12 +2,12 @@
   "Author": "Cilian",
   "Name": "Motif",
   "InternalName": "Motif",
-  "AssemblyVersion": "0.9.0.4",
+  "AssemblyVersion": "0.9.0.5",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "Punchline": "Every movement deserves a soundtrack.",
   "Description": "Choreograph dances, build timed sets and share music with an audience in Motif Live. Open /motif to get started. Windows only.",
-  "Changelog": "0.9.0.4 Alpha brings Spotlight tours, update notes, a simpler Guided editor and a Studio Music tab. Search Wardrobe designs, add glasses and weapon visibility cues, and see current and upcoming songs in the Mini Player. Stop now tries to end the active dance before restoration. Full outfit changes may interrupt shared music.",
+  "Changelog": "0.9.0.5 Alpha adds local diagnostic reports in Settings, highlights Tour this page on first use and makes it easier to place chat and emote cues close together.",
   "Tags": [
     "music",
     "dance"
