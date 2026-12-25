@@ -3,24 +3,24 @@
     "Author": "Cilian",
     "Name": "Motif",
     "InternalName": "Motif",
-    "AssemblyVersion": "0.9.0.5",
+    "AssemblyVersion": "0.9.0.6",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
     "Punchline": "Every movement deserves a soundtrack.",
     "Description": "Choreograph dances, build timed sets and share music with an audience in Motif Live. Open /motif to get started. Windows only.",
-    "Changelog": "0.9.0.5 Alpha adds local diagnostic reports in Settings, highlights Tour this page on first use and makes it easier to place chat and emote cues close together.",
+    "Changelog": "0.9.0.6 Alpha prepares starting outfits before shared audio. Shared designs skip linked designs and mods. Individual restores include captured advanced equipment dyes.",
     "Tags": [
       "music",
       "dance"
     ],
     "IconUrl": "https://raw.githubusercontent.com/WholeHorizon/Motif/24da777e21f948c7a942fa49e673e2b1356dbd4b/icon.png",
     "RepoUrl": "https://github.com/WholeHorizon/Motif",
-    "DownloadLinkInstall": "https://raw.githubusercontent.com/WholeHorizon/Motif/aa5c07b6d12fe1e17ef8787dbf2badc1c82d2229/Motif-0.9.0.5.zip",
-    "DownloadLinkUpdate": "https://raw.githubusercontent.com/WholeHorizon/Motif/aa5c07b6d12fe1e17ef8787dbf2badc1c82d2229/Motif-0.9.0.5.zip",
-    "DownloadLinkTesting": "https://raw.githubusercontent.com/WholeHorizon/Motif/aa5c07b6d12fe1e17ef8787dbf2badc1c82d2229/Motif-0.9.0.5.zip",
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/WholeHorizon/Motif/7a0c08e8945889504d5ab2438ce066593488bc91/Motif-0.9.0.6.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/WholeHorizon/Motif/7a0c08e8945889504d5ab2438ce066593488bc91/Motif-0.9.0.6.zip",
+    "DownloadLinkTesting": "https://raw.githubusercontent.com/WholeHorizon/Motif/7a0c08e8945889504d5ab2438ce066593488bc91/Motif-0.9.0.6.zip",
     "IsHide": false,
     "IsTestingExclusive": false,
-    "LastUpdate": "1798212814",
+    "LastUpdate": "1798221198",
     "DownloadCount": 0
   }
 ]
