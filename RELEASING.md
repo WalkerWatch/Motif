@@ -4,8 +4,8 @@ Alpha **0.8.7** uses assembly and manifest version **0.8.7.0**. Never redistribu
 
 ## Source and distribution
 
-- Review the clean source tree against a fresh checkout of WalkerWatch/Motif. Preserve the repository history, license, existing files and settings. Bring the reviewed changes in on a branch. Keep development folders, local profiles, test output and old release ZIPs out of Git.
-- Leave WalkerWatch/Motif-PreAlpha and its existing subscribers on their current channel. Alpha is opt-in. Use only one Motif feed per installation. Keep the repository private until publication is approved.
+- Review the clean source tree against a fresh checkout of WholeHorizon/Motif. Preserve the repository history, license, existing files and settings. Bring the reviewed changes in on a branch. Keep development folders, local profiles, test output and old release ZIPs out of Git.
+- Leave WholeHorizon/Motif-PreAlpha and its existing subscribers on their current channel. Alpha is opt-in. Use only one Motif feed per installation. Keep the repository private until publication is approved.
 - Use short-lived branches from main and pull requests. Avoid commits directly to main. For a quick rollback, revert the code in a reviewed PR, assign a fresh patch version and repeat all checks. Preserve known-good packages and matching source.
 
 ## Merge review for a single maintainer
@@ -35,7 +35,7 @@ Pause distribution. Preserve the original backup and the failed state separately
 
 ## Stage Alpha 0.8.7 on Windows
 
-Use a fresh trusted checkout. Set the assembly and manifest to 0.8.7.0, start the changelog with 0.8.7 and set IconUrl to `https://github.com/WalkerWatch/Motif/releases/download/v0.8.7.0/icon.png`. Review in-game labels and links. Confirm the preview contains only the intended Alpha URLs.
+Use a fresh trusted checkout. Set the assembly and manifest to 0.8.7.0, start the changelog with 0.8.7 and set IconUrl to `https://github.com/WholeHorizon/Motif/releases/download/v0.8.7.0/icon.png`. Review in-game labels and links. Confirm the preview contains only the intended Alpha URLs.
 
 ```powershell
 pwsh -NoProfile -File ./package.ps1 -Channel Alpha -Plan
@@ -45,5 +45,5 @@ pwsh -NoProfile -File ./package.ps1 -Channel Alpha
 Plan prints the feed without compiling or writing files. The second command runs the Windows checks and stages files locally in `dist/alpha/0.8.7.0`. It refuses to overwrite an existing staging folder. Inspect any partial output before retrying in a fresh workspace. SourceOnly cannot produce a release. Neither command publishes.
 
 1. Verify SHA256SUMS against the plugin ZIP, source ZIP, icon and feed. Inspect both archives. Compare the embedded source with the standalone ZIP and rebuild from extracted source.
-2. After approval, create the v0.8.7.0 release from the reviewed commit in WalkerWatch/Motif. Attach both ZIPs, icon.png, repo.json and SHA256SUMS. Verify anonymous download access and hashes after publication. Check all three feed download links and the icon. Stop if any link requires sign-in.
-3. Publish the verified repo.json unchanged at the root of a separate `alpha-feed` branch in WalkerWatch/Motif as the last step. The proposed subscription URL is `https://raw.githubusercontent.com/WalkerWatch/Motif/alpha-feed/repo.json`. Verify the served bytes before announcing it. Retain the previous feed commit for rollback. For a first release, withdraw the feed if necessary and communicate recovery steps.
+2. After approval, create the v0.8.7.0 release from the reviewed commit in WholeHorizon/Motif. Attach both ZIPs, icon.png, repo.json and SHA256SUMS. Verify anonymous download access and hashes after publication. Check all three feed download links and the icon. Stop if any link requires sign-in.
+3. Publish the verified repo.json unchanged at the root of a separate `alpha-feed` branch in WholeHorizon/Motif as the last step. The proposed subscription URL is `https://raw.githubusercontent.com/WholeHorizon/Motif/alpha-feed/repo.json`. Verify the served bytes before announcing it. Retain the previous feed commit for rollback. For a first release, withdraw the feed if necessary and communicate recovery steps.

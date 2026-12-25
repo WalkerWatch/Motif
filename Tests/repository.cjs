@@ -72,8 +72,8 @@ test('distribution plans isolate the Alpha and tester feeds without building', t
       {cwd:dir,encoding:'utf8'});
   };
   const old={InternalName:'Motif',AssemblyVersion:'0.7.4.7',
-    IconUrl:'https://raw.githubusercontent.com/WalkerWatch/Motif-PreAlpha/main/icon.png'};
-  const base='https://github.com/WalkerWatch/Motif/releases/download/v0.8.7.0';
+    IconUrl:'https://raw.githubusercontent.com/WholeHorizon/Motif-PreAlpha/main/icon.png'};
+  const base='https://github.com/WholeHorizon/Motif/releases/download/v0.8.7.0';
   const candidate={...old,AssemblyVersion:'0.8.7.0',Changelog:'0.8.7 Alpha',IconUrl:base+'/icon.png'};
   const alpha=['-Channel','Alpha'];
   const preview=plan(old);
@@ -88,7 +88,7 @@ test('distribution plans isolate the Alpha and tester feeds without building', t
   assert.equal(result.status,0,result.stderr);
   assert.doesNotMatch(result.stdout,/PreAlpha/);
   const [feed]=JSON.parse(result.stdout);
-  assert.equal(feed.RepoUrl,'https://github.com/WalkerWatch/Motif');
+  assert.equal(feed.RepoUrl,'https://github.com/WholeHorizon/Motif');
   for(const op of ['Install','Update','Testing'])
     assert.equal(feed['DownloadLink'+op],base+'/Motif-0.8.7.0.zip');
   assert.equal(fs.existsSync(path.join(dir,'dist')),false);

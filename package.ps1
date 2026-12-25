@@ -7,12 +7,12 @@ $manifest=Get-Content Motif.json -Raw|ConvertFrom-Json
 $v=$manifest.AssemblyVersion
 if($v -notmatch '^\d+\.\d+\.\d+\.\d+$' -or $manifest.InternalName -ne 'Motif'){throw 'Invalid manifest'}
 $alpha=$Channel -eq 'Alpha'
-$repo='https://github.com/WalkerWatch/Motif-PreAlpha'
-$base='https://raw.githubusercontent.com/WalkerWatch/Motif-PreAlpha/main'
+$repo='https://github.com/WholeHorizon/Motif-PreAlpha'
+$base='https://raw.githubusercontent.com/WholeHorizon/Motif-PreAlpha/main'
 $folder="dist/$v"
 if($alpha){
  if($Tester746 -or $v -cne '0.8.7.0'){throw 'Alpha requires 0.8.7.0 and the full release check'}
- $repo='https://github.com/WalkerWatch/Motif'
+ $repo='https://github.com/WholeHorizon/Motif'
  $base="$repo/releases/download/v0.8.7.0"
  $folder="dist/alpha/$v"
  if($manifest.Changelog -notmatch '^0\.8\.7\b'){throw 'Update the Alpha changelog'}
