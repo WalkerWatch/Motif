@@ -3,24 +3,24 @@
     "Author": "Cilian",
     "Name": "Motif",
     "InternalName": "Motif",
-    "AssemblyVersion": "0.8.9.4",
+    "AssemblyVersion": "0.9.0.4",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
     "Punchline": "Every movement deserves a soundtrack.",
     "Description": "Choreograph dances, build timed sets and share music with an audience in Motif Live. Open /motif to get started. Windows only.",
-    "Changelog": "Wardrobe cues in Motif Sets and the Mini Player. Remove, replace, dye and restore equipment or apply Glamourer designs. Enable Wardrobe for each performance and choose whether to restore on stop.",
+    "Changelog": "0.9.0.4 Alpha brings Spotlight tours, update notes, a simpler Guided editor and a Studio Music tab. Search Wardrobe designs, add glasses and weapon visibility cues, and see current and upcoming songs in the Mini Player. Stop now tries to end the active dance before restoration. Full outfit changes may interrupt shared music.",
     "Tags": [
       "music",
       "dance"
     ],
-    "IconUrl": "https://github.com/WholeHorizon/Motif/releases/download/v0.8.7.0/icon.png",
+    "IconUrl": "https://raw.githubusercontent.com/WholeHorizon/Motif/24da777e21f948c7a942fa49e673e2b1356dbd4b/icon.png",
     "RepoUrl": "https://github.com/WholeHorizon/Motif",
-    "DownloadLinkInstall": "https://raw.githubusercontent.com/WholeHorizon/Motif/fb643e616fd66d3783375c7229b88172073515f8/Motif-0.8.9.4-dev.zip",
-    "DownloadLinkUpdate": "https://raw.githubusercontent.com/WholeHorizon/Motif/fb643e616fd66d3783375c7229b88172073515f8/Motif-0.8.9.4-dev.zip",
-    "DownloadLinkTesting": "https://raw.githubusercontent.com/WholeHorizon/Motif/fb643e616fd66d3783375c7229b88172073515f8/Motif-0.8.9.4-dev.zip",
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/WholeHorizon/Motif/5e7f171a9cc306342098ac5defbd602ad172fc65/Motif-0.9.0.4.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/WholeHorizon/Motif/5e7f171a9cc306342098ac5defbd602ad172fc65/Motif-0.9.0.4.zip",
+    "DownloadLinkTesting": "https://raw.githubusercontent.com/WholeHorizon/Motif/5e7f171a9cc306342098ac5defbd602ad172fc65/Motif-0.9.0.4.zip",
     "IsHide": false,
     "IsTestingExclusive": false,
-    "LastUpdate": "1798151784",
+    "LastUpdate": "1798206248",
     "DownloadCount": 0
   }
 ]
