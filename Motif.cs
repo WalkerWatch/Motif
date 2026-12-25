@@ -23,7 +23,7 @@ using Dalamud.Plugin.Services;
 using Dalamud.Game.Command;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-[assembly:System.Reflection.AssemblyVersion("0.9.0.7")]
+[assembly:System.Reflection.AssemblyVersion("0.10.0.0")]
 namespace Motif;
 // Scan results describe a file and its targets. Multiple race variants may refer to one physical file.
 // Keep per-user edits in MovementLink so a rescan cannot erase a nickname or explicit ID.
@@ -68,6 +68,11 @@ public static class Management {
 public record QuickOptions(int Minutes,int Seconds,int Minimum,bool Music,bool Stars,bool Standard,bool Trim,bool Fade,Guid Playlist);
 public sealed record SongEdit(string Title="",string Artist="",string Album="",string Notes="");
 public class Preferences {
+ public string ThemeKey{get;set;}="classic";
+ public string Workspace{get;set;}="Harmony";
+ public bool LightTheme{get;set;}
+ public bool CompactSpacing{get;set;}
+ public bool CollapseNav{get;set;}
  public int TourId{get;set;}=-1;
  public int TourStep{get;set;}
  public bool HideFirstSet{get;set;}
@@ -1821,9 +1826,10 @@ public sealed partial class Plugin:IDalamudPlugin {
  const int MajorAnnouncement=2;
  bool announceUpdate,showChangelog;
  static readonly (string Title,string Detail)[] Releases=[
+ ("0.10.0   /   Make it yours","Mix Harmony, Studio or Gallery with ten colour themes in Settings. Try a light or dark workspace, including Inara Edition. Editing mode stays independent."),
  ("0.9.0.7   /   Wardrobe and soundtrack stops","Equipment restores include appearance context for Glamourer validation. Motif retries a declined soundtrack stop up to twice before cleanup."),
  ("0.9.0.6   /   Wardrobe and shared audio","Starting outfits settle before the countdown. Shared designs skip linked designs and mods. Individual restores include captured advanced colors."),
- ("0.9.0.5   /   Spotlight and Diagnostics","Open Settings to preview, copy or save a diagnostic report. Choose Tour this page in the sidebar to explore a workspace. Open Settings to replay the introduction, check recent changes or turn off major update announcements."),
+ ("0.9.0.5   /   Spotlight and Diagnostics","Open Settings to preview, copy or save a diagnostic report. Choose Tour this page in the navigation to explore a workspace. Open Settings to replay the introduction, check recent changes or turn off major update announcements."),
  ("0.8.9.4   /   Wardrobe","Add a Wardrobe cue to remove, replace or dye gear, or apply a saved Glamourer design. Enable Wardrobe in Run Set and choose whether to restore your outfit when you stop. The Mini Player counts down to your next change."),
  ("0.8.8.4   /   Run Set and song notes","Soundcheck your dances in either performance mode. Edit songs, add notes and send tracks to playlists from the Music Library."),
  ("0.8.7   /   Timed cues","Schedule chat and emotes on the Cues lane. Rehearse locally before enabling sends for a performance."),
@@ -1850,7 +1856,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  new("nav3","Performances","Link one movement to one song. Trigger its emote in game to start the music."),
  new("nav9","Movement Lab","Test speed changes, Freeze and replacement emotes. Use Sync check to see what a partner receives."),
  new("create","Create something new","Choose the lightning bolt for Quick Motif Set. Pick a duration and music or a live DJ, then generate an editable draft. You can also start a blank set, performance or playlist."),
- new("nav5","Settings","Switch between Guided and Studio layouts, adjust opacity, replay tours and check the changelog."),
+ new("nav5","Settings","Choose your workspace, colour theme and editing mode independently. Adjust opacity, replay tours and check the changelog."),
  new("nav13","About Motif","Check your version, meet the contributors and find third-party licenses."),
  new("schedule","Plan your shows","Pick a date to see its shows in local time. A mint dot marks a booked day. Today is underlined."),
  new("booking","Add a booking","Choose + Booking to schedule a saved set. Add the local time and venue, then save the booking. Click a scheduled show to open its set.")],
@@ -1968,7 +1974,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  try{
  if(tour==-2){
  Tint("M O T I F    /    S P O T L I G H T",Mint);Title("Welcome to Motif");
- ImGui.TextWrapped("Choose Tour this page in the sidebar for a walkthrough of the screen you're on. Each tour highlights one control at a time. You can skip it or come back whenever you like.");Gap();
+ ImGui.TextWrapped("Choose Tour this page in the navigation for a walkthrough of the screen you're on. Each tour highlights one control at a time. You can skip it or come back whenever you like.");Gap();
  if(MainButton("Take the Home tour")){tour=6;step=0;SaveTour(tour,step);}
  Same();if(Btn("Got it"))EndTour();
  return;}
@@ -2012,7 +2018,41 @@ public sealed partial class Plugin:IDalamudPlugin {
  }
  }finally{ImGui.EndPopup();}
  }
- void Settings(){Title("Settings");ImGui.TextWrapped("Choose your editing layout, set up the mini player and tell Motif where to find your mods.");Gap();TourSettings();Changelog();Diagnostics();BackupSettings();LayoutSettings();
+ void Appearance(){
+ bool prefsLight=prefs.LightTheme,compact=prefs.CompactSpacing;
+ Accent("Appearance");
+ Text("Workspace");
+ for(int i=0;i<Layouts.Length;i++){
+ if(i>0)Same();
+ if(Choice(Layouts[i],i==Workspace,112*s)){prefs.Workspace=Layouts[i];prefs.CollapseNav=false;SavePrefs();}
+ }
+ ImGui.TextWrapped(Workspace switch{1=>"Compact navigation and a timeline preview on Home.",2=>"Top navigation and cover cards for saved sets.",_=>"A welcome banner and a full sidebar with room for labels."});
+ Gap();Text("Colour theme");Same();
+ if(ImGui.Checkbox("Light mode",ref prefsLight)){prefs.LightTheme=prefsLight;SavePrefs();}
+ var selected=ResolvePalette(prefs.ThemeKey);
+ int columns=W>=900*s?5:W>=645*s?3:2;
+ float cell=(W-(columns-1)*ImGui.GetStyle().ItemSpacing.X)/columns;
+ for(int i=0;i<Palettes.Length;i++){
+ var option=Palettes[i];
+ if(i%columns!=0)Same();
+ var origin=ImGui.GetCursorScreenPos();
+ if(Choice(option.Label,selected==option,cell)){prefs.ThemeKey=option.Key;SavePrefs();}
+ var draw=ImGui.GetWindowDrawList();
+ float middle=cell*.5f;
+ draw.AddLine(origin+Pt(8,30),origin+new V(middle,30*s),RawU(prefs.LightTheme?option.Day:option.Night),3*s);
+ draw.AddLine(origin+new V(middle,30*s),origin+new V(cell-8*s,30*s),RawU(prefs.LightTheme?option.Sea:option.Foam),3*s);
+ }
+ if(Btn("Restore appearance defaults")){prefs.Workspace="Harmony";prefs.ThemeKey="classic";prefs.LightTheme=false;prefs.CompactSpacing=false;prefs.CollapseNav=false;SavePrefs();}
+ Same();if(ImGui.Checkbox("Compact spacing",ref compact)){prefs.CompactSpacing=compact;SavePrefs();}
+ Gap();ImGui.Separator();
+ }
+ bool Choice(string label,bool active,float width){
+ ImGui.PushStyleColor(ImGuiCol.Button,Color(active?0x302843u:0x232231u));
+ ImGui.PushStyleColor(ImGuiCol.Text,Color(active?Violet:White));
+ try{return ImGui.Button((active?"* ":"")+label,new V(width,32*s));}
+ finally{ImGui.PopStyleColor(2);}
+ }
+ void Settings(){Title("Settings");ImGui.TextWrapped("Choose your workspace and colours here. Guided and Studio editing are separate settings.");Gap();Appearance();TourSettings();Changelog();Diagnostics();BackupSettings();LayoutSettings();
  Accent("Studio opacity");
  int opacity=Math.Clamp(prefs.StudioOpacity,30,100);
  ImGui.SetNextItemWidth(Math.Min(340*s,W));
@@ -2039,9 +2079,58 @@ public sealed partial class Plugin:IDalamudPlugin {
  foreach(var p in packs.Where(x=>x.Error!=""))Text("Skipped "+p.Title+" / "+p.Error);
  return;}
  const uint Ink=0x16101f, Violet=0xb89aff, Muted=0xa29fb7, White=0xf6f3ff, Mint=0x6be3c1, PanelBg=0x1b1a26;
- static C Color(uint c)=>new((c>>16&255)/255f,(c>>8&255)/255f,(c&255)/255f,1);
+ // Preferences store stable keys. A frame resolves them once for both ImGui and custom drawing.
+ sealed record Palette(string Key,string Label,uint Day,uint Night,uint Sea,uint Foam,uint Paper,uint Slate);
+ static readonly Palette[] Palettes=[
+ new("lavender","Lavender Dreams",0x6628ae,0xc7a3ff,0x006858,0x6be3c1,0xf6f1ff,0x171224),
+ new("ocean","Ocean Glass",0x006579,0x5ce2f5,0x00614c,0x42f0c9,0xebf8fb,0x071b30),
+ new("golden","Golden Hour",0xb13721,0xff9877,0x865100,0xffce83,0xfff4e9,0x241616),
+ new("cherry","Cherry Blossom",0xac205e,0xff9bc6,0x744396,0xdabbff,0xfff0f6,0x271421),
+ new("inara","Inara Edition",0x155335,0x9ed9ad,0x68501b,0xf2d492,0xf4f7ed,0x092d20),
+ new("matcha","Matcha",0x386336,0xb4df86,0x126563,0x78ddc0,0xf4f8ea,0x142019),
+ new("midnight","Midnight",0x4335ae,0xa9a1ff,0x005c92,0x66d6ff,0xeff1ff,0x0d1129),
+ new("obsidian","Obsidian",0x343741,0xe6e8ef,0x484f5a,0xb8c5d5,0xf1f2f4,0x111215),
+ new("prism","Prism",0x8723aa,0xff86dd,0x005ea6,0x57e6ff,0xfff2ff,0x19112f),
+ new("classic","Motif Classic",0x623b9a,Violet,0x006858,Mint,0xf7f4ff,0x101016)];
+ static readonly string[] Layouts=["Harmony","Studio","Gallery"];
+ int Workspace=>Math.Max(0,Array.IndexOf(Layouts,prefs.Workspace));
+ static Palette ResolvePalette(string id)=>Palettes.FirstOrDefault(x=>x.Key==id)??Palettes[^1];
+ [ThreadStatic] static Palette skin;
+ [ThreadStatic] static bool daylight;
+ static uint Blend(uint a,uint b,int percent){
+ uint Part(int shift)=>(((a>>shift&255)*(uint)(100-percent)+(b>>shift&255)*(uint)percent)/100)<<shift;
+ return Part(16)|Part(8)|Part(0);
+ }
+ static uint Tone(uint c){
+ var t=skin;
+ if(t==null||!daylight&&t.Key=="classic")return c;
+ uint bg=daylight?t.Paper:t.Slate,accent=daylight?t.Day:t.Night,sea=daylight?t.Sea:t.Foam;
+ uint ink=daylight?Blend(0x161421,t.Day,18):t.Key=="inara"?0xfff8e7u:0xf9f8ffu;
+ if(c==White)return ink;
+ if(c==Ink||c==0x281b12||c==0x142432)return daylight?0xffffffu:0x10101au;
+ if(c==Muted||c==0xc0bfcf)return Blend(ink,bg,26);
+ if(c==Violet||c==0xc19eff||c==0xb699ed||c==0x8266b6)return accent;
+ if(c==Mint||c==0x57bcb4||c==0x76cfdf)return sea;
+ if(c==Amber||c==0xffe6ac)return daylight?0x884300u:0xffca79u;
+ if(c==Rose||c==0xffadb7)return daylight?0x9a1546u:0xffa2b7u;
+ if(c==Cyan)return daylight?0x025782u:0x75ddffu;
+ if(c==0x101016)return bg;
+ if(c==PanelBg||c==0x1c1b27)return daylight?0xffffffu:Blend(bg,accent,7);
+ if(c==0x16151f)return Blend(bg,accent,5);
+ if(c==0x302249||c==0x302843)return Blend(bg,accent,16);
+ if(c==0x23535a||c==0x315569||c==0x193952)return Blend(bg,sea,c==0x23535a?25:14);
+ if(c==0x692f49||c==0x693a55||c==0x312331)return Blend(bg,0xea537e,19);
+ if(c==0x825abc)return Blend(bg,accent,31);
+ if(c==0xd0baff||c==0xa589fa)return Blend(accent,daylight?0u:0xffffffu,c==0xd0baff?12:24);
+ int brightness=(int)((c>>16&255)*3+(c>>8&255)*6+(c&255))/10;
+ if(brightness>=128)return Blend(accent,ink,brightness-128>80?68:25);
+ return Blend(bg,accent,Math.Clamp(brightness/3,4,29));
+ }
+ static C RGB(uint c)=>new((c>>16&255)/255f,(c>>8&255)/255f,(c&255)/255f,1);
+ static C Color(uint c)=>RGB(Tone(c));
  [ThreadStatic] static uint studioAlpha;
- static uint U(uint c)=>(studioAlpha==0?0xff000000u:studioAlpha)|(c&255)<<16|(c&65280)|(c>>16);
+ static uint U(uint c)=>RawU(Tone(c));
+ static uint RawU(uint c)=>(studioAlpha==0?0xff000000u:studioAlpha)|(c&255)<<16|(c&65280)|(c>>16);
  float s=1;
  float W=>ImGui.GetContentRegionAvail().X;
  V Pt(float x,float y)=>new(x*s,y*s);
@@ -2078,16 +2167,17 @@ public sealed partial class Plugin:IDalamudPlugin {
  int index=(seed&int.MaxValue)%5;
  uint bg=banner?0x302249u:new uint[]{0x402569,0x13464d,0x692c50,0x23376b,0x633922}[index];
  uint fg=banner?0xcda8ffu:new uint[]{0xc3a0ff,0x70ecd3,0xffa3bd,0x91cfff,0xffc590}[index];
- d.AddRectFilled(p,q,U(bg),10*s);
+ d.AddRectFilled(p,q,banner?U(bg):RawU(bg),10*s);
  d.PushClipRect(p+Pt(1,2),q-Pt(1,2),true);
  try{
  V F(float x,float y)=>p+new V(width*x,height*y);
  float cx=banner?.78f:.56f;
- for(int j=7;j>0;j--)d.AddCircleFilled(F(cx,.48f),height*(.13f+.067f*j),U(fg)&0x09ffffff,36);
+ uint waveInk=banner?U(fg):RawU(fg);
+ for(int j=7;j>0;j--)d.AddCircleFilled(F(cx,.48f),height*(.13f+.067f*j),waveInk&0x09ffffff,36);
  int count=height<60*s?7:22;
  for(int i=0;i<count;i++){
  float v=(float)i/count;
- uint line=U(fg)&0x83ffffff;
+ uint line=waveInk&0x83ffffff;
  if(!banner&&index%3==1)d.AddCircle(F(.38f+v*.23f,.5f),height*(.13f+v*.38f),line,42,1*s);
  else d.AddBezierCubic(F(banner?.53f:-.1f,.57f+v*.4f),F(banner?.63f:.52f,-.92f+1.8f*v),F(.7f,1.85f-2*v),F(1.1f,.02f+.83f*v),line,s);
  }
@@ -2096,10 +2186,10 @@ public sealed partial class Plugin:IDalamudPlugin {
  }finally{d.PopClipRect();}
  ImGui.Dummy(new V(width,height));
  }
- void Nav(int n,string label,string glyph){
+ void Nav(int n,string label,float width=0){
  bool active=page==n;ImGui.PushStyleColor(ImGuiCol.Button,Color(active?0x302843u:0x16151fu));ImGui.PushStyleColor(ImGuiCol.Text,Color(active?Violet:Muted));
  ImGui.PushStyleVar(ImGuiStyleVar.ButtonTextAlign,new V(.09f,.5f));
- try{if(ImGui.Button(label,new V(W,39*s)))Go(n);FocusItem("nav"+n);Explain(MenuTip(n));}finally{ImGui.PopStyleVar();ImGui.PopStyleColor(2);}
+ try{if(ImGui.Button(label,new V(width==0?W:width,36*s)))Go(n);FocusItem("nav"+n);Explain(MenuTip(n));}finally{ImGui.PopStyleVar();ImGui.PopStyleColor(2);}
  }
  Book book=new(1,Array.Empty<Playlist>());string listPath,bookError="";
  Guid lastPlaylist,deleteCard;
@@ -2429,17 +2519,39 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  Gap(10);Tint("OGGVORBISENCODER    /    MIT LICENSE",Mint);
  ImGui.TextWrapped(EncoderLicense);
  }
+ static readonly (int Page,string Full,string Short)[] Sections=[
+ (6,"Home","Home"),(10,"Motif Sets","Sets"),(12,"Motif Live","Live"),(4,"Music Library","Music"),
+ (8,"Playlists","Playlists"),(11,"Movement Library","Moves"),(3,"Performances","Shows")];
  void Sidebar(){
- var p=ImGui.GetCursorScreenPos();Mark(p,1,Violet);ImGui.SetCursorScreenPos(p+Pt(42,1));Title("motif.",1.65f);Gap(16);
- Tint("  WORKSPACE");Gap(1);TourLinks();
- Nav(6,"Home","01");Nav(10,"Motif Sets","05");Nav(12,"Motif Live","08");Nav(4,"Music Library","03");Nav(8,"Playlists","04");Nav(11,"Movement Library","07");Nav(3,"Performances","02");if(prefs.ShowMovementLab)Nav(9,"Movement Lab","06");Gap(4);
- if(MainButton("+  Create",W)){quickChoice=askNewSet=false;ImGui.OpenPopup("newItem");}FocusItem("create");Explain(MenuTip(0));
- if(ImGui.BeginPopup("newItem")){try{
- CreateMenu();
-
- }finally{ImGui.EndPopup();}}
+ bool slim=SlimNav;
+ var p=ImGui.GetCursorScreenPos();Mark(p,1,Violet);ImGui.SetCursorScreenPos(p+Pt(42,1));Title("motif.",slim?1.12f:1.65f);Gap(10);
+ if(Btn(slim?"Expand":"Collapse")){prefs.CollapseNav=!prefs.CollapseNav;SavePrefs();}
+ if(slim)ImGui.SetWindowFontScale(.82f);
+ try{TourLinks();}finally{if(slim)ImGui.SetWindowFontScale(1);}
+ foreach(var item in Sections)Nav(item.Page,slim?item.Short:item.Full);
+ if(prefs.ShowMovementLab)Nav(9,slim?"Lab":"Movement Lab");
+ Gap(4);CreateAction(W);
  ImGui.SetCursorPosY(Math.Max(ImGui.GetCursorPosY(),ImGui.GetWindowHeight()-118*s));
- Nav(5,"Settings","04");ImGui.Separator();Nav(13,"About Motif","09");ShadeTour();
+ Nav(5,"Settings");ImGui.Separator();Nav(13,slim?"About":"About Motif");ShadeTour();
+ }
+ bool SlimNav=>(Workspace==1)!=prefs.CollapseNav;
+ void GalleryNav(){
+ float width=W;
+ var p=ImGui.GetCursorScreenPos();Mark(p,.92f,Violet);
+ ImGui.SetCursorScreenPos(p+Pt(35,2));Title("motif.",1.25f);
+ Same();CreateAction(116*s);Same();Nav(5,"Settings",102*s);Same();Nav(13,"About",86*s);
+ if(prefs.ShowMovementLab){Same();Nav(9,"Lab",64*s);}
+ Same();TourLinks();
+ float cell=(width-ImGui.GetStyle().ItemSpacing.X*(Sections.Length-1))/Sections.Length;
+ for(int i=0;i<Sections.Length;i++){
+ if(i!=0)Same();
+ var item=Sections[i];Nav(item.Page,cell>=170*s?item.Full:item.Short,cell);
+ }
+ ShadeTour();
+ }
+ void CreateAction(float width){
+ if(MainButton("+  Create",width)){quickChoice=askNewSet=false;ImGui.OpenPopup("newItem");}FocusItem("create");Explain(MenuTip(0));
+ if(ImGui.BeginPopup("newItem")){try{CreateMenu();}finally{ImGui.EndPopup();}}
  }
  static int Seed(string path){int h=7;foreach(char c in path)h=unchecked(h*31+c);return h;}
 
@@ -2641,20 +2753,52 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  static readonly string[] HomeLines=["Every movement deserves a soundtrack.","Stay Shiny.","Dance like no one is watching.","Be the music.","Art is movement.","Give the chorus a little attitude.","The dance floor is yours.","Find the beat between the steps.","A little improvisation never hurt.","One more song?","Make the last eight counts yours.","Some songs are impossible to sit through."];
  int greetingIndex=Random.Shared.Next(HomeLines.Length);
  void NextGreeting()=>greetingIndex=(greetingIndex+1+Random.Shared.Next(HomeLines.Length-1))%HomeLines.Length;
+ void HomeActions(float w){
+ if(MainButton("Motif Sets"))Go(10);FocusItem("homeSets");
+ if(w>410*s)Same();
+ if(w>410*s&&MainButton("+  Create performance")){Reset();edit=null;Go(0);if(packs.Count==0)Scan();}FocusItem("homeCreate");
+ }
+ void SetGallery(){
+ Title("Recent sets",1.18f);
+ int count=Math.Min(catalog.Sets.Length,W<570*s?2:3);
+ float card=(W-(count-1)*ImGui.GetStyle().ItemSpacing.X)/count;
+ int i=0;
+ foreach(var item in catalog.Sets.Reverse().Take(count)){
+ if(i!=0)Same();
+ Box("gallery"+i++,card,173*s,()=>{
+ Cover(W,76*s,Seed(item.Id.ToString()));
+ Text(Fit(item.Name,W));
+ if(Btn("Open set##"+item.Id))VisitSet(item.Id);
+ Same();Tint(Clock(item.Length/1000f));
+ });
+ }
+ Gap();
+ }
  void Home(){
  UpdatePopup();
  Title("Home");ImGui.TextWrapped("Check your next show, pick up a favorite dance or start a new set.");Gap();
  var p=ImGui.GetCursorScreenPos();float w=W;
+ var greet=Management.Greeting(objects?.LocalPlayer?.Name.TextValue);
+ if(Workspace==0){
  Cover(w,178*s,0,true);var after=ImGui.GetCursorScreenPos();
  ImGui.SetCursorScreenPos(p+Pt(22,19));Tint("M O T I F    /    S T U D I O",0xd4bcff);
- ImGui.SetCursorScreenPos(p+Pt(22,47));var greet=Management.Greeting(objects?.LocalPlayer?.Name.TextValue);Title(greet,Math.Min(1.62f,w*.49f/Math.Max(1,ImGui.CalcTextSize(greet).X)));
+ ImGui.SetCursorScreenPos(p+Pt(22,47));Title(greet,Math.Min(1.62f,w*.49f/Math.Max(1,ImGui.CalcTextSize(greet).X)));
  ImGui.SetCursorScreenPos(p+Pt(22,86));Text(Fit(HomeLines[greetingIndex],w-44*s));
- ImGui.SetCursorScreenPos(p+Pt(22,121));if(MainButton("Motif Sets"))Go(10);FocusItem("homeSets");if(w>410*s)Same();if(w>410*s&&MainButton("+  Create performance")){Reset();edit=null;Go(0);if(packs.Count==0)Scan();}FocusItem("homeCreate");
+ ImGui.SetCursorScreenPos(p+Pt(22,121));HomeActions(w);
  ImGui.SetCursorScreenPos(after);Gap(5);
+ }else{
+ Title(greet,1.55f);
+ HomeActions(w);Gap();
+ }
+ if(Workspace==2&&catalog.Sets.Length>0)SetGallery();
  if(work!=null||catalog.Sets.Length>0){
  var resume=work??catalog.Sets.Last();
  if(MainButton("Continue editing")){Go(10);if(work==null)OpenSet(resume);return;}
  Same();Text(Fit(work==null?resume.Name:workName,W-5*s));
+ if(Workspace==1){
+ Gap();MiniTimeline(resume);
+ Tint(Clock(resume.Length/1000f)+"   /   "+resume.Moves.Length+" movements   /   "+resume.Stage.Length+" cues",Mint);
+ }
  }
  if(!prefs.HideFirstSet){
  ImGui.SetWindowFontScale(1.2f);try{
@@ -2695,7 +2839,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  }
  void Performances(){
  Title("Performances");ImGui.TextWrapped("Pair one dance with its soundtrack. Start the emote in game and let Motif cue the music.");Tint($"{mixes.Count(x=>!x.Disabled)} active   /   {mixes.Count} saved");Gap();
- if(mixes.Count==0)Text("Choose + Create in the sidebar to get started.");
+ if(mixes.Count==0)Text("Choose + Create in the navigation to get started.");
  ImGui.InputTextWithHint("##perf","Search saved performances",ref perfSearch,120);FocusItem("performance");
  int i=0;
  foreach(var m in mixes.AsEnumerable().Reverse().Where(x=>Has(x.Name+" "+x.Label+" "+Song(x.Audio),perfSearch)).ToArray()){
@@ -6779,7 +6923,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  foreach(var clip in item.Audio){Strip(at,at+clip.Ms,0,6,0x57bcb4);at+=clip.Ms;}
  int i=0;foreach(var move in item.Moves)Strip(move.At,move.At+move.Length,9,11,i++%2==0?0xb699edU:0x8266b6U);
  ImGui.Dummy(new V(width,20*s));
- Explain("Music in teal. Movement blocks in violet. Gaps show where the last dance holds.");
+ Explain("Music on top. Movement blocks below. Gaps show where the last dance holds.");
  }
  bool SetCard(Routine item,Booking next){
  bool opened=false;
@@ -8549,11 +8693,20 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  void Panel(){FinishImport();TourFrame();
  if(scan!=null&&scan.IsCompleted){var job=scan;scan=null;packs=job.GetAwaiter().GetResult();cached=null;InvalidateLibrary();prefs.Root=scanningRoot;SavePrefs();}
  float h=ImGui.GetContentRegionAvail().Y-(hearing?(sequence?.Trial!=null?310:feed!=null||castNote!=""?233:156):123)*s;
- Box("sidebar",188*s,h,Sidebar,0x16151f,true);Same();
+ if(Workspace==2){
+ float bar=104*s;
+ Box("galleryNav",0,bar,GalleryNav,0x16151f,true);
+ h=Math.Max(80*s,h-bar-ImGui.GetStyle().ItemSpacing.Y);
+ }else{Box("sidebar",(SlimNav?142:204)*s,h,Sidebar,0x16151f,true);Same();}
  Box("view"+page,0,h,()=>{Content();ShadeTour();},0x101016,true);BookingPopup();
  Box("player",0,0,Player,0x1c1b27,sequence?.Trial!=null);TourCard();
  }
  void Draw(){
+ var previous=skin;bool prior=daylight;
+ skin=ResolvePalette(prefs.ThemeKey);daylight=prefs.LightTheme;
+ try{DrawStudio();}finally{skin=previous;daylight=prior;}
+ }
+ void DrawStudio(){
  if(backupJob!=null||reloadNeeded){
  if(visible){if(ImGui.Begin("Motif   /   Backup & Restore",ref visible)){
  ImGui.TextUnformatted(reloadNeeded?backupNote:restoring?"Restoring your library...":"Creating and checking your backup...");
@@ -8566,6 +8719,9 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  void Paint(ImGuiCol n,uint c){ImGui.PushStyleColor(n,Color(c));colors++;}
  void Style(ImGuiStyleVar n,float v){ImGui.PushStyleVar(n,v*s);vars++;}
  try{
+ Paint(ImGuiCol.PopupBg,PanelBg);Paint(ImGuiCol.TextDisabled,Muted);Paint(ImGuiCol.Separator,0x48425e);
+ Paint(ImGuiCol.SliderGrab,Violet);Paint(ImGuiCol.SliderGrabActive,Mint);
+ Paint(ImGuiCol.ScrollbarBg,0x16151f);Paint(ImGuiCol.ScrollbarGrab,Muted);
  Paint(ImGuiCol.WindowBg,0x101016);Paint(ImGuiCol.Text,White);Paint(ImGuiCol.Border,0x282635);
  Paint(ImGuiCol.Button,0x2b293b);Paint(ImGuiCol.ButtonHovered,0x483966);Paint(ImGuiCol.ButtonActive,0x654ca0);
  Paint(ImGuiCol.FrameBg,0x232231);Paint(ImGuiCol.FrameBgHovered,0x312c46);Paint(ImGuiCol.FrameBgActive,0x403656);
@@ -8574,7 +8730,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  Style(ImGuiStyleVar.WindowRounding,14);Style(ImGuiStyleVar.ChildRounding,11);Style(ImGuiStyleVar.FrameRounding,7);
  ImGui.PushStyleVar(ImGuiStyleVar.FramePadding,Pt(9,6));vars++;
  ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding,Pt(12,11));vars++;
- ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing,Pt(9,8));vars++;
+ ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing,prefs.CompactSpacing?Pt(6,4):Pt(9,8));vars++;
  if(miniSet){try{MiniSetWindow();}catch(Exception e){RestoreSetWindow();RestoreLab("Mini player error.");Stop();message=e.Message;}return;}
  if(!miniStudio){
  float opacity=Math.Clamp(prefs.StudioOpacity,30,100)/100f;

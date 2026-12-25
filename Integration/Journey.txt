@@ -191,6 +191,44 @@ public static unsafe void Journey(string root,string mode,string dll){
  return matches[index].Center;}
  void Hit(Action draw,string label,int index=0){
  var pt=Locate(draw,label,index);Frame(draw,pt);Frame(draw,pt,1);Frame(draw,pt,0);}
+ if(mode=="appearance"){
+ p.page=6;p.prefs.HideAnnouncements=true;p.prefs.ShowMovementLab=true;
+ var guided=p.prefs.GuidedSets;
+ Check(p.Workspace==0&&ResolvePalette("unknown").Key=="classic"&&Tone(White)==White);
+ p.prefs.Workspace="unknown";Check(p.Workspace==0);
+ Hit(p.Appearance,"Studio");Hit(p.Appearance,"Inara Edition");
+ Check(p.Workspace==1&&p.prefs.ThemeKey=="inara"&&p.SlimNav);
+ Hit(p.Sidebar,"Expand");Check(!p.SlimNav);Hit(p.Sidebar,"Collapse");
+ Hit(p.Appearance,"check:Light mode");Hit(p.Appearance,"check:Compact spacing");
+ var saved=JsonSerializer.Deserialize<Preferences>(File.ReadAllText(p.prefsPath));
+ Check(saved.Workspace=="Studio"&&saved.ThemeKey=="inara"&&saved.LightTheme&&saved.CompactSpacing&&saved.GuidedSets==guided);
+ Hit(p.Appearance,"Gallery");Frame(p.GalleryNav);
+ Hit(p.Appearance,"Restore appearance");Check(p.Workspace==0&&!p.prefs.LightTheme&&!p.prefs.CompactSpacing&&p.prefs.ThemeKey=="classic");
+ p.catalog=new SetCatalog(1,[r,r with{Id=Guid.NewGuid()},r with{Id=Guid.NewGuid()}]);
+ width=490;Frame(p.Appearance);Frame(p.SetGallery);width=790;Frame(p.Appearance);Frame(p.GalleryNav);
+ width=1250;
+ int combinations=0;
+ foreach(var layout in Layouts)foreach(var theme in Palettes)foreach(bool light in new[]{false,true}){
+ p.prefs.Workspace=layout;p.prefs.ThemeKey=theme.Key;p.prefs.LightTheme=light;p.prefs.CompactSpacing=light;
+ p.message="";ImGui.NewFrame();p.Draw();ImGui.Render();
+ Check(skin==null&&!daylight&&p.message==""&&p.prefs.GuidedSets==guided,p.message);
+ combinations++;
+ }
+ Check(combinations==60);
+ try{
+ skin=ResolvePalette("inara");
+ foreach(bool light in new[]{false,true}){
+ daylight=light;
+ foreach(uint token in new uint[]{White,Ink,0x281b12,0x142432,Muted,0xc0bfcf,Violet,0xc19eff,0xb699ed,0x8266b6,Mint,0x57bcb4,0x76cfdf,Amber,0xffe6ac,Rose,0xffadb7,Cyan,0x101016,PanelBg,0x1c1b27,0x16151f,0x302249,0x302843,0x23535a,0x315569,0x193952,0x692f49,0x693a55,0x312331,0x825abc,0xd0baff,0xa589fa,0xf2e9ff,0xb195ec,0x242438})
+ Check(Tone(token)<=0xffffff);
+ Check(Tone(0x101016)==(light?0xf4f7edu:0x092d20u));
+ Frame(p.Appearance);Frame(p.MiniSettings);
+ }
+ }finally{skin=null;daylight=false;}
+ p.prefs.ShowMovementLab=false;Frame(p.GalleryNav);
+ Hit(p.SetGallery,"Open set##");Check(p.page==10);
+ p.page=6;p.catalog=new SetCatalog(1,[]);Frame(p.Home);
+ return;}
  if(mode=="diagnostics"){
  const string secret="private-token-6438";
  p.OpenSet(r with{Name=secret,Stage=[new(100,StageKind.Say,secret)]});

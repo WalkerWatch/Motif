@@ -7,6 +7,7 @@ namespace Motif.Integration;
 public sealed class JourneyTests
 {
     [Theory]
+    [InlineData("appearance")]
     [InlineData("diagnostics")]
     [InlineData("coverageIPC")]
     [InlineData("coverageGear")]
