@@ -3,24 +3,24 @@
     "Author": "Cilian",
     "Name": "Motif",
     "InternalName": "Motif",
-    "AssemblyVersion": "0.9.0.4",
+    "AssemblyVersion": "0.9.0.5",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
     "Punchline": "Every movement deserves a soundtrack.",
     "Description": "Choreograph dances, build timed sets and share music with an audience in Motif Live. Open /motif to get started. Windows only.",
-    "Changelog": "0.9.0.4 Alpha brings Spotlight tours, update notes, a simpler Guided editor and a Studio Music tab. Search Wardrobe designs, add glasses and weapon visibility cues, and see current and upcoming songs in the Mini Player. Stop now tries to end the active dance before restoration. Full outfit changes may interrupt shared music.",
+    "Changelog": "0.9.0.5 Alpha adds local diagnostic reports in Settings, highlights Tour this page on first use and makes it easier to place chat and emote cues close together.",
     "Tags": [
       "music",
       "dance"
     ],
     "IconUrl": "https://raw.githubusercontent.com/WholeHorizon/Motif/24da777e21f948c7a942fa49e673e2b1356dbd4b/icon.png",
     "RepoUrl": "https://github.com/WholeHorizon/Motif",
-    "DownloadLinkInstall": "https://raw.githubusercontent.com/WholeHorizon/Motif/5e7f171a9cc306342098ac5defbd602ad172fc65/Motif-0.9.0.4.zip",
-    "DownloadLinkUpdate": "https://raw.githubusercontent.com/WholeHorizon/Motif/5e7f171a9cc306342098ac5defbd602ad172fc65/Motif-0.9.0.4.zip",
-    "DownloadLinkTesting": "https://raw.githubusercontent.com/WholeHorizon/Motif/5e7f171a9cc306342098ac5defbd602ad172fc65/Motif-0.9.0.4.zip",
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/WholeHorizon/Motif/aa5c07b6d12fe1e17ef8787dbf2badc1c82d2229/Motif-0.9.0.5.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/WholeHorizon/Motif/aa5c07b6d12fe1e17ef8787dbf2badc1c82d2229/Motif-0.9.0.5.zip",
+    "DownloadLinkTesting": "https://raw.githubusercontent.com/WholeHorizon/Motif/aa5c07b6d12fe1e17ef8787dbf2badc1c82d2229/Motif-0.9.0.5.zip",
     "IsHide": false,
     "IsTestingExclusive": false,
-    "LastUpdate": "1798206248",
+    "LastUpdate": "1798212814",
     "DownloadCount": 0
   }
 ]
