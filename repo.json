@@ -3,24 +3,24 @@
     "Author": "Cilian",
     "Name": "Motif",
     "InternalName": "Motif",
-    "AssemblyVersion": "0.10.0.3",
+    "AssemblyVersion": "0.10.0.4",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
     "Punchline": "Every movement deserves a soundtrack.",
     "Description": "Choreograph dances, build timed sets and share music with an audience in Motif Live. Open /motif to get started. Windows only.",
-    "Changelog": "0.10.0.3 Alpha refreshes Home with a compact top bar or collapsible sidebar, waveform previews, illustrated covers and a streamlined music player.",
+    "Changelog": "0.10.0.4 Alpha groups Settings into tabs and shows release notes once per version. The Golden Hour theme is now Sebastriel.",
     "Tags": [
       "music",
       "dance"
     ],
-    "IconUrl": "https://raw.githubusercontent.com/WholeHorizon/Motif/24da777e21f948c7a942fa49e673e2b1356dbd4b/icon.png",
+    "IconUrl": "https://raw.githubusercontent.com/WholeHorizon/Motif/2c8a90790b4b3d03c47838ac95009f2e091f1ff1/icon.png",
     "RepoUrl": "https://github.com/WholeHorizon/Motif",
-    "DownloadLinkInstall": "https://raw.githubusercontent.com/WholeHorizon/Motif/9d21968d81f02822468487bcc99c49a3785aa8f0/Motif-0.10.0.3.zip",
-    "DownloadLinkUpdate": "https://raw.githubusercontent.com/WholeHorizon/Motif/9d21968d81f02822468487bcc99c49a3785aa8f0/Motif-0.10.0.3.zip",
-    "DownloadLinkTesting": "https://raw.githubusercontent.com/WholeHorizon/Motif/9d21968d81f02822468487bcc99c49a3785aa8f0/Motif-0.10.0.3.zip",
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/WholeHorizon/Motif/18295f8e9bcf000867a9a99841ae05b53ecf069a/Motif-0.10.0.4.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/WholeHorizon/Motif/18295f8e9bcf000867a9a99841ae05b53ecf069a/Motif-0.10.0.4.zip",
+    "DownloadLinkTesting": "https://raw.githubusercontent.com/WholeHorizon/Motif/18295f8e9bcf000867a9a99841ae05b53ecf069a/Motif-0.10.0.4.zip",
     "IsHide": false,
     "IsTestingExclusive": false,
-    "LastUpdate": "1798243807",
+    "LastUpdate": "1798249385",
     "DownloadCount": 0
   }
 ]
