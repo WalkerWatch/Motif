@@ -60,7 +60,7 @@ $modified=$modified.Replace('File.GetAttributes(', 'Plugin.TestAttributes(').Rep
 $modified=$modified.Replace('if(File.ReadAllText(temp)!=text)', 'Plugin.SimulateSaveEdit(path,temp);if(File.ReadAllText(temp)!=text)').Replace('if(item.Existed&&Fingerprint(dest)!=Fingerprint(', 'Plugin.SimulateRestoreEdit(dest);if(item.Existed&&Fingerprint(dest)!=Fingerprint(')
 # Isolate clipboard writes and unlock checks from Windows and the live character.
 $modified=$modified.Replace('ImGui.SetClipboardText(', 'CopyTestCode(').Replace('Available(pendingPair.First.Id)&&pendingPair.Used.All(h=>Available(h.Id))','testUnlock(pendingPair.First.Id)&&pendingPair.Used.All(h=>testUnlock(h.Id))')
-$modified=$modified.Replace('bool draw=ImGui.Begin("Motif   /   Audience','bool draw=ObserveMini("Motif   /   Audience').Replace('bool draw=ImGui.Begin("Motif   /   Set player','bool draw=ObserveMini("Motif   /   Set player')
+$modified=$modified.Replace('bool draw=ImGui.Begin("Motif   /   Audience','bool draw=ObserveMini("Motif   /   Audience').Replace('bool draw=ImGui.Begin(playlistSound!=null?','bool draw=ObserveMini(playlistSound!=null?')
 $modified=$modified.Replace('ImGui.InputText("##stamp"+title,ref value,16,','ObserveStamp("##stamp"+title,ref value,16,')
 $modified=$modified.Replace('ImGui.InputTextWithHint("##designSearch"','ObserveSearch("##designSearch"').Replace('ImGui.InputTextWithHint("##gearSearch"','ObserveSearch("##gearSearch"').Replace('ImGui.InputTextWithHint(key,hint,ref query,120)','ObserveSearch(key,hint,ref query,120)').Replace('ImGui.InputTextWithHint("##findSets"', 'ObserveSearch("##findSets"')
 $modified=$modified.Replace('ImGui.InputFloat(label,ref value,0,0,"%.3f")','TrackControl("field:"+label,ImGui.InputFloat(label,ref value,0,0,"%.3f"))')

@@ -370,6 +370,7 @@ public sealed partial class Plugin {
         }
         reopenSoundSetup=seekingSet=false;
         soundSeek.Clear();
+        if(playlistSound!=null)ResetPlaylistTransport();
         soundDraft=null;soundPlan=null;
         if(soundPrep?.Busy==true)soundPrep.Stop("Soundtrack restored.",wait);
     }
@@ -379,11 +380,14 @@ public sealed partial class Plugin {
             if(soundClock.State==PerformanceClock.Stage.Restoring){CloseSoundtrack();return;}
             if(UsingSoundSlots&&labPhase==11&&visible&&runSetup&&page==10&&objects.LocalPlayer==null&&
                 Environment.TickCount64<labDue)return;
-            if(!visible||!runSetup||page!=10||objects.LocalPlayer==null||reloadNeeded||backupJob!=null){
+            bool activePage=playlistSound!=null?page==8:runSetup&&page==10;
+            if(!visible||!activePage||objects.LocalPlayer==null||reloadNeeded||backupJob!=null){
+                if(playlistSound!=null)ResetPlaylistTransport();
+                playlistSound=null;
                 if(soundDraft!=null||soundExpanded)CloseSoundtrack();
             }
             if(soundClock.State==PerformanceClock.Stage.Restoring)return;
-            bool valid=soundDraft!=null&&ReferenceEquals(soundDraft,work)&&SamePerformer()&&
+            bool valid=soundDraft!=null&&ReferenceEquals(soundDraft,playlistSound??work)&&SamePerformer()&&
                 (!hearing||sequence!=null&&sequence==soundPlan)&&!broadcast&&soundSlots.Valid(pendingPair,labPhase,pairLive);
             if(soundSlots.Bound&&!valid){
                 message=string.IsNullOrWhiteSpace(feedback)?"Emote Replacements became unavailable.":feedback;
@@ -578,6 +582,21 @@ public sealed partial class Plugin {
         if(start)BeginPerformance();
         if(soundError.Length>0)ImGui.TextWrapped(soundError.Replace("%","%%"));
     }
+    bool SendPlaylistCue(bool play){
+        try{
+            if(!SamePerformer()||soundPrep?.Ready!=true||!ReferenceEquals(soundDraft,playlistSound)||
+               penApi.Context().Id!=soundCollection)return false;
+            if(play&&soundPrep.Watch?.State==UploadWatch.Phase.Sending)return false;
+            string command=play?"/beam":"/smirk";
+            int id=Standards().FirstOrDefault(x=>x.Command==command)?.Id??0;
+            return id is >0 and <=65535&&SendDance((ushort)id);
+        }catch(Exception){return false;}
+    }
+    void PlaylistControls(){
+        if(soundPrep.Watch?.State==UploadWatch.Phase.Sending)Tint("Uploading. Wait before playing.",Amber);
+        else Tint("Check listener downloads before playing.",Mint);
+        PlaylistTransport(Environment.TickCount64,SendPlaylistCue);
+    }
     void MiniEffects()=>DrawEffects(true);
     readonly SoundtrackSeek soundSeek=new();
     bool reopenSoundSetup;
@@ -630,13 +649,15 @@ public sealed partial class Plugin {
         return true;
     }
     bool SoundtrackPanel(){
-        if(!runSetup||work==null||work.Audio.Length==0)return false;
+        bool playlist=playlistSound!=null;
+        var sourceSet=playlistSound??work;
+        if((!playlist&&!runSetup)||sourceSet==null||sourceSet.Audio.Length==0)return false;
         if(ShowPerformance()||CheckProgress())return true;
         bool busy=soundPrep?.Busy==true;
-        if(!busy&&!soundExpanded){PickRun(RunExperience.Choose);return true;}
+        if(!playlist&&!busy&&!soundExpanded){PickRun(RunExperience.Choose);return true;}
         bool ready=busy&&soundPrep.Ready;
-        if(!ready||delayedSound)RunSteps(true,!ready?0:performanceReview?2:1);else Title("Soundtrack ready",1.12f);
-        int selected=head>=work.Length?0:head;
+        if(playlist)Title(ready?"Soundtrack ready":"Prepare playlist",1.12f);else if(!ready||delayedSound)RunSteps(true,!ready?0:performanceReview?2:1);else Title("Soundtrack ready",1.12f);
+        int selected=playlist||head>=sourceSet.Length?0:head;
         Tint("Soundtrack start   /   "+Stamp(busy?soundFrom:selected),Mint);FocusItem("runStart");
         bool volumeOpen=ImGui.CollapsingHeader("Sound Effects volume");FocusItem("effects");
         if(volumeOpen)DrawEffects(false);
@@ -666,7 +687,8 @@ public sealed partial class Plugin {
                 }
             }
             if(soundPrep.Ready&&delayedSound){PerformanceOptions();if(soundClock.Active)return true;}
-            if(soundPrep.Ready&&!delayedSound)ImGui.TextWrapped("Stop with /smirk before restoring. Closing Run Set removes the temporary files but cannot stop a sound already playing.");
+            if(playlist&&ready)PlaylistControls();
+            else if(soundPrep.Ready&&!delayedSound)ImGui.TextWrapped("Start with /beam and stop with /smirk before restoring. Leaving this screen removes the temporary files but cannot stop a sound already playing.");
             if(!performanceReview&&soundPrep.Ready&&!soundSlots.Bound&&!danceCheck.Active&&PrepIdle(live)&&ImGui.CollapsingHeader("Troubleshooting")&&Btn("Redraw again")){
                 try{redrawPlayer();}catch(Exception){CloseSoundtrack();soundError="Redraw failed. Prepare again.";}
                 return true;
@@ -684,18 +706,18 @@ public sealed partial class Plugin {
             var ctx=penApi.Context();
             var actor=objects.LocalPlayer?.GameObjectId??0;
             if(ctx.Id!=soundCollection||actor!=soundActor){soundConsent=false;soundCollection=ctx.Id;soundActor=actor;}
-            ImGui.TextWrapped(("Collection: "+ctx.Name+" / "+Stamp(work.MusicEnd)).Replace("%","%%"));
+            ImGui.TextWrapped(("Collection: "+ctx.Name+" / "+Stamp(sourceSet.MusicEnd)).Replace("%","%%"));
             string reason=PackBlocker();
-            if(selected<0||work.MusicEnd-selected<100)reason="Choose a position with at least 100 ms of music remaining.";
+            if(selected<0||sourceSet.MusicEnd-selected<100)reason="Choose a position with at least 100 ms of music remaining.";
             if(actor==0||hearing||playing!=null||broadcast||PairMode)reason="Stop playback and sharing before preparing.";
             if(reason!=null){soundConsent=false;ImGui.TextWrapped(reason.Replace("%","%%"));}
             else{
                 if(ImGui.CollapsingHeader("Advanced soundtrack options")){
-                ImGui.Checkbox("Enable PlayerSync performance and six-second countdown",ref trySilentCue);
+                if(!playlist)ImGui.Checkbox("Enable PlayerSync performance and six-second countdown",ref trySilentCue);
                 ImGui.Checkbox("Watch PlayerSync uploads for this soundtrack",ref observeUploads);
                 }
                 if(trySilentCue)ImGui.TextWrapped("Preparation sends /beam once and redraws you after two seconds. You or a listener may hear music, so prepare before the show. Check transfers before starting the six-second countdown.");
-                else ImGui.TextWrapped("Soundtrack only. Enable the countdown above to prepare dances and perform the set.");
+                else if(!playlist)ImGui.TextWrapped("Soundtrack only. Enable the countdown above to prepare dances and perform the set.");
                 if(observeUploads)ImGui.TextWrapped("Checks new Dalamud log entries locally for local character rebuilds and this audio file while prepared. No log is saved or sent.");
                 ImGui.Checkbox("This collection is dedicated to me and I agree to share this audio",ref soundConsent);
                 ImGui.BeginDisabled(!soundConsent);
@@ -704,12 +726,12 @@ public sealed partial class Plugin {
                 if(prepare&&soundConsent){
                     soundConsent=false;soundError="";
                     soundFrom=selected;
-                    var snapshot=new global::Set(work.Id,work.Audio.Select(c=>new global::Clip(
+                    var snapshot=new global::Set(sourceSet.Id,sourceSet.Audio.Select(c=>new global::Clip(
                         new global::Song(c.Song.RelativeFile),c.Ms,c.InMs,c.SourceMs,c.FadeIn,c.FadeOut)).ToArray(),soundFrom);
                     bool preload=delayedSound=trySilentCue;
                     trySilentCue=false;
                     string library=home;
-                    soundDraft=work;
+                    soundDraft=sourceSet;
                     Diagnostic("PlayerSync","Soundtrack preparation requested",false,soundFrom);
                     soundPrep.Start(ctx.Id,(folder,ct)=>{
                         SetBank.Render(snapshot,library,folder,SoundAssets.Header,ct);

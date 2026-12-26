@@ -248,6 +248,12 @@ public static unsafe void Journey(string root,string mode,string dll){
  daylight=light;
  foreach(uint token in new uint[]{White,Ink,0x281b12,0x142432,Muted,0xc0bfcf,Violet,0xc19eff,0xb699ed,0x8266b6,Mint,0x57bcb4,0x76cfdf,Amber,0xffe6ac,Rose,0xffadb7,Cyan,0x101016,PanelBg,0x1c1b27,0x16151f,0x302249,0x302843,0x23535a,0x315569,0x193952,0x692f49,0x693a55,0x312331,0x825abc,0xd0baff,0xa589fa,0xf2e9ff,0xb195ec,0x242438})
  Check(Tone(token)<=0xffffff);
+ foreach(var key in new[]{"golden","cherry","ocean"}){
+ skin=ResolvePalette(key);
+ foreach(uint token in new uint[]{Mint,Amber,Rose,Violet,Cyan}){
+ var ink=CueInk(token);Check(key=="ocean"?ink==Tone(token):ink==Blend(Tone(token),Tone(White),32),"cue contrast");
+ }}
+ skin=ResolvePalette("inara");
  Check(Tone(0x101016)==(light?0xf4f7edu:0x092d20u));
  Frame(p.Appearance);Frame(p.MiniSettings);
  }
@@ -483,6 +489,32 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.OpenSet(r);p.prefs.GuidedSets=false;Hit(p.SetPage,"More");Hit(p.SetPage,"check:Hide empty chat");Hit(p.SetPage,"check:Hide empty Wardrobe");
  Check(p.prefs.HideEmptyCues&&p.prefs.HideEmptyWardrobe);Frame(()=>p.SetTimeline());return;}
 
+ if(mode=="libraryMix"){
+ p.page=4;p.free=false;p.PlayFile(a);Hit(()=>p.PlaybackModes(450),"Shuffle");
+ Check(p.free&&p.freeShuffle&&!p.shuffle,"library shuffle should enable Free Play");
+ p.repeat=false;Frame(p.FreePlayHint);p.repeat=true;Frame(p.FreePlayHint);p.repeat=false;
+ p.librarySearch="absent-track";Frame(p.FreePlayHint);p.librarySearch="";
+ var files=new[]{a,b};var last=p.LibraryChoice(files,a,1);
+ var next=p.LibraryChoice(files,last,1,true);
+ Check(next!=last&&next==p.LibraryChoice(files,last,1,true)&&next==p.LibraryChoice(files,last,1),"stable next across shuffle");
+ Hit(()=>p.PlaybackModes(450),"Shuffle");Check(p.free&&!p.freeShuffle);
+ p.StartQueue(pl);Frame(p.FreePlayHint);p.Stop();Frame(p.FreePlayHint);
+ p.page=4;Check(p.IdlePlaylist==null);Hit(()=>p.PlaybackModes(450),"Shuffle");Check(p.freeShuffle);
+ Hit(()=>p.Library(false),"check:Free play");Check(!p.free&&!p.freeShuffle);return;}
+ if(mode.StartsWith("crowd")){
+ var move=new Move(216,"Dance",200000,40000).WithExpression(20000,216).WithExpression(20376,174);
+ p.OpenSet(r with{Audio=[new(new(Guid.NewGuid(),"a.wav"),1200000)],Moves=[move],
+ Stage=[new(220000,StageKind.Say,"One"),new(222000,StageKind.Yell,"Two")],
+ Wardrobe=[new(220000,OutfitAction.Design,0,Guid.NewGuid(),"Look"),new(220376,OutfitAction.RestoreSlot,7)]});
+ V point=default;int y=mode=="crowdFace"?167:mode=="crowdChat"?200:238;
+ Action lane=()=>{point=ImGui.GetCursorScreenPos()+new V((p.W-2*p.s)*220000/1200000f,y*p.s);p.SetTimeline();};
+ Frame(lane);Frame(lane,point);Frame(lane,point,1);Frame(lane,point,0);Frame(lane);
+ Hit(lane,"03:40.000");Frame(lane);
+ Check(p.head==220000&&p.past.Count==0,"choose exact cue without moving neighbors");
+ if(mode=="crowdWardrobe")Check(p.outfitOriginal==p.work.Wardrobe[0]);
+ if(mode=="crowdChat")Check(p.cueOriginal==p.work.Stage[0]);
+ if(mode=="crowdFace")Check(p.expressionOffset==20000);
+ return;}
  if(mode=="coverageWardrobe"){
  width=2400;
  p.OpenSet(r);p.snapSet=false;p.zoomSet=1;p.windowStart=0;
@@ -1017,6 +1049,38 @@ public static unsafe void Journey(string root,string mode,string dll){
  Hit(pose,"Loop selection");Check(p.pose.Playing);Hit(pose,"##poseRate");Hit(pose,"50%");Check(p.pose.Rate==50);
  Hit(pose,"Hold pose");Hit(pose,"Full loop");Check(!p.pose.Playing&&p.danceEnd==1000);
  Hit(pose,"Release pose");Check(p.poseBlock==null);return;}
+ if(mode=="playlistSync"){
+ Check(HomeLines.Contains("Built from a spark, a song, and a little Ash."));
+ p.OpenSet(r);p.head=1500;p.OpenList(pl);p.indexing?.Wait();p.shuffle=true;p.repeatMode=1;
+ p.playing=mix;p.SharePlaylist(pl);Check(p.playlistSound==null);p.playing=null;
+ p.hearing=true;p.SharePlaylist(pl);Check(p.playlistSound==null);p.hearing=false;
+ p.runSetup=true;p.SharePlaylist(pl);Check(p.playlistSound==null);p.runSetup=false;
+ p.SharePlaylist(Playlist.Empty("Blank"));Check(p.playlistProblem.Contains("Add tracks"));
+ p.SharePlaylist(pl with{Items=[new(Guid.NewGuid(),"missing.wav")]});Check(p.playlistProblem.Contains("track 1"));
+ p.tags.Clear();Hit(p.Playlists,"PlayerSync soundtrack");Frame(p.Playlists);Check(p.playlistProblem.Contains("track 1"),"pending metadata "+p.playlistProblem);
+ p.tags[a]=new("A","","",5500,"");p.tags[b]=new("B","","",0,"");
+ p.SharePlaylist(pl);Check(p.playlistProblem.Contains("track 2"));
+ p.tags[b]=new("B","","",3600000,"");p.SharePlaylist(pl);Check(p.playlistProblem.Contains("hour"));
+ p.tags[b]=new("B","","",5500,"");
+ Hit(p.Playlists,"PlayerSync soundtrack");Frame(p.Playlists);Frame(p.Player);
+ Check(p.playlistSound.MusicEnd==11000&&p.playlistSound.Moves.Length==0);
+ p.Advance(216);Check(p.playing==null&&p.blocked==216);
+ width=405;long clock=100;bool accept=false;var sent=new List<bool>();
+ Action transport=()=>p.PlaylistTransport(clock,play=>{sent.Add(play);return accept;});
+ Hit(transport,"Mini Player");Check(p.miniSet);
+ Hit(transport,"Play");Check(!p.playlistStarted.HasValue&&p.playlistCueNotice.Contains("/beam"));
+ accept=true;Hit(transport,"Play");Check(p.playlistStarted==100);
+ clock=5600;Frame(transport);Hit(transport,"Open playlist");Check(!p.miniSet&&p.playlistStarted==100);
+ Hit(transport,"Mini Player");CloseMiniWindow(p.MiniSetWindow);Check(!p.miniSet&&p.visible&&p.playlistStarted==100);
+ accept=false;Hit(transport,"Stop");Check(p.playlistStarted==100&&p.playlistCueNotice.Contains("/smirk"));
+ accept=true;Hit(transport,"Stop");Check(!p.playlistStarted.HasValue);
+ Hit(transport,"Play");clock+=11000;Frame(transport);Hit(transport,"Play");Check(p.playlistStarted==clock);
+ Check(sent.SequenceEqual(new[]{true,true,false,false,true,true}),"one cue per action");
+ width=1200;
+ Hit(p.Playlists,"<  Back to playlist");Check(p.playlistSound==null&&p.work==r&&p.head==1500,"preserve draft");
+ p.SharePlaylist(pl with{Items=[pl.Items[1],pl.Items[0],pl.Items[1]]});
+ Check(p.playlistSound.Audio.Select(x=>x.Song.RelativeFile).SequenceEqual(new[]{"b.wav","a.wav","b.wav"}));
+ p.Go(6);Check(p.playlistSound==null);return;}
  if(mode is "playlistCard" or "playlistCopy" or "playlistName" or "playlistAdd" or "playlistRemove"){
  p.page=8;
  if(mode=="playlistCard"){

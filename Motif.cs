@@ -23,7 +23,7 @@ using Dalamud.Plugin.Services;
 using Dalamud.Game.Command;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-[assembly:System.Reflection.AssemblyVersion("0.10.0.5")]
+[assembly:System.Reflection.AssemblyVersion("0.10.0.6")]
 namespace Motif;
 // Scan results describe a file and its targets. Multiple race variants may refer to one physical file.
 // Keep per-user edits in MovementLink so a rescan cannot erase a nickname or explicit ID.
@@ -222,7 +222,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  void Scan(){if(scan!=null)return;if(string.IsNullOrWhiteSpace(root)){message="Choose your Penumbra mods folder in Settings, then select Save and scan.";return;}if(!Path.IsPathFullyQualified(root)||!Directory.Exists(root)){message="Check your mods folder in Settings. Choose an existing folder.";return;}message="";measured=new(StringComparer.OrdinalIgnoreCase);var folder=Path.GetFullPath(root);scanningRoot=folder;var skip=prefs.Hidden.ToArray();scan=Task.Run(()=>Catalog.Read(folder,skip));Reset();}
  void Reset(){wizardGame=false;pack=group=option=search="";offset=0;dance=null;}
 
- void Go(int n){if(n==6&&page!=6)NextGreeting();if(n==9&&!prefs.ShowMovementLab)return;if(n!=4)editingSong=null;if(n!=10){runSetup=compatChoice=compatConsent=false;EndCast();}warnDraft=null;if(n!=12&&!Listening)LeaveLive();listDelete=Guid.Empty;listIssue="";if(n!=6)pendingOpen=Guid.Empty;if(n!=9||PairMode)RestoreLab("Left Movement Lab.");ReleaseItem();if(n!=11)returnToSet=false;if(n!=10){EndSetAudio();ghost=null;}if(n!=9)CancelTest();if(page==7&&n!=7)EndListen();if(n==7&&page!=2)StartStudio();page=n;deleteCard=Guid.Empty;adding=false;picks.Clear();dragRow=-1;message="";pending=null;removing=purging=null;if(n==1||n==4||n==6||n==8||n==10)Tracks();}
+ void Go(int n){if(playlistSound!=null)ClosePlaylistSound();if(n==6&&page!=6)NextGreeting();if(n==9&&!prefs.ShowMovementLab)return;if(n!=4)editingSong=null;if(n!=10){runSetup=compatChoice=compatConsent=false;EndCast();}warnDraft=null;if(n!=12&&!Listening)LeaveLive();listDelete=Guid.Empty;listIssue="";if(n!=6)pendingOpen=Guid.Empty;if(n!=9||PairMode)RestoreLab("Left Movement Lab.");ReleaseItem();if(n!=11)returnToSet=false;if(n!=10){EndSetAudio();ghost=null;}if(n!=9)CancelTest();if(page==7&&n!=7)EndListen();if(n==7&&page!=2)StartStudio();page=n;deleteCard=Guid.Empty;adding=false;picks.Clear();dragRow=-1;message="";pending=null;removing=purging=null;if(n==1||n==4||n==6||n==8||n==10)Tracks();}
  static void Text(string value)=>ImGui.TextUnformatted(value);
  static void Accent(string s)=>ImGui.TextColored(new System.Numerics.Vector4(.78f,.67f,1,1),s.Replace("%","%%"));
  static bool Btn(string s)=>ImGui.Button(s);
@@ -413,6 +413,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  // Letting the single-emote player react too would replace the soundtrack on each transition.
  void Advance(int now){
  live=now;
+ if(playlistSound!=null){blocked=live;return;}
  if(live!=blocked)blocked=0;if(hearing){AudioTick();SequenceTick();sequence?.Trial?.Update(Environment.TickCount64,head,paused);return;}
  if(playing!=null&&output.PlaybackState==PlaybackState.Stopped){
  var reason=StopReason();if(queue!=null&&reason==null){QueueNext(1,false);return;}
@@ -1828,6 +1829,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  string settingsTab="Appearance";
  bool announceUpdate,showChangelog;
  static readonly (string Title,string Detail)[] Releases=[
+ ("0.10.0.6   /   Shared playlists and timeline cues","Share playlists through PlayerSync with a Mini Player. Pick nearby cues by time, shuffle matching tracks in Free Play and see what plays next. Cue text is clearer in Sebastriel and Yuuki."),
  ("0.10.0.5   /   Timeline editing","Drag expressions between dances across songs. Expression labels stay readable at boundaries. Drag a Wardrobe marker to move its changes together. The Cherry Blossom theme is now Yuuki, with the same colours."),
  ("0.10.0.4   /   Settings and release notes","Settings now has five tabs. Find tours and the changelog under Help & Updates, and backups and diagnostics under Support. Home shows these notes once per new version. Golden Hour is now called Sebastriel, with the same colours."),
  ("0.10.0.3   /   A new Home","Choose top or side navigation in Appearance. Preview set waveforms on Home. Use the sliders icon in the music player for loop and shuffle."),
@@ -1865,7 +1867,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  new("nav13","About Motif","Check your version, meet the contributors and find third-party licenses."),
  new("schedule","Plan your shows","Pick a date to see its shows in local time. A mint dot marks a booked day. Today is underlined."),
  new("booking","Add a booking","Choose + Booking to schedule a saved set. Add the local time and venue, then save the booking. Click a scheduled show to open its set.")],
- [4]=[new("import","Bring in your music","Choose audio files from your PC. Motif keeps the original files intact."),new("demo","Try a demo","Add six Motif Originals for practice. Adding them again reuses existing copies."),new("search","Find a track","Search titles, artists, albums or notes. Use Edit on a song to add your own reminders."),new("free","Keep the music going","Enable Free play before pressing Play to keep the song running as you switch dances."),
+ [4]=[new("import","Bring in your music","Choose audio files from your PC. Motif keeps the original files intact."),new("demo","Try a demo","Add six Motif Originals for practice. Adding them again reuses existing copies."),new("search","Find a track","Search titles, artists, albums or notes. Use Edit on a song to add your own reminders."),new("free","Keep the music going","Free play keeps the music going when you change dances. Turning on Shuffle here enables Free play for matching tracks."),
  new("nav8","Build a queue","Use Add to playlist on a track, then open Playlists to arrange the order.")],
  [11]=[new("scan","Refresh your packs","Rescan after changing your Penumbra mods. Open a movement to check its emote link or add notes."),new("standard","Dance without a pack","Browse standard emotes here. Right-clicking a mod movement offers an in-game test that others may see."),new("packs","Explore a pack","Expand a pack to compare its dance options. Select one to edit its name, favorites or notes."),
  new("nav5","Missing a movement?","Check your Penumbra mods folder in Settings, save it and scan again.")],
@@ -1882,7 +1884,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  [21]=[new("transfers","Ready on your PC","Listener downloads can take longer. Check with your audience before the countdown."),new("backSetup","Final checks","Go back for another soundcheck if needed. Review sharing and cues, then start the six-second countdown when everyone is ready."),new("effects","Check levels","Set a comfortable Sound Effects level. Remind your listeners to check their own volume.")],
  [22]=[new("transfers","Soundtrack only","Confirm listener downloads first. Use /beam to play and /smirk to stop before restoring. To include dances, restore and enable the countdown before preparing again."),new("effects","Hear the soundtrack","Music plays through XIV Sound Effects. Your listeners control their own volume."),
  new("closeRun","Finish cleanly","Use /smirk before closing Run Set. Restoring temporary files alone cannot stop music already playing.")],
- [8]=[new("playlist","Make a playlist","Name the playlist and create it, then add songs from your Music Library."),new("listSearch","Find your queue","Search playlists here. Use a playlist to keep music running as you switch dances."),new("listFav","Find favorites","Show only starred playlists when choosing your next queue."),
+ [8]=[new("playlist","Make a playlist","Name the playlist and create it, then add songs from your Music Library."),new("listSearch","Find your queue","Search playlists here. Open a playlist for local Play or prepare a PlayerSync soundtrack for paired listeners. Switch dances freely."),new("listFav","Find favorites","Show only starred playlists when choosing your next queue."),
  new("nav4","Add songs","Choose Add to playlist on a track in the Music Library. You can reuse one song across several playlists.")],
  [3]=[new("create","Pair a dance and song","Choose Create, then a performance. Select a movement, pick its song and adjust timing."),new("performance","Find a saved pairing","Search your saved performances, then play the linked emote in game to trigger its soundtrack."),new("nav11","Check the trigger","Confirm the movement and its emote in the Movement Library before pairing it with music."),
  new("nav10","Plan a longer routine","Use Motif Sets for timed changes between dances, chat, costume changes or multiple tracks.")],
@@ -2168,6 +2170,10 @@ public sealed partial class Plugin:IDalamudPlugin {
  static C Color(uint c)=>RGB(Tone(c));
  [ThreadStatic] static uint studioAlpha;
  static uint U(uint c)=>RawU(Tone(c));
+ static uint CueInk(uint c){
+ uint tone=Tone(c);
+ return skin?.Key is "golden" or "cherry"?Blend(tone,Tone(White),32):tone;
+ }
  static uint RawU(uint c)=>(studioAlpha==0?0xff000000u:studioAlpha)|(c&255)<<16|(c&65280)|(c>>16);
  float s=1;
  float W=>ImGui.GetContentRegionAvail().X;
@@ -2257,7 +2263,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  }
  Book book=new(1,Array.Empty<Playlist>());string listPath,bookError="";
  Guid lastPlaylist,deleteCard;
- Playlist IdlePlaylist=>playing==null?((page==8?Selected:null)??book.Lists.FirstOrDefault(x=>x.Id==lastPlaylist)):null;
+ Playlist IdlePlaylist=>playing==null&&page!=4?((page==8?Selected:null)??book.Lists.FirstOrDefault(x=>x.Id==lastPlaylist)):null;
  void PlayIdle(){
  if(IdlePlaylist is Playlist list){StartQueue(list);return;}
  if(page==8){message="Choose Play beside a playlist.";return;}
@@ -2315,7 +2321,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  var updated=pl with{Items=pl.Items.Concat(additions).ToArray()};Commit(updated);return updated;
  }
  void OpenList(Playlist list){
- selectedList=list?.Id??Guid.Empty;askDelete=renameList=false;dragRow=removeRow=-1;Go(8);
+ playlistProblem="";selectedList=list?.Id??Guid.Empty;askDelete=renameList=false;dragRow=removeRow=-1;Go(8);
  }
  void NewList(){
  var list=Playlist.Empty(Unique(CleanList(listName)));Commit(list);listName="";OpenList(list);
@@ -2395,7 +2401,82 @@ public sealed partial class Plugin:IDalamudPlugin {
  Text(Fit(Song(f)+"   /   "+SongArtist(f)+"   "+(t==null?"":Clock(t.Ms/1000f)),W));
  }finally{ImGui.PopID();}
  }
+ Routine playlistSound;
+ long? playlistStarted;
+ string playlistCueNotice="";
+ void ResetPlaylistTransport(){
+ playlistStarted=null;playlistCueNotice="";RestoreSetWindow();
+ }
+ // XIV owns the actual audio. This clock estimates progress from an accepted Play cue.
+ void PlaylistTransport(long now,Func<bool,bool> send){
+ var list=playlistSound;
+ int total=list.MusicEnd;
+ int at=(int)Math.Clamp(now-(playlistStarted??now),0L,total);
+ int index=list.Locate(at,out int start);
+ string TrackName(int i)=>Song(Resolve(list.Audio[i].Song));
+ if(index<0)Tint("Playlist finished",Mint);
+ else{
+ string title=TrackName(index);
+ Text(Fit($"Track {index+1} / {list.Audio.Length}    "+title,W));Explain(title.Replace("%","%%"));
+ if(index+1<list.Audio.Length){
+ string next=TrackName(index+1);
+ Tint(Fit("Next in "+Clock((start+list.Audio[index].Ms-at)/1000f)+"   /   "+next,W),Mint);
+ Explain(next.Replace("%","%%"));
+ }else Tint("Last track",Mint);
+ }
+ ImGui.ProgressBar(at/(float)total,new V(-1,5*s),"");
+ Text("Estimated   "+Clock(at/1000f)+" / "+Clock(total/1000f));
+ bool running=playlistStarted.HasValue&&at<total;
+ ImGui.BeginDisabled(running);
+ bool play=MainButton("Play",80*s);
+ ImGui.EndDisabled();
+ Same();bool stop=Btn("Stop");
+ Same();if(miniSet){if(Btn("Open playlist"))RestoreSetWindow();}
+ else if(Btn("Mini Player")){ReleaseItem();miniSet=true;}
+ if(play||stop){
+ if(send(play)){playlistStarted=play?now:null;playlistCueNotice="";}
+ else playlistCueNotice=play?"Could not start /beam. Check readiness and try again.":"Could not stop. Try /smirk before restoring.";
+ }
+ if(playlistCueNotice!="")ImGui.TextWrapped(playlistCueNotice);
+ }
+ string playlistProblem="";
+ void ClosePlaylistSound(){
+ ResetPlaylistTransport();playlistSound=null;
+#if SOUNDTRACK_LAB
+ CloseSoundtrack();
+#endif
+ }
+ void SharePlaylist(Playlist list){
+ playlistProblem="";
+ if(playing!=null||PerformanceBusy||runSetup){playlistProblem="Stop playback and sharing before preparing a playlist.";return;}
+ if(list.Items.Length==0){playlistProblem="Add tracks before sharing.";return;}
+ var audio=new List<Clip>();long duration=0;
+ foreach(var item in list.Items){
+ var path=Resolve(item);
+ if(!File.Exists(path)||!tags.TryGetValue(path,out var tag)||tag.Ms<=0){
+ playlistProblem=$"Check track {audio.Count+1} in Music Library and refresh metadata before sharing.";return;}
+ duration+=tag.Ms;
+ if(duration>3600000){playlistProblem="A PlayerSync soundtrack can be up to one hour long.";return;}
+ audio.Add(new Clip(item,tag.Ms){SourceMs=tag.Ms});
+ }
+#if SOUNDTRACK_LAB
+ if(soundPrep==null){playlistProblem="PlayerSync soundtrack preparation is unavailable. Check Penumbra and reload Motif.";return;}
+ if(soundPrep.Busy||soundClock.Active){playlistProblem="Restore the current soundtrack first.";return;}
+ soundConsent=trySilentCue=delayedSound=false;soundError="";
+#endif
+ playlistSound=Routine.New(list.Name) with{Audio=audio.ToArray()};
+ }
  void Playlists(){
+ if(playlistSound!=null){
+ if(Btn("<  Back to playlist")){ClosePlaylistSound();return;}
+ Same();Title(Fit(playlistSound.Name,W*.55f),1.22f);
+ Tint("PlayerSync   /   "+playlistSound.Audio.Length+" tracks   /   "+Stamp(playlistSound.MusicEnd),Mint);
+ ImGui.TextWrapped("One continuous soundtrack in playlist order. Shuffle, repeat and skipping are local only. Confirm listener downloads, then use /beam to start and /smirk to stop before leaving this page.");
+#if SOUNDTRACK_LAB
+ SoundtrackPanel();
+#endif
+ return;
+ }
  if(bookError!=""){ImGui.TextWrapped(bookError);if(Btn("Retry loading playlists"))ReadBook();return;}
  if(Selected is Playlist pl){PlaylistDetail(pl);return;}
  Title("Playlists");ImGui.TextWrapped("Create a music playlist and dance freely. Switch animations whenever you like without interrupting your music.");
@@ -2429,11 +2510,15 @@ public sealed partial class Plugin:IDalamudPlugin {
  void PlaylistDetail(Playlist pl){
  if(Btn("<  Playlists")){OpenList(null);return;}Same();Title(Fit(pl.Name,W*.7f),1.22f);
  Tint(ListTime(pl));Gap(1);
- if(MainButton("Play"))StartQueue(pl);Same();
+ if(MainButton("Play"))StartQueue(pl);JoinRow(170);
+ if(Btn("PlayerSync soundtrack")){SharePlaylist(pl);return;}
+ Explain("Prepare the playlist for paired listeners. Local Play stays private.");
+ JoinRow(95);
  if(Btn("+ Tracks")){ChooseTracks(pl);return;}Same();
  ShuffleControl();
  Same();if(Btn("Repeat: "+Mode))CycleMode();Same();
  if(Btn(pl.Favorite?"Fav +":"Fav"))Commit(pl with{Favorite=!pl.Favorite});
+ if(playlistProblem!="")ImGui.TextWrapped(playlistProblem);
  if(Btn("Rename")){renameText=pl.Name;renameList=true;askDelete=false;}Same();
  if(Btn("Duplicate")){var copy=pl.Copy(Unique(pl.Name[..Math.Min(68,pl.Name.Length)]+" copy"));Commit(copy);OpenList(copy);return;}Same();
  if(Btn("Delete")){askDelete=true;renameList=false;}
@@ -2864,7 +2949,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  }
 
 
- static readonly string[] HomeLines=["Every movement deserves a soundtrack.","Stay Shiny.","Dance like no one is watching.","Be the music.","Art is movement.","Give the chorus a little attitude.","The dance floor is yours.","Find the beat between the steps.","A little improvisation never hurt.","One more song?","Make the last eight counts yours.","Some songs are impossible to sit through."];
+ static readonly string[] HomeLines=["Every movement deserves a soundtrack.","Stay Shiny.","Built from a spark, a song, and a little Ash.","Dance like no one is watching.","Be the music.","Art is movement.","Give the chorus a little attitude.","The dance floor is yours.","Find the beat between the steps.","A little improvisation never hurt.","One more song?","Make the last eight counts yours.","Some songs are impossible to sit through."];
  int greetingIndex=Random.Shared.Next(HomeLines.Length);
  void NextGreeting()=>greetingIndex=(greetingIndex+1+Random.Shared.Next(HomeLines.Length-1))%HomeLines.Length;
  void HomeActions(float w){
@@ -3133,7 +3218,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  if(select&&Btn(edit==null?"<  Movement":"<  Performances"))Go(edit==null?0:3);
  ImGui.SetNextItemWidth(125*s);if(ImGui.BeginCombo("Sort",sort)){foreach(var value in new[]{"Newest","Title","Artist","Album","Duration"})if(ImGui.Selectable(value,sort==value))sort=value;ImGui.EndCombo();}
  Same();ImGui.Checkbox("Favorites",ref favOnly);
- if(!select){Same();ImGui.Checkbox("Free play",ref free);FocusItem("free");if(free)Tint("Play a track to continue through emote changes. Stop to return to live mode.");}
+ if(!select){Same();if(ImGui.Checkbox("Free play",ref free))freeShuffle=false;FocusItem("free");
+ if(free)FreePlayHint();}
  if(!select){if(!adding&&!free)JoinRow(180);if(indexing!=null&&!indexing.IsCompleted)Tint("Reading track details...");else if(Btn("Refresh metadata")){tags.Clear();Tracks();}}
  if(!select){SelectionTools();if(page!=4)return;}
  int count=0;
@@ -3363,15 +3449,25 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  }
  }
 
+ void FreePlayHint(){
+ if(queue==null&&playing?.Id==0){
+ var files=Visible().ToArray();
+ if(files.Length==0){Tint("No matching tracks.");return;}
+ string next=repeat?"Repeating current track":"Next   /   "+Song(LibraryChoice(files,playing.Audio,1,true));
+ Tint(Fit(next,W),Mint);Explain(next.Replace("%","%%"));return;
+ }
+ Tint("Play a track to continue through emote changes. Stop to return to live mode.");
+ }
  bool freeShuffle;
  string[] freeOrder=Array.Empty<string>(),freeSource=Array.Empty<string>();
- string LibraryChoice(string[] visible,string current,int dir){
+ string[] nextCycle;
+ string LibraryChoice(string[] visible,string current,int dir,bool previewNext=false){
  if(!free||!freeShuffle||visible.Length<2){
  int at=Array.IndexOf(visible,current);
  return visible[at<0?0:(at+dir+visible.Length)%visible.Length];
  }
  if(!visible.SequenceEqual(freeSource)){
- freeSource=visible.ToArray();freeOrder=visible.ToArray();
+ nextCycle=null;freeSource=visible.ToArray();freeOrder=visible.ToArray();
  int i=Array.IndexOf(freeOrder,current);
  if(i>=0){(freeOrder[0],freeOrder[i])=(freeOrder[i],freeOrder[0]);Random.Shared.Shuffle(freeOrder.AsSpan(1));}
  else Random.Shared.Shuffle(freeOrder.AsSpan());
@@ -3379,14 +3475,19 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  int index=Array.IndexOf(freeOrder,current);
  if(index<0)return freeOrder[0];
  if(dir>0&&index==freeOrder.Length-1){
- Random.Shared.Shuffle(freeOrder.AsSpan());
- if(freeOrder[0]==current)(freeOrder[0],freeOrder[1])=(freeOrder[1],freeOrder[0]);
+ // A preview at the end of the queue must not reshuffle on every frame.
+ if(nextCycle==null){
+ nextCycle=freeOrder.ToArray();Random.Shared.Shuffle(nextCycle.AsSpan());
+ if(nextCycle[0]==current)(nextCycle[0],nextCycle[1])=(nextCycle[1],nextCycle[0]);
+ }
+ if(previewNext)return nextCycle[0];
+ freeOrder=nextCycle;nextCycle=null;
  return freeOrder[0];
  }
  return freeOrder[(index+dir+freeOrder.Length)%freeOrder.Length];
  }
  void ToggleShuffle(bool library){
- if(library){freeShuffle=!freeShuffle;freeSource=Array.Empty<string>();}
+ if(library){freeShuffle=!freeShuffle;free|=freeShuffle;freeSource=Array.Empty<string>();}
  else{shuffle=!shuffle;queue?.SetShuffle(shuffle);}
  }
  bool PlayerSwitch(string label,string key,bool on,float width,string hint){
@@ -3400,7 +3501,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  }
  void PlaybackModes(float width){
  bool list=queue!=null||IdlePlaylist!=null;
- bool library=!list&&free&&(playing?.Id==0||playing==null&&page!=8);
+ bool library=!list&&(free||page==4)&&(playing?.Id==0||playing==null&&page!=8);
  bool locked=playing?.Id==-1||selectionListen||(playing!=null&&!preview);
  string mode=list?Mode:playing?.Id==-1?"Off":selectionListen?"Trim":locked?"Live":repeat?"One":"Off";
  bool random=library?freeShuffle:shuffle;
@@ -3414,7 +3515,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  library?"Shuffle filtered Free Play tracks":queue!=null?"Shuffle remaining songs in this playlist":"Shuffle the next playlist you start"))ToggleShuffle(library);
  }finally{ImGui.PopStyleVar();}
  }
- void Player(){if(hearing){SetPlayer();return;}if(Listening&&playing==null){AudienceBar(false);return;}
+ void Player(){if(playlistSound!=null){Tint("PlayerSync playlist   /   /beam to start when ready   /   /smirk to stop",Mint);return;}if(hearing){SetPlayer();return;}if(Listening&&playing==null){AudienceBar(false);return;}
  var idle=IdlePlaylist;var m=playing??recent;var p=ImGui.GetCursorScreenPos();float w=W;
  var d=ImGui.GetWindowDrawList();
  float transport=w*.245f;
@@ -5986,6 +6087,9 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  Same();if(Btn("Cancel"))ImGui.CloseCurrentPopup();
  }finally{ImGui.EndPopup();}
  }
+ // Store only timestamps. Resolve each selection against the current draft.
+ int[] nearbyTimes=[];
+ string nearbyLane;
  void SetTimeline(bool reviewOnly=false){
  float width=W-2*s;var p=ImGui.GetCursorScreenPos();var draw=ImGui.GetWindowDrawList();
  int span=Math.Max(1,(int)(work.Length/zoomSet));
@@ -6035,6 +6139,11 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  bool onOutfit=showOutfit&&y>=outfitY&&y<outfitY+36;
  var changes=work.Wardrobe.GroupBy(x=>x.At).ToArray();
  // Only the marker owns a click. Labels leave nearby times available.
+ bool Crowded(string lane,int at,IEnumerable<int> times){
+ nearbyTimes=times.Where(t=>Math.Abs(X(t)-X(at))<=5*s).ToArray();
+ if(nearbyTimes.Length<2)return false;
+ nearbyLane=lane;ImGui.OpenPopup("nearbyCues");return true;
+ }
  float MarkerReach(float room)=>Math.Clamp(room,3*s,6*s);
  float OutfitWidth(int i)=>Math.Max(0,Math.Min(160*s,(i+1<changes.Length?X(changes[i+1].Key):p.X+width)-X(changes[i].Key)-3*s));
  string OutfitLabel(int i)=>changes[i].Count()==1?changes[i].First().Label:changes[i].Count()+" items";
@@ -6057,7 +6166,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(!ImGui.IsMouseDown(ImGuiMouseButton.Left)){
  int from=outfitDrag;outfitDrag=-1;
  if(onOutfit&&timelineHover){
- if(head==from)ImGui.OpenPopup("outfitGroup");
+ if(head==from){if(!Crowded("Wardrobe",from,changes.Select(g=>g.Key)))ImGui.OpenPopup("outfitGroup");}
  else{
  var next=work with{Wardrobe=work.Wardrobe.Select(c=>c.At==from?c with{At=head}:c).OrderBy(c=>c.At).ToArray()};
  if(next.Fits())ApplySet(next);
@@ -6098,7 +6207,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(cueDrag!=null&&ImGui.IsMouseDragging(ImGuiMouseButton.Left))ImGui.SetTooltip("Cue at "+Stamp(head));
  if(cueDrag!=null&&!ImGui.IsMouseDown(ImGuiMouseButton.Left)){
  var old=cueDrag;cueDrag=null;
- if(onStage&&timelineHover){if(head==old.At)EditCue(old,head);else SaveStage(old,old with{At=head});}
+ if(onStage&&timelineHover){if(head==old.At){if(!Crowded("Chat",head,work.Stage.Select(c=>c.At)))EditCue(old,head);}else SaveStage(old,old with{At=head});}
  }}
 
  if(y>=149)y-=extra;
@@ -6140,7 +6249,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  ImGui.SetTooltip("Expression at "+Stamp(head));}
  if(!ImGui.IsMouseDown(ImGuiMouseButton.Left)){
  faceDrag=null;
- if(facePreview==faceStart)openFace=true;
+ if(facePreview==faceStart)openFace=!Crowded("Expression",head,labels.Select(c=>c.Time));
  else MoveFace(b,faceStart,facePreview);
  }}
  }
@@ -6233,7 +6342,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  float w=Math.Max(0,LabelRoom(label,t));
  draw.AddRectFilled(a-Pt(0,14),a+new V(w,14*s),U(0x693a55),5*s);
  draw.AddQuadFilled(a-Pt(0,6),a+Pt(5,0),a+Pt(0,6),a-Pt(5,0),U(Rose));
- if(w>34*s)draw.AddText(a+Pt(9,-10),U(Rose),Fit(GameLabel(face.EmoteId).Split(" #")[0],w-12*s));
+ if(w>34*s)draw.AddText(a+Pt(9,-10),RawU(CueInk(Rose)),Fit(GameLabel(face.EmoteId).Split(" #")[0],w-12*s));
  }
  if(faceDrag==m)draw.AddLine(new V(X(m.At+facePreview),p.Y+149*s),new V(X(m.At+facePreview),p.Y+185*s),U(Rose),3*s);
  if(i==chosen)draw.AddLine(P(m.At,100),P(end,100),U(Violet),3*s);
@@ -6247,7 +6356,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  for(int i=0;i<work.Stage.Length;i++){
  var c=work.Stage[i];float w=ChipWidth(i);var a=new V(X(c.At),p.Y+(cueY+3)*s);
  if(a.X+w<p.X||a.X>p.X+width)continue;
- uint color=U(CueColor(c.Kind));
+ uint color=RawU(CueInk(CueColor(c.Kind)));
  draw.AddLine(a,a+Pt(0,27),color,3*s);
  if(w>29*s)draw.AddText(a+Pt(6,3),color,CueLabel(i,w));
  }
@@ -6257,7 +6366,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  var pos=new V(X(changes[i].Key),p.Y+(outfitY+3)*s);
  draw.AddLine(pos,pos+Pt(0,27),U(Violet),3*s);
  float room=OutfitWidth(i);
- if(room>29*s)draw.AddText(pos+Pt(6,3),U(Violet),Fit(OutfitLabel(i),room-7*s));
+ if(room>29*s)draw.AddText(pos+Pt(6,3),RawU(CueInk(Violet)),Fit(OutfitLabel(i),room-7*s));
  }
  if(work.Marks.Length==0)draw.AddText(p+Pt(8,155+extra),U(Muted),"Markers");
  for(int i=0;i<work.Marks.Length;i++){
@@ -6315,6 +6424,33 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }
 
  }finally{draw.PopClipRect();}
+ if(ImGui.BeginPopup("nearbyCues")){
+ OutfitCue outfit=null;StageCue chat=null;
+ try{
+ Tint("Choose a cue",Mint);
+ foreach(int time in nearbyTimes){
+ bool Pick(string name){
+ string title=Stamp(time)+"   "+name;
+ bool picked=ImGui.Selectable(Fit(title,390*s)+"###near"+time+"-"+name);
+ Explain(title.Replace("%","%%"));return picked;
+ }
+ if(nearbyLane=="Wardrobe"){
+ foreach(var c in work.Wardrobe.Where(c=>c.At==time))if(Pick(c.Label))outfit=c;
+ }else if(nearbyLane=="Chat"){
+ var c=work.Stage.First(c=>c.At==time);
+ if(Pick(c.Line))chat=c;
+ }else{
+ int index=labels.First(c=>c.Time==time).Index;
+ var block=work.Moves[index];int offset=time-block.At;
+ if(Pick(GameLabel(block.Expressions.First(c=>c.OffsetMs==offset).EmoteId))){
+ chosen=index;expressionOffset=offset;head=time;openFace=true;
+ }
+ }
+ }
+ }finally{ImGui.EndPopup();}
+ if(outfit!=null)EditOutfit(outfit,head=outfit.At);
+ if(chat!=null)EditCue(chat,head=chat.At);
+ }
  if(!reviewOnly){CueEditor();OutfitEditor();}
  if(openFace)ImGui.OpenPopup("timelineFace");
  if(ImGui.BeginPopup("timelineFace")){
@@ -8852,10 +8988,12 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  ImGui.SetNextWindowBgAlpha(Math.Clamp(prefs.MiniOpacity,30,100)/100f);
  bool open=true;
  ImGui.SetNextWindowSizeConstraints(Pt(405,0),Pt(405,480));
- bool draw=ImGui.Begin("Motif   /   Set player###MotifSetMini",ref open,(prefs.LockMini?ImGuiWindowFlags.NoMove:ImGuiWindowFlags.None)|ImGuiWindowFlags.AlwaysAutoResize|ImGuiWindowFlags.NoCollapse);
+ bool draw=ImGui.Begin(playlistSound!=null?"Motif   /   PlayerSync playlist###MotifSetMini":"Motif   /   Set player###MotifSetMini",ref open,(prefs.LockMini?ImGuiWindowFlags.NoMove:ImGuiWindowFlags.None)|ImGuiWindowFlags.AlwaysAutoResize|ImGuiWindowFlags.NoCollapse);
  try{if(draw&&open)MiniSetBody();}
  finally{ImGui.End();}
- if(!open){if(hearing)StopMini();RestoreSetWindow();visible=false;}
+ if(!open){
+ if(playlistSound!=null){RestoreSetWindow();return;}
+ if(hearing)StopMini();RestoreSetWindow();visible=false;}
  }
  string NextFace(Sequence run){
  for(int i=Math.Max(0,run.Current);i<run.Cues.Length;i++){
@@ -8890,6 +9028,15 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  return ("Music   /   "+TrimLabel(i),i+1<work.Audio.Length?"Next song in "+(wait/1000f).ToString("0.0")+"s   /   "+TrimLabel(i+1):"Final song");
  }
  void MiniSetBody(){
+ if(playlistSound!=null){
+ Tint(Fit(playlistSound.Name,W),Violet);
+#if SOUNDTRACK_LAB
+ if(soundPrep?.Ready!=true){RestoreSetWindow();return;}
+ PlaylistControls();
+ MiniEffects();
+#endif
+ return;
+ }
 #if SOUNDTRACK_LAB
  FinishNotice();
  if(soundClock.State==PerformanceClock.Stage.Performing){
