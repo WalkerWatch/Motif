@@ -3,24 +3,24 @@
     "Author": "Cilian",
     "Name": "Motif",
     "InternalName": "Motif",
-    "AssemblyVersion": "0.10.0.5",
+    "AssemblyVersion": "0.10.0.6",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
     "Punchline": "Every movement deserves a soundtrack.",
     "Description": "Choreograph dances, build timed sets and share music with an audience in Motif Live. Open /motif to get started. Windows only.",
-    "Changelog": "0.10.0.5 Alpha Drag expressions between dances across songs. Expression labels stay readable at boundaries. Drag a Wardrobe marker to move its changes together. The Cherry Blossom theme is now Yuuki, with the same colours.",
+    "Changelog": "0.10.0.6 Alpha. Share playlists through PlayerSync with a Mini Player. Pick nearby cues by time, shuffle matching tracks in Free Play and see what plays next. Cue text is clearer in Sebastriel and Yuuki.",
     "Tags": [
       "music",
       "dance"
     ],
     "IconUrl": "https://raw.githubusercontent.com/WholeHorizon/Motif/2c8a90790b4b3d03c47838ac95009f2e091f1ff1/icon.png",
     "RepoUrl": "https://github.com/WholeHorizon/Motif",
-    "DownloadLinkInstall": "https://raw.githubusercontent.com/WholeHorizon/Motif/7c1a838d008e04828431aad9cf5f88195afba915/Motif-0.10.0.5.zip",
-    "DownloadLinkUpdate": "https://raw.githubusercontent.com/WholeHorizon/Motif/7c1a838d008e04828431aad9cf5f88195afba915/Motif-0.10.0.5.zip",
-    "DownloadLinkTesting": "https://raw.githubusercontent.com/WholeHorizon/Motif/7c1a838d008e04828431aad9cf5f88195afba915/Motif-0.10.0.5.zip",
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/WholeHorizon/Motif/5d50e7fe5bf89689f7bad0beb9a8efb0a60db3aa/Motif-0.10.0.6.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/WholeHorizon/Motif/5d50e7fe5bf89689f7bad0beb9a8efb0a60db3aa/Motif-0.10.0.6.zip",
+    "DownloadLinkTesting": "https://raw.githubusercontent.com/WholeHorizon/Motif/5d50e7fe5bf89689f7bad0beb9a8efb0a60db3aa/Motif-0.10.0.6.zip",
     "IsHide": false,
     "IsTestingExclusive": false,
-    "LastUpdate": "1798254097",
+    "LastUpdate": "1798299782",
     "DownloadCount": 0
   }
 ]
