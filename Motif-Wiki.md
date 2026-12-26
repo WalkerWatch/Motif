@@ -1,6 +1,6 @@
 # Motif user guide
 
-**0.10.0.6 · Alpha · By Cilian**
+**0.11.0 · Alpha · By Cilian**
 
 Under **Settings > Appearance**, mix Harmony (full sidebar), Studio (compact navigation and timeline preview) or Gallery (top navigation and set covers) with any of ten colour themes. Toggle Light mode or Compact spacing independently. Studio here changes the workspace, leaving Guided and Studio editing choices alone. The Sebastriel theme keeps the warm colours of Golden Hour. For deep hunter green, select Inara Edition with Light mode off. Choose Auto, Top or Sidebar independently under Navigation. Top navigation fits on one row and uses icons with hover labels in narrow windows. The sliders icon beside volume opens loop and shuffle. Use the sidebar arrow to switch between labels and icons. Hover over an icon for its name. The colour dots on Home offer five shortcuts. Restore appearance defaults returns to Harmony and Motif Classic.
 
@@ -26,7 +26,7 @@ On Home, expand **Your first set** for a short walkthrough. **Continue editing**
 
 1. Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.
 2. For a manual development build, extract the **plugin ZIP** into a dedicated folder. Keep the files together. Add the extracted `Motif.dll` to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.
-3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.10.0.6. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
+3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.11.0. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
 4. Before changing versions, [back up your library](#backup-and-recovery). If you use a manual build, keep the last working folder until you verify the new one.
 
 ### Choose what you need
@@ -204,6 +204,16 @@ Hiding affects browsing in Motif, including the movement pickers in Sets. It lea
 
 ## Motif Sets
 
+### Share a routine
+
+In **Motif Sets**, choose **Export** beside **Run set**. Choose whether to include notes, then click **Export .motif**. Edit the suggested filename and choose a location. Existing files are protected, so use a new filename for each revision. In the editor, **More > Export .motif** includes your latest edits. Review the routine first. Song filenames, movement names, markers, performance text and Wardrobe references are visible in the file. Set notes are optional. Music, mods and studio notes stay local.
+
+In Motif Sets, choose **Import .motif**. Review **Songs**, **Movements**, **Wardrobe** and **Cues** separately. A check means matched and an exclamation mark means a local match is needed. Hover over a matched filename for its library path. Use **Match** and type part of a name to narrow the list. Check track lengths and rehearse replacement movements. Choose whether to bring over performance and Wardrobe cues. **Open as new set** creates an editable draft. Save it under a name you recognise.
+
+### Keep notes
+
+Open **Set notes** from the editor or Mini Player. Save the set in Studio to keep changes. For reminders across routines, open **Studio notes** from the Motif Sets list and choose **Save studio notes**. Both notebooks are stored in your local sets data.
+
 Quick Motif Set counts distinct eligible emotes, grouping variants on the same emote. A minimum can require extra file checks during generation. Motif remembers the settings from a successful generation. **Regenerate dances** changes only the choreography of a music draft, preserving song order and trims.
 
 ### Build a Quick Motif Set
@@ -224,7 +234,7 @@ Small libraries can repeat. Quick sets use fixed durations at normal speed, favo
 
 Open **Motif Sets**. If an editor is open, use **< Sets** to return to the list. Each card shows the total duration, track and movement counts, speed keys and the next scheduled appearance. The upper teal strip shows songs. Violet blocks below show when movements start and end. Gaps between blocks can hold the last dance.
 
-Search by set name or check **Upcoming shows only** to put your next appearance first. Each set appears once, even with several bookings. Choose **Open set** to edit or **Schedule** to book a show. Use **Show all sets** if a search returns no results.
+Search by set name or check **Upcoming shows only** to put your next appearance first. Each set appears once, even with several bookings. Choose **Edit** to make changes, **Run set** to prepare a performance or **Schedule** to book a show. Use **Show all sets** if a search returns no results.
 
 ### Delete a saved set
 
@@ -811,6 +821,8 @@ In the development build, a damaged playlist or set catalog locks changes to tha
 ## Troubleshooting
 
 ### Share a diagnostic report
+
+A PlayerSync warning about a local redraw during playback means shared audio may have been interrupted. Check whether the music continued. For comparison, repeat the same routine with the same starting outfit and change just one effect, such as animated glow. A redraw alone cannot confirm sound loss.
 
 1. After the problem, open **Settings > Support > Diagnostics** before reloading Motif. If you're already on the page, choose **Refresh preview**.
 2. Review the snapshot. Each line identifies the run, elapsed time since opening Run Set, timeline position, severity and action. A request alone does not confirm that the game or another player received it.

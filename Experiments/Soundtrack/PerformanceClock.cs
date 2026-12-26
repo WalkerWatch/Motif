@@ -43,6 +43,9 @@ sealed class PerformanceClock {
     public long Deadline{get;private set;}
     public bool Active=>State is Stage.Dressing or Stage.Counting or Stage.Performing;
     public bool LocalRedraw(int index)=>index==0&&Active;
+    public string RedrawMessage=>State==Stage.Performing
+        ? "Local redraw during Performing. Shared audio may have stopped. Check sound and compare outfit effects with and without animated glow. Playback unconfirmed."
+        : "Local redraw during "+State+" (audio unconfirmed)";
     public int Remaining(long now)=>(int)Math.Clamp(Deadline-now,0,DelayMs);
     public bool Dress(long now){
         if(State!=Stage.Idle||Checking(now))return false;

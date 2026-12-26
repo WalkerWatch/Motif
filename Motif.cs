@@ -23,7 +23,7 @@ using Dalamud.Plugin.Services;
 using Dalamud.Game.Command;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-[assembly:System.Reflection.AssemblyVersion("0.10.0.6")]
+[assembly:System.Reflection.AssemblyVersion("0.11.0.0")]
 namespace Motif;
 // Scan results describe a file and its targets. Multiple race variants may refer to one physical file.
 // Keep per-user edits in MovementLink so a rescan cannot erase a nickname or explicit ID.
@@ -1461,7 +1461,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  message="Folder selected. Choose Save and scan to index it.";
  }
  bool askNewSet,quickChoice;
- bool DirtySet=>work!=null&&(work!=baseline||workName!=baseline.Name);
+ bool DirtySet=>work!=null&&(work!=baseline||workName!=baseline.Name||workNotes!=baseline.Notes);
  bool CreateSetDraft(bool discard=false){
  if(setError!=""){message=setError;return false;}
  if(!discard&&DirtySet){askNewSet=true;return false;}
@@ -1829,6 +1829,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  string settingsTab="Appearance";
  bool announceUpdate,showChangelog;
  static readonly (string Title,string Detail)[] Releases=[
+ ("0.11.0   /   Portable routines and notes","Share .motif routines, review local matches and open a new copy. Keep set notes handy in the Mini Player and private studio notes in Motif Sets. Tour sharing from Motif Sets. Diagnostics flag possible soundtrack interruptions after a local redraw."),
  ("0.10.0.6   /   Shared playlists and timeline cues","Share playlists through PlayerSync with a Mini Player. Pick nearby cues by time, shuffle matching tracks in Free Play and see what plays next. Cue text is clearer in Sebastriel and Yuuki."),
  ("0.10.0.5   /   Timeline editing","Drag expressions between dances across songs. Expression labels stay readable at boundaries. Drag a Wardrobe marker to move its changes together. The Cherry Blossom theme is now Yuuki, with the same colours."),
  ("0.10.0.4   /   Settings and release notes","Settings now has five tabs. Find tours and the changelog under Help & Updates, and backups and diagnostics under Support. Home shows these notes once per new version. Golden Hour is now called Sebastriel, with the same colours."),
@@ -1871,9 +1872,9 @@ public sealed partial class Plugin:IDalamudPlugin {
  new("nav8","Build a queue","Use Add to playlist on a track, then open Playlists to arrange the order.")],
  [11]=[new("scan","Refresh your packs","Rescan after changing your Penumbra mods. Open a movement to check its emote link or add notes."),new("standard","Dance without a pack","Browse standard emotes here. Right-clicking a mod movement offers an in-game test that others may see."),new("packs","Explore a pack","Expand a pack to compare its dance options. Select one to edit its name, favorites or notes."),
  new("nav5","Missing a movement?","Check your Penumbra mods folder in Settings, save it and scan again.")],
- [10]=[new("quick","Start with a draft","Quick Motif Set can build a routine for your music or a live DJ. Save the draft before performing."),new("newSet","Arrange it yourself","Choose New set to place songs and movements yourself. Add cues on the timeline, then rehearse from Review."),new("setSearch","Find a routine","Search by set name. Open a saved routine to take a separate tour of the timeline."),
+ [10]=[new("quick","Start with a draft","Quick Motif Set can build a routine for your music or a live DJ. Save the draft before performing."),new("newSet","Arrange it yourself","Choose New set to place songs and movements yourself. Add cues on the timeline, then rehearse from Review."),new("importSet","Bring in a shared set","Choose Import .motif and review Songs, Movements, Wardrobe and Cues. Match missing items locally. Open as new set creates a separate draft."),new("exportSet","Share your choreography","Choose Export beside Run set on a saved routine. Notes are optional. Check chat and Wardrobe cues before saving the file. Music and mods stay local."),new("setSearch","Find a routine","Search by set name. Open a saved routine to take a separate tour of the timeline."),
  new("nav6","Book a show","After saving a set, pick a date on Home and choose + Booking to schedule it.")],
- [14]=[new("setName","Shape your routine","Use the timeline to line up songs and dances. Right-click a song to trim it. Click a cue lane to add chat or wardrobe changes."),new("run","Check the show","Choose Run set from Review or Studio. Dance Only skips the set music. For shared sound, prepare the soundtrack and allow time for listener downloads."),new("run","Give the audience time","Soundcheck can preload dances in either mode. Check the Sound Effects volume for shared music and wait for the countdown before the first beat."),new("moreSet","Tailor your timeline","Open More to hide empty lanes or schedule a saved routine."),
+ [14]=[new("setName","Shape your routine","Use the timeline to line up songs and dances. Right-click a song to trim it. Click a cue lane to add chat or wardrobe changes."),new("run","Check the show","Choose Run set from Review or Studio. Dance Only skips the set music. For shared sound, prepare the soundtrack and allow time for listener downloads."),new("run","Give the audience time","Soundcheck can preload dances in either mode. Check the Sound Effects volume for shared music and wait for the countdown before the first beat."),new("moreSet","Export your latest edits","Choose More, then Export .motif to share this draft. Include set notes only if you want to share them. Pick a new filename for each revision."),new("moreSet","Tailor your timeline","Open More to hide empty lanes or schedule a saved routine."),
  new("nav5","Switch editing layouts","Guided walks through Music, Movements and Review. Studio keeps the editing tools together. Both use the same draft.")],
  [15]=[new("runRehearse","Try the timing","Rehearse follows your cues locally without performing dances. Check the start time before you begin."),new("runShare","Choose who sees the show","Select a sharing mode and review permissions. Check the dance readiness list before performing."),new("closeRun","Adjust your start","Close Run Set to move the playhead or edit cues. Reopen Run Set to review the new timing.")],
  [16]=[new("only","Dance only","Choose this for a live DJ or external audio. The set keeps its timing. Dance mods may still have their own music."),new("music","Dance + music","Add a song to the set to enable shared music. PlayerSync shares your prepared soundtrack with eligible listeners. Choose a mode after this tour for its next steps."),new("closeRun","Check the starting point","Close Run Set and move the playhead to change the start. Add a track in the editor if Dance + music is unavailable.")],
@@ -5661,6 +5662,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  // can still contain future cues after all audio has ended.
  public sealed record Routine(Guid Id,string Name,Clip[] Audio,Move[] Moves,CuePoint[] Marks){ public OutfitCue[] Wardrobe{get;init;}=[]; public StageCue[] Stage{get;init;}=[]; public BeatGrid Grid{get;init;} public SpeedKey[] Speeds{get;init;}=[];
  [System.Text.Json.Serialization.JsonIgnore]public int MusicEnd=>Audio.Sum(c=>c.Ms);
+ public string Notes{get;init;}="";
  public bool DanceOnly{get;init;}
  [System.Text.Json.Serialization.JsonIgnore]public bool NoSong=>DanceOnly&&Audio.Length==0;
  [System.Text.Json.Serialization.JsonIgnore]public int Length{
@@ -5689,7 +5691,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  return mark?.At??t;
  }
  }
- public sealed record SetCatalog(int Version,Routine[] Sets){ public Booking[] Bookings {get;init;}=[];
+ public sealed record SetCatalog(int Version,Routine[] Sets){ public Booking[] Bookings {get;init;}=[]; public string StudioNotes{get;init;}="";
  public static SetCatalog Read(string path)=>new CatalogFile().Load(path,Parse,new SetCatalog(1,[]));
  internal static SetCatalog Parse(string text){
  var data=JsonSerializer.Deserialize<SetCatalog>(text);
@@ -5713,13 +5715,13 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  string feedback="";
  void ReadSets(){
  setsPath=Path.Combine(Path.GetDirectoryName(home),"sets.json");
- try{catalog=routineFile.Load(setsPath,SetCatalog.Parse,new SetCatalog(1,[]),setError!="");setError="";}catch(Exception e){setError="Sets locked to protect unreadable data. "+e.Message;}
+ try{catalog=routineFile.Load(setsPath,SetCatalog.Parse,new SetCatalog(1,[]),setError!="");scratch=catalog.StudioNotes;setError="";}catch(Exception e){setError="Sets locked to protect unreadable data. "+e.Message;}
  }
  int SetUses(string f)=>setError!=""?1:catalog.Sets.Append(work).Where(x=>x!=null).Distinct().Count(x=>x.Audio.Any(c=>Management.SameFile(Resolve(c.Song),f)));
  void EndSetAudio(){if(hearing){blocked=live;Stop();}}
  void OpenSet(Routine next){wardrobeConsent=false;packReturn="";if(runSetup)CancelRunSetup();studioReview=false;cueDrag=cueOriginal=null;cueConsent=false;faceDrag=null;outfitDrag=-1;quickOpen=false;quickDraft=null;warnDraft=null;listDelete=Guid.Empty;gapOffer=null;timingTools=false;StopCut();cutIndex=-1;speedEdit=keyDragging=false;guideStep=next!=null&&(next.Length>0||next.NoSong)?1:0;rack=next!=null&&guideStep==0;moveShelf=mapShelf=false;ReleaseItem();
  EndSetAudio();work=next;baseline=catalog.Sets.FirstOrDefault(x=>x.Id==next?.Id);
- workName=next?.Name??"";head=windowStart=0;zoomSet=1;past.Clear();future.Clear();chosen=markIndex=-1;ghost=null;
+ setPad=includeNotes=false;workNotes=next?.Notes??"";workName=next?.Name??"";head=windowStart=0;zoomSet=1;past.Clear();future.Clear();chosen=markIndex=-1;ghost=null;
  confirmExit=confirmRemove=false;feedback=markerName=trackFilter="";
  }
  static string SilentWarning(Routine r)=>r.MusicEnd==0?"No music. Dance time: "+Stamp(r.Length):"Music ends at "+Stamp(r.MusicEnd)+". Dancing without music for "+Stamp(r.SilentMs)+".";
@@ -5741,8 +5743,8 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  warnDraft=null;
  string name=workName.Trim();
  if(!remove&&name==""){feedback="Name your set before saving.";return;}
- var updated=work with{Id=copy?Guid.NewGuid():work.Id,Name=copy?name+" copy":name};
- var data=new SetCatalog(1,catalog.Sets.Where(x=>x.Id!=updated.Id).Concat(remove?Array.Empty<Routine>():new[]{updated}).ToArray()){Bookings=remove?catalog.Bookings.Where(b=>b.SetId!=updated.Id).ToArray():catalog.Bookings};
+ var updated=work with{Notes=workNotes,Id=copy?Guid.NewGuid():work.Id,Name=copy?name+" copy":name};
+ var data=new SetCatalog(1,catalog.Sets.Where(x=>x.Id!=updated.Id).Concat(remove?Array.Empty<Routine>():new[]{updated}).ToArray()){StudioNotes=catalog.StudioNotes,Bookings=remove?catalog.Bookings.Where(b=>b.SetId!=updated.Id).ToArray():catalog.Bookings};
  try{routineFile.Save(setsPath,data,SetCatalog.Parse);}catch(Exception e){feedback="Save failed. "+e.Message;return;}
  catalog=data;
  if(remove){OpenSet(null);return;}
@@ -7402,7 +7404,12 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  string songs=item.Audio.Length==0?"No music":item.Audio.Length==1?"1 track":item.Audio.Length+" tracks";
  Tint(Fit($"{Clock(item.Length/1000f)}    /    {songs}    /    {item.Moves.Length} movement{(item.Moves.Length==1?"":"s")}    /    {item.Speeds.Length} speed key{(item.Speeds.Length==1?"":"s")}",width));
  Gap(1);MiniTimeline(item);Gap(2);
- if(MainButton("Open set",108*s)){listDelete=Guid.Empty;OpenSet(item);opened=true;}
+ if(MainButton("Edit",76*s)){listDelete=Guid.Empty;OpenSet(item);opened=true;}
+ Same();if(Btn("Run set")){OpenSet(item);OpenRunSetup();opened=true;}
+ Same();if(Btn("Export")){includeNotes=false;ImGui.OpenPopup("exportSet");}if(focusMax==V.Zero)FocusItem("exportSet");
+ if(ImGui.BeginPopup("exportSet")){
+ try{ImGui.TextUnformatted(item.Name);ExportOptions(item);}finally{ImGui.EndPopup();}
+ }
  Same();if(Btn("Schedule")){listDelete=Guid.Empty;EditBooking(item.Id);}
  Same();if(width>340*s)ImGui.SetCursorPosX(ImGui.GetCursorPosX()+Math.Max(0,W-82*s));
  if(Btn("Delete")){listDelete=item.Id;listIssue="";}
@@ -7615,6 +7622,204 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  ImGui.TextWrapped("Nothing is saved yet. Open the editor to adjust timing, rehearse and save.");
  foreach(var m in result.Moves.Take(5))Tint(Fit(Stamp(m.At)+"   "+m.Name,W-6*s));
  }
+ string workNotes="",scratch="",noteStatus="";
+ bool setPad,studioPad,includeNotes;
+ void DrawPads(){
+ if(setPad)Pad(true,ref setPad,ref workNotes);
+ if(studioPad)Pad(false,ref studioPad,ref scratch);
+ }
+ void Pad(bool local,ref bool open,ref string body){
+ ImGui.SetNextWindowSize(Pt(440,315),ImGuiCond.FirstUseEver);
+ bool show=ImGui.Begin(local?"Motif   /   Set notes":"Motif   /   Studio notes",ref open,ImGuiWindowFlags.None);
+ try{if(show)PadBody(local,ref body);}finally{ImGui.End();}
+ }
+ void PadBody(bool local,ref string body){
+ if(local){
+ ImGui.TextUnformatted(workName);
+ ImGui.TextWrapped("Save the set in Studio to keep edits. Sharing notes is optional.");
+ }else{
+ if(Btn("Save studio notes")){
+ try{
+ if(setError!="")throw new IOException(setError);
+ var next=catalog with{StudioNotes=body};
+ routineFile.Save(setsPath,next,SetCatalog.Parse);catalog=next;noteStatus="Saved locally.";
+ }catch(Exception e){noteStatus="Save failed. "+e.Message;}
+ }
+ Same();ImGui.TextUnformatted(body!=catalog.StudioNotes?"Unsaved changes":"Private to this studio");
+ ImGui.TextWrapped(noteStatus);
+ }
+ ImGui.InputTextMultiline("##notepad",ref body,32768,new V(-1,-1));
+ }
+ // Portable sets contain labels and timing only. Resolve all references from local libraries.
+ sealed record Portable(int Format,Routine Set);
+ static readonly JsonSerializerOptions portableJson=new(){IgnoreReadOnlyProperties=true};
+ const int ShareLimit=1048576;
+ static Routine CheckPortable(Routine set){
+ if(!set.Valid()||set.Length>86400000||set.Notes.Length>32767||set.Grid is {Valid:false}
+ ||set.Moves.Any(m=>m.Id>65535||m.Range?.Fits(m.LoopMs)==false||m.Expressions.Any(e=>e.OffsetMs<0||e.OffsetMs>=m.Length||e.EmoteId is <=0 or >65535)))
+ throw new InvalidDataException("Invalid routine or cue timing.");
+ return set;
+ }
+ static byte[] ShareBytes(Routine source,bool notes){
+ var clean=source with{Name=source.Name.Trim(),Notes=notes?source.Notes:"",
+ Audio=source.Audio.Select(c=>c with{Song=c.Song with{RelativeFile=Path.GetFileName(c.Song.RelativeFile)}}).ToArray(),
+ Moves=source.Moves.Select(m=>m with{SourceKey=string.IsNullOrEmpty(m.SourceKey)?"":"mod"}).ToArray()};
+ var bytes=JsonSerializer.SerializeToUtf8Bytes(new Portable(1,CheckPortable(clean)),portableJson);
+ if(bytes.Length>ShareLimit)throw new InvalidDataException("Set exceeds 1 MiB.");
+ return bytes;
+ }
+ void ExportOptions(Routine source){
+ ImGui.TextWrapped("Includes song filenames, movement names, markers, chat and Wardrobe cues. No media or mods.");
+ ImGui.Checkbox("Include set notes",ref includeNotes);
+ if(!Btn("Export .motif"))return;
+ try{
+ var bytes=ShareBytes(source,includeNotes);
+ string name=string.Join("_",source.Name.Split(Path.GetInvalidFileNameChars())).Trim().TrimEnd('.');
+ if(name.Length==0)name="Motif Set";
+ if(!name.EndsWith(".motif",StringComparison.OrdinalIgnoreCase))name+=".motif";
+ picker.SaveFileDialog("Save portable set","Motif{.motif}",name,".motif",(ok,path)=>{
+ if(!ok)return;
+ try{
+ if(!path.EndsWith(".motif",StringComparison.OrdinalIgnoreCase))path+=".motif";
+ using(var output=new FileStream(path,FileMode.CreateNew))output.Write(bytes);
+ feedback=shareStatus="Exported to "+path;
+ }catch(Exception e){feedback=shareStatus="Export failed. "+e.Message;}
+ });
+ }catch(Exception e){feedback=shareStatus="Export failed. "+e.Message;}
+ includeNotes=false;ImGui.CloseCurrentPopup();
+ }
+ sealed record LocalChoice(string Label,string Key,int Id=0,int Loop=0);
+ sealed class MatchRow(string label,LocalChoice[] options,Func<LocalChoice,bool> matches){
+ public string Label=label;
+ public LocalChoice[] Options=options;
+ public LocalChoice Pick=options.Where(matches).Take(2).ToArray() is [var only]?only:null;
+ }
+ sealed class ShareReview(Routine set,string revision){
+ public Routine Set=set;
+ public string Revision=revision;
+ public Dictionary<string,MatchRow> Rows=new();
+ public int Area,Editing=-1;
+ public string Search="";
+ public bool Chat,Outfits;
+ }
+ ShareReview review;
+ string shareStatus="";
+ static string MoveRef(Move m)=>$"Movement / {m.Id} / {m.SourceKey} / {m.Name}";
+ void LoadPortable(bool ok,string file){
+ if(!ok)return;
+ review=null;shareStatus="";
+ try{
+ using var input=File.OpenRead(file);
+ if(input.Length>ShareLimit)throw new InvalidDataException("File exceeds 1 MiB.");
+ byte[] bytes=new byte[input.Length];input.ReadExactly(bytes);
+ var package=JsonSerializer.Deserialize<Portable>(bytes,portableJson);
+ if(package.Format!=1)throw new InvalidDataException("Unsupported .motif version.");
+ var set=CheckPortable(package.Set);
+ var page=new ShareReview(set,Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes))[..12]);
+ var songs=tracks.Select(f=>new LocalChoice(Path.GetRelativePath(home,f),Path.GetFileName(f))).ToArray();
+ foreach(var clip in set.Audio){
+ string name=clip.Song.RelativeFile;
+ page.Rows.TryAdd("Music / "+name,new(name,songs,x=>StringComparer.OrdinalIgnoreCase.Equals(name,x.Key)));
+ }
+ var moves=Standards().Select(x=>new LocalChoice(x.Name,"",x.Id)).Concat(
+ LibraryItems().Where(x=>EffectiveId(x) is >0 and <=65535).Select(x=>new LocalChoice(DisplayMovement(x),x.Key,EffectiveId(x),LoopMillis(QuickSeconds(x))))).ToArray();
+ foreach(var m in set.Moves){
+ bool standard=m.SourceKey=="";
+ page.Rows.TryAdd(MoveRef(m),new(m.Name,moves,x=>x.Id==m.Id&&(standard?x.Key=="":x.Key!=""&&x.Label==m.Name)));
+ }
+ var designs=ReadDesigns().Select(x=>new LocalChoice(x.Value,x.Key.ToString())).ToArray();
+ foreach(var cue in set.Wardrobe.Where(c=>c.Design!=Guid.Empty)){
+ page.Rows.TryAdd("Design / "+cue.Name,new(cue.Name,designs,x=>x.Label==cue.Name));
+ }
+ review=page;
+ }catch(Exception e){shareStatus="Cannot open set. "+e.Message;}
+ }
+ Routine LocalDraft(ShareReview page){
+ var original=page.Set;
+ return CheckPortable(original with{Id=Guid.NewGuid(),
+ Audio=original.Audio.Select(c=>c with{Song=new(Guid.NewGuid(),page.Rows["Music / "+c.Song.RelativeFile].Pick.Label)}).ToArray(),
+ Moves=original.Moves.Select(m=>{
+ var choice=page.Rows[MoveRef(m)].Pick;
+ var linked=m with{SourceKey=choice.Key};
+ if(m.Id==choice.Id&&(choice.Key==""||choice.Label==m.Name))return linked;
+ return linked with{Id=choice.Id,Name=choice.Label,Range=null,LoopMs=choice.Loop,Timing=TimingMode.Fixed};
+ }).ToArray(),
+ Stage=page.Chat?original.Stage:[],
+ Wardrobe=page.Outfits?original.Wardrobe.Select(c=>c.Design==Guid.Empty?c:c with{Design=Guid.Parse(page.Rows["Design / "+c.Name].Pick.Key),Name=page.Rows["Design / "+c.Name].Pick.Label}).ToArray():[]});
+ }
+ static int ImportArea(string key)=>key.StartsWith("Music / ")?0:key.StartsWith("Movement / ")?1:2;
+ static string ChoiceTitle(int area,LocalChoice choice)=>area==0?Path.GetFileName(choice.Label):choice.Label;
+ void MatchStatus(bool missing,string text){
+ var d=ImGui.GetWindowDrawList();var p=ImGui.GetCursorScreenPos()+Pt(9,9);
+ uint color=missing?Amber:Mint;
+ d.AddCircleFilled(p,8*s,U(color));
+ if(missing){
+ d.AddLine(p-Pt(0,5),p+Pt(0,1),U(Ink),2*s);
+ d.AddCircleFilled(p+Pt(0,4),1.2f*s,U(Ink));
+ }else{
+ d.AddLine(p-Pt(4,0),p+Pt(-1,3),U(Ink),2*s);
+ d.AddLine(p+Pt(-1,3),p+Pt(4,-3),U(Ink),2*s);
+ }
+ ImGui.Dummy(Pt(18,18));Same();Tint(text,color);
+ }
+ void ImportPanel(){
+ var page=review;var set=page.Set;
+ Title("Review shared set");
+ ImGui.TextUnformatted(set.Name+"   /   Revision "+page.Revision);
+ var groups=page.Rows.ToLookup(x=>ImportArea(x.Key),x=>x.Value);
+ int Missing(int area)=>groups[area].Count(x=>x.Pick==null);
+ int missing=Missing(0)+Missing(1)+(page.Outfits?Missing(2):0);
+ MatchStatus(missing>0,missing>0?$"Still to match    Songs {Missing(0)}    Movements {Missing(1)}    Designs {(page.Outfits?Missing(2):0)}":"Ready to open as a separate draft");
+ if(missing==0&&Btn("Open as new set")){OpenSet(LocalDraft(page));review=null;return;}
+ if(missing==0)Same();
+ if(Btn("Cancel import")){review=null;return;}
+ Gap(5);
+ Tint("Wardrobe "+(page.Outfits?"included":"off")+"     /     Performance cues "+(page.Chat?"included":"off"));
+ string[] tabs=[$"Songs ({groups[0].Count()})",$"Movements ({groups[1].Count()})",$"Wardrobe ({set.Wardrobe.Length})",$"Cues ({set.Stage.Length})"];
+ float width=(W-3*ImGui.GetStyle().ItemSpacing.X)/4;
+ for(int t=0;t<4;t++){
+ if(t>0)Same();
+ if(ToolTab(tabs[t],page.Area==t,width)){page.Area=t;page.Editing=-1;}
+ }
+ Gap(5);
+ if(page.Area==3){
+ ImGui.Checkbox("Include performance cues",ref page.Chat);
+ foreach(var c in set.Stage)ImGui.TextWrapped((Stamp(c.At)+"   "+c.Line).Replace("%","%%"));
+ return;
+ }
+ if(page.Area==2){
+ ImGui.Checkbox("Include Wardrobe",ref page.Outfits);
+ foreach(var c in set.Wardrobe)ImGui.TextUnformatted(Stamp(c.At)+"   "+c.Label);
+ if(!page.Outfits)return;
+ }else ImGui.TextWrapped(page.Area==0?"Check that your songs match the original lengths.":"Replacement dances keep the block length and reset source trimming.");
+ int i=0;
+ foreach(var row in groups[page.Area]){
+ ImGui.Separator();
+ bool pending=row.Pick==null;
+ MatchStatus(pending,Fit(row.Label,W-40*s));Explain(row.Label.Replace("%","%%"));
+ if(Btn("Match##"+i)){page.Editing=i;page.Search="";}
+ Same();
+ if(pending)Tint("Needs a local match",Amber);
+ else{
+ string label=ChoiceTitle(page.Area,row.Pick);
+ Text(Fit(label==row.Label?"Matched":"Matched to "+label,W-6*s));Explain(row.Pick.Label.Replace("%","%%"));
+ }
+ if(page.Editing==i){
+ ImGui.InputTextWithHint("##match","Search local library",ref page.Search,128);
+ Same();if(Btn("Close matches"))page.Editing=-1;
+ Box("localMatches"+i,0,182*s,()=>{
+ int j=0;
+ foreach(var x in row.Options.Where(x=>x.Label.Contains(page.Search,StringComparison.OrdinalIgnoreCase)).Take(30)){
+ if(Btn("Use##choice"+j++)){row.Pick=x;page.Editing=-1;}
+ Same();Text(Fit(ChoiceTitle(page.Area,x),W-6*s));Explain(x.Label.Replace("%","%%"));
+ }
+ if(j==0)Tint("No matches. Try another name or check your library.");
+ },PanelBg,true);
+ }
+ i++;
+ }
+ }
+ void NotesButton(){if(Btn("Set notes"))setPad=true;}
  void SetPage(){timelineHover=false;
  if(packReturn!="")PackReturnNotice();
  if(wardrobeNotice!=""&&sequence==null){
@@ -7627,6 +7832,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(runSetup){RunSetupPanel();return;}if(labPhase>=20){PackPanel();return;}if(PairMode&&!pairLive){PairPanel();return;}if(pairLive){Tint("EMOTE REPLACEMENTS   /   LIVE",Mint);Same();if(Btn("Stop and restore")){RestoreLab("Stopped.");return;}SlotStatus($"A   {pendingPair.First.Name} {pendingPair.First.Id}",beeA,slotsVerifiedA);ShowHosts();SetTimelineReadOnly();return;}
  if(setError!=""){ImGui.TextWrapped(setError);if(Btn("Retry loading sets"))ReadSets();return;}
  if(work==null){
+ if(review!=null){ImportPanel();return;}
  Title("Motif Sets");
  if(quickOpen){QuickPanel();return;}
  ImGui.TextWrapped("Build a routine one movement at a time. Add a soundtrack or dance to the room, then schedule your show.");
@@ -7635,6 +7841,9 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  JoinRow(196);
  if(StudioAction("Quick Motif Set",196,true)){BeginQuick();return;}FocusItem("quick");
  Explain("Choose a duration and get an editable routine with or without music.");
+ JoinRow(160);if(Btn("Studio notes"))studioPad=true;
+ JoinRow(155);if(Btn("Import .motif"))picker.OpenFileDialog("Review shared set","Motif{.motif}",LoadPortable);FocusItem("importSet");
+ ImGui.TextWrapped(shareStatus.Replace("%","%%"));
  if(catalog.Sets.Length==0){
  Gap(12);Box("firstRoutine",0,128*s,()=>{
  Tint("YOUR FIRST SET",Mint);Title("Start with a song or a dance",1.15f);
@@ -7664,8 +7873,9 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }
  if(cutIndex>=0){CutPanel();return;} bool dirty=DirtySet;
  if(Btn("< Sets")){warnDraft=null;if(!dirty){OpenSet(null);return;}confirmExit=true;confirmRemove=false;}
- Same();ImGui.SetNextItemWidth(Math.Clamp(W-330*s,90*s,620*s));ImGui.InputText("##setname",ref workName,90);FocusItem("setName");
- Same();if(Btn(dirty?"Save *###saveSet":"Save###saveSet")){StoreSet();confirmExit=false;} Same();if(Btn("More")){warnDraft=null;ImGui.OpenPopup("setActions");}FocusItem("moreSet");if(ImGui.BeginPopup("setActions")){try{bool hide=prefs.HideEmptyCues;
+ Same();ImGui.SetNextItemWidth(Math.Clamp(W-455*s,90*s,620*s));ImGui.InputText("##setname",ref workName,90);FocusItem("setName");
+ Same();if(Btn(dirty?"Save *###saveSet":"Save###saveSet")){StoreSet();confirmExit=false;} Same();NotesButton();Same();if(Btn("More")){includeNotes=false;warnDraft=null;ImGui.OpenPopup("setActions");}FocusItem("moreSet");if(ImGui.BeginPopup("setActions")){try{bool hide=prefs.HideEmptyCues;
+ ExportOptions(work with{Name=workName,Notes=workNotes});
  if(ImGui.Checkbox("Hide empty chat cue lane",ref hide)){prefs.HideEmptyCues=hide;SavePrefs();}
  bool hideWardrobe=prefs.HideEmptyWardrobe;
  if(ImGui.Checkbox("Hide empty Wardrobe lane",ref hideWardrobe)){prefs.HideEmptyWardrobe=hideWardrobe;SavePrefs();}
@@ -7683,7 +7893,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }
  if(ConfirmSilent("editor"))StoreSet(confirmed:true);
  if(ConfirmSilent("duplicate")){StoreSet(true,confirmed:true);return;}
- if(warnDraft==null&&feedback!="")ImGui.TextWrapped(feedback);if(!Guided||guideStep!=2)ShowGap();
+ if(warnDraft==null&&feedback!="")ImGui.TextWrapped(feedback.Replace("%","%%"));if(!Guided||guideStep!=2)ShowGap();
  LayoutEditor();}
  int guideStep;
  bool Guided=>prefs.GuidedSets;
@@ -9088,6 +9298,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(stop){StopMini();return;}
  Same();if(ImGui.Button("Open studio",new V(button,36*s)))RestoreSetWindow();Explain("Return to the full timeline. Closing this mini window stops playback.");
  if(r?.Suspended==true&&Btn("Resume cues"))ResumeSetCues(r);
+ NotesButton();
  if(audio==MiniAudio.DanceOnly)return;
  var songs=MiniSongs(head);
  if(songs.Now!=""){
@@ -9189,8 +9400,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }ImGui.End();}return;
  }
  poseDrawn=false;if(!visible){CloseFloat();ReleaseItem();if(Listening)AudienceWindow();return;}picker.Draw();s=Math.Max(.7f,ImGui.GetFontSize()/17f);
- if(!miniStudio&&!miniSet){ImGui.SetNextWindowSizeConstraints(Pt(815,590),new V(10000,10000));
- ImGui.SetNextWindowSize(Pt(990,755),ImGuiCond.FirstUseEver);}
+
  int colors=0,vars=0;
  void Paint(ImGuiCol n,uint c){ImGui.PushStyleColor(n,Color(c));colors++;}
  void Style(ImGuiStyleVar n,float v){ImGui.PushStyleVar(n,v*s);vars++;}
@@ -9207,8 +9417,11 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  ImGui.PushStyleVar(ImGuiStyleVar.FramePadding,Pt(9,6));vars++;
  ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding,Pt(12,11));vars++;
  ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing,prefs.CompactSpacing?Pt(6,4):Pt(9,8));vars++;
+ DrawPads();
  if(miniSet){try{MiniSetWindow();}catch(Exception e){RestoreSetWindow();RestoreLab("Mini player error.");Stop();message=e.Message;}return;}
  if(!miniStudio){
+ ImGui.SetNextWindowSizeConstraints(Pt(815,590),new V(10000,10000));
+ ImGui.SetNextWindowSize(Pt(990,755),ImGuiCond.FirstUseEver);
  float opacity=Math.Clamp(prefs.StudioOpacity,30,100)/100f;
  ImGui.PushStyleVar(ImGuiStyleVar.Alpha,ImGui.GetStyle().Alpha*opacity);
  studioAlpha=(uint)Math.Round(255*opacity)<<24;

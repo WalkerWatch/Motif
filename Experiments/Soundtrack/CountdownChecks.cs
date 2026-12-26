@@ -133,9 +133,10 @@ static class CountdownChecks {
         bool Beam(){outfitBeams++;return true;}
         Check(!outfit.LocalRedraw(0));
         Check(outfit.Dress(100)&&!outfit.Dress(101)&&outfit.Active&&!outfit.StartDue(1000));
-        Check(outfit.LocalRedraw(0)&&!outfit.LocalRedraw(1));
+        Check(outfit.LocalRedraw(0)&&!outfit.LocalRedraw(1)&&!outfit.RedrawMessage.Contains("may have stopped"));
         Check(outfit.Dressed(1599,Beam)&&outfitBeams==0&&outfit.Dressed(1600,Beam)&&outfitBeams==1);
         Check(outfit.Dressed(1601,Beam)&&outfitBeams==1&&!outfit.StartDue(7599)&&outfit.StartDue(7600));
+        Check(outfit.LocalRedraw(0)&&!outfit.LocalRedraw(1)&&outfit.RedrawMessage.Contains("Shared audio may have stopped")&&outfit.Active);
         var declined=new PerformanceClock();
         Check(declined.Dress(0)&&!declined.Dressed(1500,()=>false));
         Check(declined.Stop(1510,()=>throw new Exception(),()=>throw new Exception()));

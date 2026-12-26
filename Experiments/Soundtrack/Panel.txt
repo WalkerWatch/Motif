@@ -306,7 +306,7 @@ public sealed partial class Plugin {
     }
     void ObserveRedraw(nint _,int index){
         if(soundClock.LocalRedraw(index))
-            Diagnostic("PlayerSync","Local redraw during "+soundClock.State+" (audio unconfirmed)",true,head);
+            Diagnostic("PlayerSync",soundClock.RedrawMessage,true,head);
     }
     void StopObservingRedraw()=>pi.GetIpcSubscriber<nint,int,object>("Penumbra.GameObjectRedrawn").Unsubscribe(ObserveRedraw);
     void InitSoundtrack(){

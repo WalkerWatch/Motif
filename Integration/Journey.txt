@@ -1,6 +1,8 @@
 [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 sealed class TestDialogs {
  public Action<bool,string> Single;
+ public string Suggested;
+ public void SaveFileDialog(string title,string filters,string name,string extension,Action<bool,string> done){Suggested=name;Single=done;}
  public Action<bool,List<string>> Multiple;
  public void OpenFolderDialog(string title,Action<bool,string> done,string start,bool modal)=>Single=done;
  public void OpenFileDialog(string title,string filter,Action<bool,string> done)=>Single=done;
@@ -515,6 +517,85 @@ public static unsafe void Journey(string root,string mode,string dll){
  if(mode=="crowdChat")Check(p.cueOriginal==p.work.Stage[0]);
  if(mode=="crowdFace")Check(p.expressionOffset==20000);
  return;}
+ if(mode=="portableCard"){
+ foreach(var target in new[]{"importSet","exportSet"}){
+ Check(Tours[10].Any(t=>t.Target==target));p.focusKey=target;p.focusMax=V.Zero;Frame(p.SetPage);Check(p.focusMax!=V.Zero,target);
+ }
+ Check(Tours[14].Any(t=>t.Title.Contains("Export")));p.focusKey="";
+
+ Check(ChoiceTitle(0,new(@"abc123\Golden Hour.wav",""))=="Golden Hour.wav");
+ Check(ChoiceTitle(1,new("Intro / Base",""))=="Intro / Base");
+ p.catalog=new(1,[r with{Name="Seb: Test.motif",Notes="private"}]);
+ Hit(p.SetPage,"Export");Hit(p.SetPage,"Export .motif");
+ Check(p.picker.Suggested=="Seb_ Test.motif");var saved=Path.Combine(root,"Custom.MOTIF");
+ p.picker.Single(true,saved);Check(p.work==null&&p.shareStatus.Contains(saved)&&!File.ReadAllText(saved).Contains("private"));
+ p.catalog=new(1,[r with{Name="..."}]);Hit(p.SetPage,"Export");Hit(p.SetPage,"Export .motif");Check(p.picker.Suggested=="Motif Set.motif");
+ p.picker.Single(false,saved);Hit(p.SetPage,"Run set");Check(p.runSetup&&p.work.Name=="...");return;
+ }
+ if(mode=="portableNotes"){
+ p.ReadSets();p.OpenSet(r);p.StoreSet();
+ Hit(p.SetPage,"Set notes");Check(p.setPad,"open notes");
+ p.workNotes="take a breath\nturn left";Check(p.DirtySet,"dirty notes");p.StoreSet();
+ p.OpenSet(null);Hit(p.SetPage,"Studio notes");Check(p.studioPad);
+ void StudioPad()=>p.PadBody(false,ref p.scratch);
+ p.scratch="private";p.setError="locked";Hit(StudioPad,"Save studio notes");Check(p.noteStatus.StartsWith("Save failed"));
+ p.setError="";Hit(StudioPad,"Save studio notes");p.OpenSet(p.catalog.Sets.Single());
+ p.setPad=true;Frame(p.DrawPads);Frame(p.DrawPads);p.StoreSet(true);
+ p.ReadSets();Check(p.scratch=="private"&&p.catalog.Sets.All(x=>x.Notes==p.workNotes)&&p.catalog.Sets.Length==2);
+ p.OpenSet(r);Check(p.workNotes=="");return;
+ }
+ if(mode=="portableShare"){
+ p.library=[];p.OpenSet(r);p.workNotes="secret";
+ p.work=r with{Audio=[r.Audio[0] with{Song=new(Guid.NewGuid(),@"private\a.wav")},r.Audio[1]],Stage=[new(100,StageKind.Say,"Hello")],Wardrobe=[new(50,OutfitAction.Restore)]};
+ Hit(p.SetPage,"More");Hit(p.SetPage,"Export .motif");
+ var file=Path.Combine(root,"Evening.motif");
+ Check(p.picker.Suggested=="Timeline.motif");p.picker.Single(false,file);Check(!File.Exists(file));
+ p.picker.Single(true,Path.Combine(root,"Evening"));Check(p.feedback.Contains(file)&&File.Exists(file));
+ p.picker.Single(true,file);Check(p.feedback.StartsWith("Export failed"));
+ var json=File.ReadAllText(file);Check(!json.Contains("private")&&!json.Contains("secret"));
+ p.includeNotes=true;Check(Encoding.UTF8.GetString(ShareBytes(p.work with{Notes=p.workNotes},p.includeNotes)).Contains("secret"));
+ p.OpenSet(null);Hit(p.SetPage,"Import .motif");p.picker.Single(false,file);
+ p.picker.Single(true,file);Check(p.review!=null,p.shareStatus);
+ Hit(p.SetPage,"Cancel import");Check(p.review==null);
+ p.tracks=[a,Path.Combine(p.home,"sub","a.wav")];p.LoadPortable(true,file);
+ Frame(p.SetPage);Check(p.review.Rows.Values.Count(x=>x.Pick==null)==2);
+ Hit(p.SetPage,"Match");Hit(p.SetPage,"Use");Hit(p.SetPage,"Match",1);Hit(p.SetPage,"Use");
+ Hit(p.SetPage,"Movements (");Hit(p.SetPage,"Match");p.review.Search="No such dance";Frame(p.SetPage);Hit(p.SetPage,"Close matches");
+ Hit(p.SetPage,"Cues (");p.review.Chat=true;Frame(p.SetPage);
+ Hit(p.SetPage,"Wardrobe (");p.review.Outfits=true;Frame(p.SetPage);
+ Hit(p.SetPage,"Songs (");Hit(p.SetPage,"Open as new set");
+ Check(p.work.Id!=r.Id&&p.work.Stage.Length==1&&p.work.Wardrobe.Length==1&&p.work.Audio[0].Song.RelativeFile=="a.wav"&&p.DirtySet);
+ p.tracks=[a,b];p.LoadPortable(true,file);var draft=p.LocalDraft(p.review);Check(draft.Stage.Length==0&&draft.Wardrobe.Length==0&&draft.Id!=p.work.Id);
+ p.review.Rows.Values.ElementAt(2).Pick=new("new dance","new",42,1500);
+ Check(p.LocalDraft(p.review).Moves[0].Timing==TimingMode.Fixed);
+ p.review=null;p.workName="";Hit(p.SetPage,"More");Hit(p.SetPage,"Export .motif");Check(p.feedback.StartsWith("Export failed"));
+ p.workName="OK";p.work=r with{Marks=[new(1,new string('a',ShareLimit))]};
+ try{ShareBytes(p.work with{Notes=p.workNotes},p.includeNotes);Check(false);}catch(InvalidDataException){}
+ File.WriteAllBytes(file,new byte[ShareLimit+1]);p.LoadPortable(true,file);Check(p.review==null);
+ File.WriteAllText(file,json.Replace("\"Format\":1","\"Format\":2"));p.LoadPortable(true,file);Check(p.review==null);
+ File.WriteAllText(file,"{}");p.LoadPortable(true,file);Check(p.review==null);
+ return;
+ }
+ if(mode=="portableValidation"){
+ void Reject(Routine bad){try{CheckPortable(bad);Check(false);}catch(InvalidDataException){}}
+ Reject(r with{Notes=new string('x',32768)});Reject(r with{Grid=new(-1,0,0)});
+ var first=r.Moves[0];
+ void BadMove(Move m)=>Reject(r with{Moves=[m]});
+ BadMove(first with{Length=86400001});BadMove(first with{Id=65536});
+ BadMove(first with{Range=new(1,2)});
+ foreach(var e in new ExpressionCue[]{new(-1,1),new(1000,1),new(10,0),new(10,65536)})BadMove(first with{Expressions=[e]});
+ CheckPortable(r with{Moves=[first with{Expressions=[new(1,42)],LoopMs=1000,Range=new(0,500)}]});
+ p.library=[new("gold",new Dance("Gold",a,1,"Animation","Base","dance04_loop","",true),"Gold","Gold")];p.links["gold"]=new(216,"",0,false);
+ p.OpenSet(r with{Wardrobe=[new(1,OutfitAction.Design,0,Guid.NewGuid(),"Dress")],Moves=[first with{SourceKey="sensitive",Name=p.DisplayMovement(p.library[0])}]});
+ p.library.Add(p.library[0] with{Key="unmapped"});p.autoIds=new(){{"unmapped",0}};
+ p.fixtureApi=new(){Designs=new(){{Guid.NewGuid(),"Dress"}}};
+ var file=Path.Combine(root,"mod.motif");File.WriteAllBytes(file,ShareBytes(p.work with{Notes=p.workNotes},p.includeNotes));Check(!File.ReadAllText(file).Contains("sensitive"));
+ p.LoadPortable(true,file);Check(p.review!=null,p.shareStatus);Check(p.review.Rows.Values.ElementAt(2).Options.All(x=>x.Key!="unmapped"),"Exclude unresolved dances");Frame(p.ImportPanel);
+ p.review.Area=2;Frame(p.ImportPanel);p.review.Outfits=true;p.review.Rows["Design / Dress"].Pick=null;Frame(p.ImportPanel);var id=Guid.NewGuid();
+ p.review.Rows["Design / Dress"].Pick=new("Dress",id.ToString());
+ var local=p.LocalDraft(p.review);Check(local.Moves[0].SourceKey=="gold"&&local.Wardrobe[0].Design==id);
+ return;
+ }
  if(mode=="coverageWardrobe"){
  width=2400;
  p.OpenSet(r);p.snapSet=false;p.zoomSet=1;p.windowStart=0;
@@ -731,7 +812,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  OpenCue();Hit(p.CueEditor,"Delete");Check(p.work.Stage.Length==0,"remove");return;}
  if(mode=="singleSetCard"){
  var singleSet=r with{Moves=[r.Moves[0]],Speeds=[new(0,75)],Audio=[r.Audio[0]]};
- Hit(()=>p.SetCard(singleSet,null),"Open set");Check(p.work==singleSet&&p.work.Speeds.Single().Percent==75);return;}
+ Hit(()=>p.SetCard(singleSet,null),"Edit");Check(p.work==singleSet&&p.work.Speeds.Single().Percent==75);return;}
  if(mode=="missingLabDuringPair"){
  p.lab=null;Check(p.CanWriteRate(216,false));p.BeginPose(r.Moves[0]);Check(p.poseNote=="No local player.");
  var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"pair")).FullName);
@@ -1681,7 +1762,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  }
  if(mode=="setNew"){Hit(p.SetPage,"+  New set");Check(p.work!=null&&p.work.Moves.Length==0);return;}
  if(mode=="setFind"){p.setQuery="nonsense";Hit(p.SetPage,"Show all sets");Hit(p.SetPage,"Schedule");Check(p.bookingSet==r.Id);return;}
- Hit(p.SetPage,"Open set");Check(p.work==r);
+ Hit(p.SetPage,"Edit");Check(p.work==r);
  if(mode=="setMore"){Hit(p.SetPage,"More");Hit(p.SetPage,"Duplicate");Check(p.catalog.Sets.Length==2);return;}
  if(mode=="setRemove"){Hit(p.SetPage,"More");Hit(p.SetPage,"Delete saved");Hit(p.SetPage,"Confirm delete");Check(p.catalog.Sets.Length==0);return;}
  if(mode=="setUndo"){p.chosen=0;p.AddFromLibrary(88,"Test",1000);Hit(p.SetPage,"Undo");Check(p.work==r);Hit(p.SetPage,"Redo");Check(p.work.Moves.Length==4);return;}

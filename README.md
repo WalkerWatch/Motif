@@ -1,8 +1,10 @@
-# Motif 0.10.0.6 Alpha
+# Motif 0.11.0 Alpha
 
 <img src="icon.png" alt="Motif" width="96">
 
 *Every movement deserves a soundtrack.*
+
+Share choreography with **Motif Sets > Export > Export .motif**. Recipients can match their own music, dances and designs before saving a separate copy. Set notes are optional on export. Open them from the editor or Mini Player, or keep a separate studio notebook in Motif Sets.
 
 Motif is a Dalamud plugin for Final Fantasy XIV. Build a dance around one song, choreograph an entire show, or perform alongside a live DJ.
 
