@@ -23,7 +23,7 @@ using Dalamud.Plugin.Services;
 using Dalamud.Game.Command;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-[assembly:System.Reflection.AssemblyVersion("0.10.0.0")]
+[assembly:System.Reflection.AssemblyVersion("0.10.0.3")]
 namespace Motif;
 // Scan results describe a file and its targets. Multiple race variants may refer to one physical file.
 // Keep per-user edits in MovementLink so a rescan cannot erase a nickname or explicit ID.
@@ -73,6 +73,7 @@ public class Preferences {
  public bool LightTheme{get;set;}
  public bool CompactSpacing{get;set;}
  public bool CollapseNav{get;set;}
+ public string Navigation{get;set;}="Auto";
  public int TourId{get;set;}=-1;
  public int TourStep{get;set;}
  public bool HideFirstSet{get;set;}
@@ -1826,6 +1827,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  const int MajorAnnouncement=2;
  bool announceUpdate,showChangelog;
  static readonly (string Title,string Detail)[] Releases=[
+ ("0.10.0.3   /   A new Home","Choose top or side navigation in Appearance. Preview set waveforms on Home. Use the sliders icon in the music player for loop and shuffle."),
  ("0.10.0   /   Make it yours","Mix Harmony, Studio or Gallery with ten colour themes in Settings. Try a light or dark workspace, including Inara Edition. Editing mode stays independent."),
  ("0.9.0.7   /   Wardrobe and soundtrack stops","Equipment restores include appearance context for Glamourer validation. Motif retries a declined soundtrack stop up to twice before cleanup."),
  ("0.9.0.6   /   Wardrobe and shared audio","Starting outfits settle before the countdown. Shared designs skip linked designs and mods. Individual restores include captured advanced colors."),
@@ -1915,12 +1917,14 @@ public sealed partial class Plugin:IDalamudPlugin {
  void StartTour(int id,int index=0){
  tour=id;step=index;openTour=true;SaveTour(id,index);
  }
- void TourLinks(){
+ void TourLinks()=>TourLinks(false);
+ void TourLinks(bool icons){
+ bool Link(string label)=>icons?RailButton(label,-3,Mint):Btn(label);
  if(!TourSafe)return;
  if((prefs.TourId==0&&!runSetup||prefs.TourId==PageTour)&&Tours.TryGetValue(prefs.TourId,out var saved)){
- if(Btn("Resume tour"))StartTour(prefs.TourId,Math.Clamp(prefs.TourStep,0,saved.Length-1));
+ if(Link("Resume tour"))StartTour(prefs.TourId,Math.Clamp(prefs.TourStep,0,saved.Length-1));
  }else if(Tours.ContainsKey(PageTour)){
- if(Btn("Tour this page"))StartTour(PageTour);
+ if(Link("Tour this page"))StartTour(PageTour);
  FocusItem("tourLink");
  }
  }
@@ -2026,7 +2030,12 @@ public sealed partial class Plugin:IDalamudPlugin {
  if(i>0)Same();
  if(Choice(Layouts[i],i==Workspace,112*s)){prefs.Workspace=Layouts[i];prefs.CollapseNav=false;SavePrefs();}
  }
- ImGui.TextWrapped(Workspace switch{1=>"Compact navigation and a timeline preview on Home.",2=>"Top navigation and cover cards for saved sets.",_=>"A welcome banner and a full sidebar with room for labels."});
+ Text("Navigation");
+ foreach(var option in NavigationOptions){
+ Same();
+ if(Choice(option,option==prefs.Navigation,88*s)){prefs.Navigation=option;SavePrefs();}
+ }
+ ImGui.TextWrapped("Auto uses the top bar in Gallery and the sidebar in Harmony and Studio.");
  Gap();Text("Colour theme");Same();
  if(ImGui.Checkbox("Light mode",ref prefsLight)){prefs.LightTheme=prefsLight;SavePrefs();}
  var selected=ResolvePalette(prefs.ThemeKey);
@@ -2042,7 +2051,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  draw.AddLine(origin+Pt(8,30),origin+new V(middle,30*s),RawU(prefs.LightTheme?option.Day:option.Night),3*s);
  draw.AddLine(origin+new V(middle,30*s),origin+new V(cell-8*s,30*s),RawU(prefs.LightTheme?option.Sea:option.Foam),3*s);
  }
- if(Btn("Restore appearance defaults")){prefs.Workspace="Harmony";prefs.ThemeKey="classic";prefs.LightTheme=false;prefs.CompactSpacing=false;prefs.CollapseNav=false;SavePrefs();}
+ if(Btn("Restore appearance defaults")){prefs.Workspace="Harmony";prefs.ThemeKey="classic";prefs.LightTheme=false;prefs.CompactSpacing=false;prefs.CollapseNav=false;prefs.Navigation="Auto";SavePrefs();}
  Same();if(ImGui.Checkbox("Compact spacing",ref compact)){prefs.CompactSpacing=compact;SavePrefs();}
  Gap();ImGui.Separator();
  }
@@ -2155,12 +2164,15 @@ public sealed partial class Plugin:IDalamudPlugin {
  }
  void Mark(V p,float k,uint col){
  var d=ImGui.GetWindowDrawList();V P(float x,float y)=>p+Pt(x*k,y*k);
- V A(float x,float y)=>P(x/16,y/16);
- V[] line=[A(90,356),A(144,135),A(230,282),A(390,111),A(339,348)];
- for(int i=0;i<line.Length;i++){if(i>0)d.AddLine(line[i-1],line[i],U(col),3.38f*s*k);d.AddCircleFilled(line[i],1.69f*s*k,U(col));}
- d.AddLine(A(280,372),A(322,352),U(Mint),6*s*k);
- d.AddCircleFilled(A(280,372),3*s*k,U(Mint));d.AddCircleFilled(A(322,352),3*s*k,U(Mint));
- d.AddQuadFilled(A(258,61),A(296,111),A(258,161),A(220,111),U(Mint));
+ uint body=U(col),note=U(Mint);
+ d.AddQuadFilled(P(0,25),P(12,6),P(16,11),P(6,25),body);
+ d.AddQuadFilled(P(12,6),P(22,17),P(16,22),P(8,13),body);
+ d.AddQuadFilled(P(16,16),P(26,6),P(31,6),P(16,22),body);
+ d.AddTriangleFilled(P(31,6),P(29,17),P(19,20),body);
+ d.AddQuadFilled(P(15,5),P(19,1),P(23,5),P(19,9),note);
+ d.AddQuadFilled(P(23,18),P(32,16),P(32,19),P(23,21),note);
+ d.AddLine(P(24,19),P(24,26),note,2*s*k);d.AddLine(P(31,18),P(31,24),note,2*s*k);
+ d.AddCircleFilled(P(22,26),2.7f*s*k,note);d.AddCircleFilled(P(29,24),2.7f*s*k,note);
  }
  void Cover(float width,float height,int seed,bool banner=false){
  var d=ImGui.GetWindowDrawList();var p=ImGui.GetCursorScreenPos();var q=p+new V(width,height);
@@ -2171,25 +2183,48 @@ public sealed partial class Plugin:IDalamudPlugin {
  d.PushClipRect(p+Pt(1,2),q-Pt(1,2),true);
  try{
  V F(float x,float y)=>p+new V(width*x,height*y);
- float cx=banner?.78f:.56f;
- uint waveInk=banner?U(fg):RawU(fg);
+ if(banner){
+ uint baseTone=Tone(0x302249),primary=Tone(Violet),secondary=Tone(Mint);
+ for(int i=0;i<80;i++){
+ float t=i/80f;
+ uint wash=Blend(baseTone,secondary,(int)(18*t*t));
+ d.AddRectFilled(F(t,0),F(t+.013f,1),RawU(wash));
+ }
+ for(int i=0;i<26;i++){
+ float t=i/25f;
+ d.AddBezierCubic(F(.25f,1.03f),F(.58f,1.12f-t*.23f),F(.58f,-.22f+t*.66f),F(.78f,.68f+t*.2f),RawU(primary)&0x49ffffff,s);
+ d.AddBezierCubic(F(.78f,.68f+t*.2f),F(.89f,.99f),F(.95f,.38f),F(1.04f,.57f+t*.32f),RawU(primary)&0x49ffffff,s);
+ d.AddBezierCubic(F(.36f,1.07f),F(.85f,1.2f),F(.8f,-.42f+t*.44f),F(1.05f,.26f+t*.52f),RawU(Blend(secondary,0xffffff,i*3))&0xbaffffff,s);
+ }
+ }else{
+ float cx=.56f;
+ uint waveInk=RawU(fg);
  for(int j=7;j>0;j--)d.AddCircleFilled(F(cx,.48f),height*(.13f+.067f*j),waveInk&0x09ffffff,36);
  int count=height<60*s?7:22;
  for(int i=0;i<count;i++){
  float v=(float)i/count;
  uint line=waveInk&0x83ffffff;
- if(!banner&&index%3==1)d.AddCircle(F(.38f+v*.23f,.5f),height*(.13f+v*.38f),line,42,1*s);
- else d.AddBezierCubic(F(banner?.53f:-.1f,.57f+v*.4f),F(banner?.63f:.52f,-.92f+1.8f*v),F(.7f,1.85f-2*v),F(1.1f,.02f+.83f*v),line,s);
+ if(index%3==1)d.AddCircle(F(.38f+v*.23f,.5f),height*(.13f+v*.38f),line,42,1*s);
+ else d.AddBezierCubic(F(-.1f,.57f+v*.4f),F(.52f,-.92f+1.8f*v),F(.7f,1.85f-2*v),F(1.1f,.02f+.83f*v),line,s);
  }
- if(banner){Mark(F(.69f,.19f),height/s/52f,0xe9d9ff);
- foreach(var star in new[]{F(.66f,.28f),F(.91f,.67f)}){d.AddLine(star-Pt(0,7),star+Pt(0,7),U(White),s);d.AddLine(star-Pt(4,0),star+Pt(4,0),U(White),s);}}
+ }
  }finally{d.PopClipRect();}
  ImGui.Dummy(new V(width,height));
  }
- void Nav(int n,string label,float width=0){
+ void Nav(int n,string label,float width=0,bool icons=false){
  bool active=page==n;ImGui.PushStyleColor(ImGuiCol.Button,Color(active?0x302843u:0x16151fu));ImGui.PushStyleColor(ImGuiCol.Text,Color(active?Violet:Muted));
  ImGui.PushStyleVar(ImGuiStyleVar.ButtonTextAlign,new V(.09f,.5f));
- try{if(ImGui.Button(label,new V(width==0?W:width,36*s)))Go(n);FocusItem("nav"+n);Explain(MenuTip(n));}finally{ImGui.PopStyleVar();ImGui.PopStyleColor(2);}
+ try{
+ if(icons){if(RailButton(label,n,active?Violet:White,width))Go(n);}
+ else{
+ var pos=ImGui.GetCursorScreenPos();
+ ImGui.PushStyleVar(ImGuiStyleVar.FramePadding,new V(31*s,ImGui.GetStyle().FramePadding.Y));
+ try{if(ImGui.Button(label,new V(width==0?W:width,36*s)))Go(n);}finally{ImGui.PopStyleVar();}
+ Symbol(n,pos+Pt(16,18),active?Violet:White);
+ Explain(MenuTip(n));
+ }
+ FocusItem("nav"+n);
+ }finally{ImGui.PopStyleVar();ImGui.PopStyleColor(2);}
  }
  Book book=new(1,Array.Empty<Playlist>());string listPath,bookError="";
  Guid lastPlaylist,deleteCard;
@@ -2497,9 +2532,14 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 """;
- void AboutPage(){
+ void AboutHeader(){
  var p=ImGui.GetCursorScreenPos();Mark(p,1.65f,Violet);
- ImGui.SetCursorScreenPos(p+Pt(64,0));Title("motif.",2f);
+ ImGui.SetCursorScreenPos(p+Pt(64,5));Title("motif.",2f);
+ // The mark is drawn directly, so its note heads don't contribute to ImGui layout.
+ ImGui.SetCursorScreenPos(new V(p.X,Math.Max(ImGui.GetCursorScreenPos().Y,p.Y+57*s)));
+ }
+ void AboutPage(){
+ AboutHeader();
  ImGui.TextWrapped("Meet the people behind Motif and explore the open-source tools that make it possible.");Gap(4);Tint("By Cilian    /    Alpha    "+PluginVersion,Mint);
  Gap(12);ImGui.Separator();Gap(14);
  ImGui.TextWrapped("Motif began with a song and a simple wish to help Inara M. dance to the music she loved.");
@@ -2522,35 +2562,80 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  static readonly (int Page,string Full,string Short)[] Sections=[
  (6,"Home","Home"),(10,"Motif Sets","Sets"),(12,"Motif Live","Live"),(4,"Music Library","Music"),
  (8,"Playlists","Playlists"),(11,"Movement Library","Moves"),(3,"Performances","Shows")];
+ // Paths use a 20-unit square so icons stay sharp with Dalamud UI scaling.
+ static readonly Dictionary<int,int[][]> Symbols=new(){
+ [6]=[[2,10,10,3,18,10],[4,9,4,17,8,17,8,12,12,12,12,17,16,17,16,9]],
+ [10]=[[2,7,10,3,18,7,10,11,2,7],[2,11,10,15,18,11],[2,14,10,18,18,14]],
+ [12]=[[6,6,4,10,6,14],[14,6,16,10,14,14],[3,3,1,10,3,17],[17,3,19,10,17,17],[10,8,10,12]],
+ [4]=[[7,15,7,5,17,3,17,13,14,15,12,14,13,12,17,12],[7,14,4,14,2,16,4,18,7,16],[7,8,17,6]],
+ [8]=[[2,5,17,5],[2,10,10,10],[2,15,8,15],[13,10,18,14,13,18,13,10]],
+ [11]=[[9,3,11,3,11,5,9,5,9,3],[2,5,9,8,17,3],[9,8,11,12,5,18],[11,12,16,13,18,17]],
+ [3]=[[2,17,2,3,18,3,18,17],[2,4,7,5,5,10,2,12,5,17],[18,4,13,5,15,10,18,12,15,17]],
+ [9]=[[7,2,13,2],[8,2,8,8,3,17,17,17,12,8,12,2],[6,12,14,12]],
+ [5]=[[2,5,6,5],[10,5,18,5],[2,14,11,14],[15,14,18,14],[6,3,10,3,10,7,6,7,6,3],[11,12,15,12,15,16,11,16,11,12]],
+ [13]=[[10,5,10,6],[8,9,10,9,10,15],[7,15,13,15]],
+ [0]=[[3,10,17,10],[10,3,10,17]],
+ [-1]=[[7,4,13,10,7,16]],[-2]=[[13,4,7,10,13,16]],
+ [-3]=[[8,6,13,10,8,14,8,6]]
+ };
+ void Symbol(int id,V center,uint tint){
+ var d=ImGui.GetWindowDrawList();var color=U(tint);
+ if(id is 13 or -3)d.AddCircle(center,9*s,color,28,1.45f*s);
+ foreach(var path in Symbols[id]){
+ V P(int i)=>center+Pt(path[i]-10,path[i+1]-10);
+ for(int i=2;i<path.Length;i+=2)d.AddLine(P(i-2),P(i),color,1.65f*s);
+ }
+ }
+ bool RailButton(string label,int icon,uint tint,float width=0){
+ var origin=ImGui.GetCursorScreenPos();if(width==0)width=W;
+ bool hit=ImGui.Button("##"+label,new V(width,36*s));
+ Symbol(icon,origin+new V(width/2,18*s),tint);Explain(label);
+ return hit;
+ }
  void Sidebar(){
  bool slim=SlimNav;
- var p=ImGui.GetCursorScreenPos();Mark(p,1,Violet);ImGui.SetCursorScreenPos(p+Pt(42,1));Title("motif.",slim?1.12f:1.65f);Gap(10);
- if(Btn(slim?"Expand":"Collapse")){prefs.CollapseNav=!prefs.CollapseNav;SavePrefs();}
- if(slim)ImGui.SetWindowFontScale(.82f);
- try{TourLinks();}finally{if(slim)ImGui.SetWindowFontScale(1);}
- foreach(var item in Sections)Nav(item.Page,slim?item.Short:item.Full);
- if(prefs.ShowMovementLab)Nav(9,slim?"Lab":"Movement Lab");
- Gap(4);CreateAction(W);
+ var p=ImGui.GetCursorScreenPos();
+ Mark(p+new V(slim?W/2-15*s:0,0),1,Violet);
+ if(slim)ImGui.Dummy(Pt(1,32));
+ else{ImGui.SetCursorScreenPos(p+Pt(35,1));Title("motif.",1.42f);Same();}
+ if(RailButton(slim?"Expand":"Collapse",slim?-1:-2,White)){prefs.CollapseNav=!prefs.CollapseNav;SavePrefs();}
+ Gap(4);TourLinks(slim);
+ foreach(var item in Sections)Nav(item.Page,item.Full,0,slim);
+ if(prefs.ShowMovementLab)Nav(9,"Movement Lab",0,slim);
+ Gap(4);CreateAction(W,slim);
  ImGui.SetCursorPosY(Math.Max(ImGui.GetCursorPosY(),ImGui.GetWindowHeight()-118*s));
- Nav(5,"Settings");ImGui.Separator();Nav(13,slim?"About":"About Motif");ShadeTour();
+ Nav(5,"Settings",0,slim);ImGui.Separator();Nav(13,"About Motif",0,slim);ShadeTour();
  }
+ static readonly string[] NavigationOptions=["Auto","Top","Sidebar"];
+ bool TopNav=>prefs.Navigation switch{"Top"=>true,"Sidebar"=>false,_=>Workspace==2};
  bool SlimNav=>(Workspace==1)!=prefs.CollapseNav;
  void GalleryNav(){
  float width=W;
- var p=ImGui.GetCursorScreenPos();Mark(p,.92f,Violet);
- ImGui.SetCursorScreenPos(p+Pt(35,2));Title("motif.",1.25f);
- Same();CreateAction(116*s);Same();Nav(5,"Settings",102*s);Same();Nav(13,"About",86*s);
- if(prefs.ShowMovementLab){Same();Nav(9,"Lab",64*s);}
- Same();TourLinks();
- float cell=(width-ImGui.GetStyle().ItemSpacing.X*(Sections.Length-1))/Sections.Length;
- for(int i=0;i<Sections.Length;i++){
- if(i!=0)Same();
- var item=Sections[i];Nav(item.Page,cell>=170*s?item.Full:item.Short,cell);
+ var p=ImGui.GetCursorScreenPos();Mark(p+Pt(0,3),.92f,Violet);
+ ImGui.SetCursorScreenPos(p+Pt(35,5));Title("motif.",1.16f);
+ float gap=4*s,icon=36*s;
+ ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing,new V(gap,0));
+ try{
+ // Measure in the active font. Keep actions and the tour accessible at minimum width.
+ float tourWidth=ImGui.CalcTextSize("Tour this page").X+ImGui.GetStyle().FramePadding.X*2+6*s;
+ float createWidth=ImGui.CalcTextSize("+  Create").X+24*s;
+ int tools=prefs.ShowMovementLab?3:2;
+ float room=width-(ImGui.GetItemRectMax().X-p.X)-tools*icon-createWidth-tourWidth-(Sections.Length+tools+2)*gap;
+ float Size(string label)=>ImGui.CalcTextSize(label).X+50*s;
+ bool full=Sections.Sum(x=>Size(x.Full))<=room;
+ bool icons=!full&&Sections.Sum(x=>Size(x.Short))>room;
+ foreach(var item in Sections){
+ Same();
+ var label=full||icons?item.Full:item.Short;
+ Nav(item.Page,label,icons?icon:Size(label),icons);
  }
- ShadeTour();
+ Same();Nav(5,"Settings",icon,true);Same();Nav(13,"About Motif",icon,true);
+ if(prefs.ShowMovementLab){Same();Nav(9,"Movement Lab",icon,true);}
+ Same();CreateAction(createWidth);Same();TourLinks();ShadeTour();
+ }finally{ImGui.PopStyleVar();}
  }
- void CreateAction(float width){
- if(MainButton("+  Create",width)){quickChoice=askNewSet=false;ImGui.OpenPopup("newItem");}FocusItem("create");Explain(MenuTip(0));
+ void CreateAction(float width,bool icons=false){
+ if(icons?RailButton("Create",0,Mint):MainButton("+  Create",width)){quickChoice=askNewSet=false;ImGui.OpenPopup("newItem");}FocusItem("create");Explain(MenuTip(0));
  if(ImGui.BeginPopup("newItem")){try{CreateMenu();}finally{ImGui.EndPopup();}}
  }
  static int Seed(string path){int h=7;foreach(char c in path)h=unchecked(h*31+c);return h;}
@@ -2755,8 +2840,108 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  void NextGreeting()=>greetingIndex=(greetingIndex+1+Random.Shared.Next(HomeLines.Length-1))%HomeLines.Length;
  void HomeActions(float w){
  if(MainButton("Motif Sets"))Go(10);FocusItem("homeSets");
- if(w>410*s)Same();
- if(w>410*s&&MainButton("+  Create performance")){Reset();edit=null;Go(0);if(packs.Count==0)Scan();}FocusItem("homeCreate");
+ if(w>410*s){
+ Same();if(MainButton("Quick Motif Set")){
+ quickChoice=true;
+ if(!CreateSetDraft()&&askNewSet)ImGui.OpenPopup("homeQuick");
+ }
+ if(ImGui.BeginPopup("homeQuick")){try{CreateMenu();}finally{ImGui.EndPopup();}}
+ }
+
+ }
+ // Original procedural covers. All geometry stays inside the card's clip rectangle.
+ static readonly uint[][] Scenery=[
+ [0xff9871,0xffdc94,0xffb042,0xe76458,0xb93b55,0x73244b],
+ [0x086079,0x68c8bd,0xffefc3,0x177680,0x0a4f64,0x083649],
+ [0x706daf,0xffc59c,0xffe0b2,0x8276ad,0x534f88,0x302c5d]];
+ void Landscape(int index){
+ var colors=Scenery[index];var d=ImGui.GetWindowDrawList();
+ var p=ImGui.GetCursorScreenPos();float width=W,height=118*s;
+ V P(float x,float y)=>p+new V(x*width,y*height);
+ d.PushClipRect(p,P(1,1),true);
+ try{
+ for(int i=0;i<40;i++)d.AddRectFilled(P(0,i/40f),P(1,(i+1)/40f)+Pt(0,1),RawU(Blend(colors[0],colors[1],i*3/2)));
+ d.AddCircleFilled(P(.43f+.21f*index,.38f),height*(.32f-.1f*index),RawU(colors[2]),48);
+ for(int layer=0;layer<3;layer++){
+ float Ridge(float x)=>.51f+.16f*layer+.09f*MathF.Sin(8*x+layer*2+index)+.024f*index*MathF.Cos(33*x+layer);
+ for(int j=0;j<64;j++){
+ float x=j/64f,y=(j+1)/64f;
+ d.AddQuadFilled(P(x,Ridge(x)),P(y,Ridge(y)),P(y,1.1f),P(x,1.1f),RawU(colors[layer+3]));
+ }
+ }
+ if(index==1){
+ // Moonlight broken into short reflections along the water.
+ d.AddRectFilled(P(0,.60f),P(1,1),RawU(colors[3]));
+ for(int j=0;j<62;j++){
+ float y=.61f+j*.0063f,x=.64f+.065f*MathF.Sin(13*j),r=.018f+.041f*MathF.Sin(j*3.7f);
+ d.AddLine(P(x-r,y),P(x+r,y),0x9adcffff,s);
+ }
+ for(int j=0;j<8;j++)d.AddBezierCubic(P(0,.64f+.05f*j),P(.28f,.52f+.05f*j),P(.35f,.84f+.05f*j),P(1,.64f+.05f*j),0x85fffdf1,s);
+ }else if(index==2){
+ for(int j=0;j<82;j++){
+ float x=j/81f,y=.84f+.095f*MathF.Sin(7*x);
+ d.AddTriangleFilled(P(x-.017f,y+.06f),P(x,y-.048f+.035f*MathF.Sin(j*7)),P(x+.017f,y+.06f),RawU(colors[5]));
+ d.AddRectFilled(P(x-.015f,y+.05f),P(x+.015f,1),RawU(colors[5]));
+ }
+ }else for(int j=0;j<9;j++)d.AddBezierCubic(P(0,.6f+j*.02f),P(.52f,.1f+j*.06f),P(.4f,1.3f-j*.04f),P(1,.28f+j*.032f),0x65ffffff,s);
+ }finally{d.PopClipRect();}
+ ImGui.Dummy(new V(width,height));
+ }
+ void ColourDots(){
+ foreach(var theme in Palettes.Take(5)){
+ if(theme!=Palettes[0])Same();var p=ImGui.GetCursorScreenPos()+Pt(10,12);
+ ImGui.PushStyleColor(ImGuiCol.Button,0u);
+ try{if(ImGui.Button("##colour"+theme.Key,Pt(20,24))){prefs.ThemeKey=theme.Key;SavePrefs();}}finally{ImGui.PopStyleColor();}
+ Explain(theme.Label);var d=ImGui.GetWindowDrawList();
+ d.AddCircleFilled(p,6*s,RawU(prefs.LightTheme?theme.Day:theme.Night),24);
+ if(prefs.ThemeKey==theme.Key)d.AddCircle(p,9*s,U(White),24,s);
+ }
+ }
+ void DashboardTimeline(Routine item){
+ float width=W;var p=ImGui.GetCursorScreenPos();var d=ImGui.GetWindowDrawList();
+ int length=Math.Max(item.Length,1);
+ V P(int ms,float y)=>p+new V(77*s+(width-77*s)*Math.Clamp((float)ms/length,0,1),y*s);
+ for(int i=0;i<4;i++){
+ int t=length/5*i;
+ d.AddText(P(t,0),U(Muted),Clock(t/1000f));
+ d.AddLine(P(t,20),P(t,102),U(Muted)&0x42ffffff,s);
+ }
+ d.AddText(p+Pt(0,32),U(Mint),"Music");d.AddText(p+Pt(0,75),U(Violet),"Dance");
+ void Block(int start,int end,float y,uint bg,string label){
+ var a=P(start,y);var b=P(end,y+34)-Pt(2,0);
+ if(b.X<=a.X)return;
+ d.AddRectFilled(a,b,U(bg),5*s);
+ if(b.X-a.X>44*s)d.AddText(a+Pt(6,7),U(bg==Violet?Ink:White),Fit(label,b.X-a.X-12*s));
+ }
+ int at=0;
+ foreach(var clip in item.Audio){
+ var file=Resolve(clip.Song);
+ var peaks=file==null?null:Shape(file,item);
+ Block(at,at+clip.Ms,24,Violet,peaks==null?Path.GetFileNameWithoutExtension(clip.Song.RelativeFile):"");
+ var start=P(at,41);var end=P(at+clip.Ms,41);
+ if(peaks!=null){
+ float step=Math.Max(1,2*s);
+ float Time(float x)=>(clip.InMs+clip.Ms*Math.Clamp((x-start.X)/(end.X-start.X),0,1))/1000f;
+ for(float x=start.X+4*s;x<end.X-6*s;x+=step){
+ float h=(1+12*peaks.Height(Time(x),Time(x+step)))*s;
+ d.AddLine(new V(x,start.Y-h),new V(x,start.Y+h),U(Ink),s);
+ }
+ }
+ at+=clip.Ms;
+ }
+ int j=0;foreach(var m in item.Moves)Block(m.At,m.At+m.Length,66,j++%2==0?0x302843u:0x825abcu,m.Name);
+ ImGui.Dummy(new V(width,104*s));
+ }
+ void UpNext(){
+ Title("Upcoming",1.18f);
+ var now=DateTime.Now;
+ var upcoming=catalog.Bookings.Where(b=>b.Day.ToDateTime(TimeOnly.MinValue).AddMinutes(b.Minute)>=now).OrderBy(b=>b.Day).ThenBy(b=>b.Minute).Take(2).ToArray();
+ if(upcoming.Length==0)Tint("No upcoming shows.");
+ foreach(var b in upcoming){
+ Tint(b.Day.ToString("MMM d",CalendarCulture)+"   /   "+LocalTime(b.Minute),Mint);
+ if(Btn(Fit(b.Club,W-20*s)+"###next"+b.Id))EditBooking(b.SetId,b);
+ }
+ if(Btn("+ Add booking"))EditBooking(catalog.Sets.Last().Id);
  }
  void SetGallery(){
  Title("Recent sets",1.18f);
@@ -2765,8 +2950,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  int i=0;
  foreach(var item in catalog.Sets.Reverse().Take(count)){
  if(i!=0)Same();
- Box("gallery"+i++,card,173*s,()=>{
- Cover(W,76*s,Seed(item.Id.ToString()));
+ Box("gallery"+i++,card,214*s,()=>{
+ Landscape(i-1);
  Text(Fit(item.Name,W));
  if(Btn("Open set##"+item.Id))VisitSet(item.Id);
  Same();Tint(Clock(item.Length/1000f));
@@ -2776,29 +2961,42 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  }
  void Home(){
  UpdatePopup();
- Title("Home");ImGui.TextWrapped("Check your next show, pick up a favorite dance or start a new set.");Gap();
+ Title("Home",1.62f);if(W>420*s){ImGui.SameLine(ImGui.GetCursorPosX()+W-180*s);ColourDots();}Gap();
  var p=ImGui.GetCursorScreenPos();float w=W;
  var greet=Management.Greeting(objects?.LocalPlayer?.Name.TextValue);
  if(Workspace==0){
  Cover(w,178*s,0,true);var after=ImGui.GetCursorScreenPos();
- ImGui.SetCursorScreenPos(p+Pt(22,19));Tint("M O T I F    /    S T U D I O",0xd4bcff);
- ImGui.SetCursorScreenPos(p+Pt(22,47));Title(greet,Math.Min(1.62f,w*.49f/Math.Max(1,ImGui.CalcTextSize(greet).X)));
- ImGui.SetCursorScreenPos(p+Pt(22,86));Text(Fit(HomeLines[greetingIndex],w-44*s));
+ ImGui.SetCursorScreenPos(p+Pt(22,22));Title(greet,Math.Min(1.94f,w*.64f/Math.Max(1,ImGui.CalcTextSize(greet).X)));
+ ImGui.SetCursorScreenPos(p+Pt(22,72));Text(Fit(HomeLines[greetingIndex],w*.61f));
  ImGui.SetCursorScreenPos(p+Pt(22,121));HomeActions(w);
  ImGui.SetCursorScreenPos(after);Gap(5);
  }else{
- Title(greet,1.55f);
+ Title(greet,1.88f);
  HomeActions(w);Gap();
  }
  if(Workspace==2&&catalog.Sets.Length>0)SetGallery();
  if(work!=null||catalog.Sets.Length>0){
  var resume=work??catalog.Sets.Last();
- if(MainButton("Continue editing")){Go(10);if(work==null)OpenSet(resume);return;}
+ bool aside=W>=760*s&&catalog.Sets.Length>0;
+ bool open=false,run=false;
+ Box("resumeSet",aside?W*.66f:0,228*s,()=>{
+ open=MainButton("Continue editing");
+ if(Workspace==1){Same();run=MainButton("Run set");}
  Same();Text(Fit(work==null?resume.Name:workName,W-5*s));
- if(Workspace==1){
- Gap();MiniTimeline(resume);
+ Gap();DashboardTimeline(resume);
  Tint(Clock(resume.Length/1000f)+"   /   "+resume.Moves.Length+" movements   /   "+resume.Stage.Length+" cues",Mint);
+ });
+ if(aside){Same();Box("nextShows",0,228*s,UpNext,PanelBg,true);}
+ if(open||run){Go(10);if(work==null)OpenSet(resume);if(run)OpenRunSetup();return;}
+ if(Workspace==1){
+ Gap();Title("Recent sets",1.14f);
+ foreach(var set in catalog.Sets.Reverse().Take(3)){
+ Cover(40*s,36*s,Seed(set.Id.ToString()));Same();
+ if(ImGui.Button(Fit(set.Name,W-140*s)+"###recent"+set.Id,new V(W-114*s,36*s)))VisitSet(set.Id);
+ Same();Tint(Clock(set.Length/1000f));
  }
+ }
+ Gap();
  }
  if(!prefs.HideFirstSet){
  ImGui.SetWindowFontScale(1.2f);try{
@@ -3189,34 +3387,99 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  }
  void Player(){if(hearing){SetPlayer();return;}if(Listening&&playing==null){AudienceBar(false);return;}
  var idle=IdlePlaylist;var m=playing??recent;var p=ImGui.GetCursorScreenPos();float w=W;
- Art(40*s,40*s,m?.Audio);
- ImGui.SetCursorScreenPos(p+Pt(55,1));Text(Fit(idle?.Name??(m==null?"Motif":Song(m.Audio)),w*.295f-60*s));
- ImGui.SetCursorScreenPos(p+Pt(55,22));Tint(idle!=null?(shuffle?"Shuffle ready":"Playlist ready"):queue!=null?Fit((paused?"Paused  ":queue.Shuffled?"Mix  ":"")+$"{queue.Index+1}/{queue.Order.Length}  "+queue.Name,w*.295f-60*s):playing==null?"Ready":paused?"Paused":!preview?"Live   /   "+live:free&&playing.Id==0?"Free play":"Preview",Mint);
- float controlWidth=(playing==null?208:preview?291:75)*s;
- ImGui.SetCursorScreenPos(p+new V((w-controlWidth)*.5f,0));
+ var d=ImGui.GetWindowDrawList();
+ float transport=w*.245f;
+ Art(52*s,52*s,m?.Audio);
+ ImGui.SetCursorScreenPos(p+Pt(64,2));
+ Title(Fit(idle?.Name??(m==null?"Motif":Song(m.Audio)),(transport-72*s)/1.12f),1.12f);
+ ImGui.SetCursorScreenPos(p+Pt(64,28));
+ var status=idle!=null?(shuffle?"Shuffle ready":"Playlist ready"):queue!=null?(paused?"Paused  ":queue.Shuffled?"Mix  ":"")+$"{queue.Index+1}/{queue.Order.Length}  "+queue.Name:playing==null?"Ready":paused?"Paused":!preview?"Live   /   "+live:free&&playing.Id==0?"Free play":"Preview";
+ var artist=m==null?"":SongArtist(m.Audio);
+ Tint(Fit(artist.Length==0?status:artist+"   /   "+status,transport-72*s),Muted);
+
+ // Use native buttons and sliders for input, then draw the transport at their actual bounds.
+ float x=transport;
+ bool Control(string name,string hint,float size,Action<V> paint){
+ ImGui.SetCursorScreenPos(p+new V(x,4*s));
+ ImGui.PushStyleColor(ImGuiCol.Button,0u);
+ bool hit;
+ try{hit=ImGui.Button("##"+name,Pt(size,44));}finally{ImGui.PopStyleColor();}
+ paint(p+new V(x+size*s/2,26*s));Explain(hint);
+ x+=size*s;
+ return hit;
+ }
+ void SkipIcon(V c,int sign){
+ d.AddTriangleFilled(c+Pt(-6*sign,-8),c+Pt(-6*sign,8),c+Pt(5*sign,0),U(White));
+ d.AddLine(c+Pt(8*sign,-8),c+Pt(8*sign,8),U(White),2.5f*s);
+ }
  if(playing==null||preview){
- if(ImGui.Button("<##prev",Pt(46,40)))Skip(-1);Same();
- if(ImGui.Button(playing==null?"Play":paused?"Resume":"Pause",Pt(98,40))){
+ if(Control("prev","Previous",34,c=>SkipIcon(c,-1)))Skip(-1);
+ string action=playing==null?"Play":paused?"Resume":"Pause";
+ if(Control(action,action,48,c=>{
+ d.AddCircleFilled(c,21*s,U(Violet),40);
+ if(action=="Pause"){
+ d.AddRectFilled(c+Pt(-6,-8),c+Pt(-2,8),U(Ink),s);
+ d.AddRectFilled(c+Pt(2,-8),c+Pt(6,8),U(Ink),s);
+ }else d.AddTriangleFilled(c+Pt(-5,-9),c+Pt(10,0),c+Pt(-5,9),U(Ink));
+ })){
  if(playing==null){PlayIdle();}
  else{if(paused)output.Play();else output.Pause();paused=!paused;}}
- Same();if(ImGui.Button(">##next",Pt(46,40)))Skip(1);Same();
+ if(Control("next","Next",34,c=>SkipIcon(c,1)))Skip(1);
  }
- if(playing!=null){if(ImGui.Button("Stop",Pt(74,40))){blocked=live;Stop();}}
- ImGui.SetCursorScreenPos(p+Pt(0,47));PlaybackModes(w*.31f-6*s);
-  ImGui.SetCursorScreenPos(p+new V(w*.72f,4*s));
- if(Btn(muted?"Unmute":"Mute")){muted=!muted;Volume();}Same();ImGui.SetNextItemWidth(-1);
- VolumeControl("##master");
+ if(playing!=null&&Control("Stop","Stop",32,c=>d.AddRectFilled(c-Pt(6,6),c+Pt(6,6),U(White),2*s))){blocked=live;Stop();}
 
- var duration=playing?.Duration??0;float pos=TimeNow();
- ImGui.SetCursorScreenPos(p+new V(w*.315f,48*s));
+ float duration=playing?.Duration??0,pos=TimeNow();
+ var time=Clock(dragging?scrub:pos)+" / "+Clock(duration);
+ x+=9*s;
+ ImGui.SetCursorScreenPos(p+new V(x,26*s-ImGui.GetTextLineHeight()*.5f));Text(time);
+ x+=ImGui.CalcTextSize(time).X+13*s;
+ float volumeLeft=w-Math.Min(w*.214f,238*s);
+ void Track(float left,float right,float fraction,uint tint,bool knob){
+ V a=p+new V(left+7*s,26*s),b=p+new V(right-7*s,26*s);
+ V center=a+(b-a)*Math.Clamp(fraction,0,1);
+ d.AddRectFilled(a-Pt(3,3),b+Pt(3,3),U(0x302843),3*s);
+ d.AddRectFilled(a-Pt(3,3),center+Pt(3,3),U(tint),3*s);
+ if(knob){
+ d.AddCircleFilled(center,8*s,U(tint),24);
+ d.AddCircleFilled(center,6*s,RawU(0xffffff),24);
+ }
+ }
+ void Position(float left,float right){
+ ImGui.SetCursorScreenPos(p+new V(left,26*s-ImGui.GetFrameHeight()/2));
+ ImGui.SetNextItemWidth(Math.Max(1,right-left));
+ }
+ ImGui.PushStyleColor(ImGuiCol.FrameBg,0u);ImGui.PushStyleColor(ImGuiCol.FrameBgHovered,0u);ImGui.PushStyleColor(ImGuiCol.FrameBgActive,0u);
+ ImGui.PushStyleColor(ImGuiCol.SliderGrab,0u);ImGui.PushStyleColor(ImGuiCol.SliderGrabActive,0u);
+ try{
+ float right=volumeLeft-8*s;
  if(preview&&playing!=null){
- ImGui.SetNextItemWidth(w*.37f);
+ Position(x,right);
  if(!dragging)scrub=pos;
  ImGui.SliderFloat("##seek",ref scrub,0,duration,"");
  dragging=ImGui.IsItemActive();
  if(ImGui.IsItemDeactivatedAfterEdit())Seek(Math.Min(scrub,Math.Max(0,duration-.05f)));
- }else{dragging=false;ImGui.ProgressBar(duration>0?pos/duration:0,new V(w*.37f,9*s),"");}
- ImGui.SetCursorScreenPos(p+new V(w*.72f,50*s));Tint(Clock(dragging?scrub:pos)+" / "+Clock(duration));
+ }else dragging=false;
+ Track(x,right,duration>0?(dragging?scrub:pos)/duration:0,Violet,preview);
+ x=volumeLeft;
+ string sound=muted?"Unmute":"Mute";
+ if(Control(sound,sound,36,c=>{
+ d.AddRectFilled(c+Pt(-10,-4),c+Pt(-5,4),U(White),s);
+ d.AddTriangleFilled(c+Pt(-9,0),c+Pt(0,-9),c+Pt(0,9),U(White));
+ if(muted){d.AddLine(c+Pt(4,-4),c+Pt(11,4),U(Rose),2*s);d.AddLine(c+Pt(4,4),c+Pt(11,-4),U(Rose),2*s);}
+ else for(int i=4;i<=8;i+=4)d.AddBezierCubic(c+Pt(i,-i),c+Pt(i*1.6f,-i*.45f),c+Pt(i*1.6f,i*.45f),c+Pt(i,i),U(White),1.7f*s);
+ })){muted=!muted;Volume();}
+ Position(x,w-40*s);
+ float level=master*100;
+ if(ImGui.SliderFloat("##master",ref level,0,100,"",ImGuiSliderFlags.AlwaysClamp)){master=level/100;Volume();}
+ if(ImGui.IsItemDeactivatedAfterEdit())SavePrefs();
+ Explain($"Volume {level:0}%%");
+ Track(x,w-40*s,master,Mint,true);
+ }finally{ImGui.PopStyleColor(5);}
+ x=w-36*s;
+ if(Control("Playback options","Loop and shuffle",36,c=>Symbol(5,c,White)))ImGui.OpenPopup("playbackOptions");
+ if(ImGui.BeginPopup("playbackOptions")){
+ try{PlaybackModes(294*s);if(Btn("Done"))ImGui.CloseCurrentPopup();}finally{ImGui.EndPopup();}
+ }
  }
  float master=.65f;float scrub;bool dragging;
 
@@ -5608,9 +5871,9 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  readonly Dictionary<string,Peaks> shapes=new(StringComparer.OrdinalIgnoreCase);
  Task<Peaks> shapeJob;string pendingShape;
  readonly System.Threading.CancellationTokenSource shapeCancel=new();
- Peaks Shape(string file){
+ Peaks Shape(string file,Routine source=null){
  if(shapeJob?.IsCompleted==true){
- if(shapes.Count>=32){var unused=shapes.Keys.FirstOrDefault(k=>!work.Audio.Any(c=>Resolve(c.Song)==k));if(unused!=null)shapes.Remove(unused);}
+ if(shapes.Count>=32){var unused=shapes.Keys.FirstOrDefault(k=>!(source??work).Audio.Any(c=>Resolve(c.Song)==k));if(unused!=null)shapes.Remove(unused);}
  shapes[pendingShape]=shapeJob.IsCompletedSuccessfully?shapeJob.Result:null;
  if(shapeJob.IsFaulted)_=shapeJob.Exception;shapeJob=null;
  }
@@ -7146,7 +7409,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  Tint(Stamp(result.Length)+"   /   "+result.Audio.Length+" songs   /   "+result.Moves.Length+" dances",Mint);
  int shortBy=(quickMinutes*60+quickSeconds)*1000-result.Length;
  if(shortBy>0)Tint("Finishes "+Stamp(shortBy)+" early. Enable trimming to fill the slot.",Amber);
- foreach(var clip in result.Audio.Take(3))Tint(Fit("Music   /   "+Song(Resolve(clip.Song)),W-6*s),Violet);
+ foreach(var clip in result.Audio.Take(3))Tint(Fit("Music   /   "+Path.GetFileNameWithoutExtension(clip.Song.RelativeFile),W-6*s),Violet);
  ImGui.TextWrapped("Nothing is saved yet. Open the editor to adjust timing, rehearse and save.");
  foreach(var m in result.Moves.Take(5))Tint(Fit(Stamp(m.At)+"   "+m.Name,W-6*s));
  }
@@ -8692,12 +8955,12 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  // Runs once per UI frame. Keep scan and import completion here. Do not wait on unfinished jobs.
  void Panel(){FinishImport();TourFrame();
  if(scan!=null&&scan.IsCompleted){var job=scan;scan=null;packs=job.GetAwaiter().GetResult();cached=null;InvalidateLibrary();prefs.Root=scanningRoot;SavePrefs();}
- float h=ImGui.GetContentRegionAvail().Y-(hearing?(sequence?.Trial!=null?310:feed!=null||castNote!=""?233:156):123)*s;
- if(Workspace==2){
- float bar=104*s;
+ float h=ImGui.GetContentRegionAvail().Y-(hearing?(sequence?.Trial!=null?310:feed!=null||castNote!=""?233:156):Listening?123:88)*s;
+ if(TopNav){
+ float bar=36*s+2*ImGui.GetStyle().WindowPadding.Y+2*s;
  Box("galleryNav",0,bar,GalleryNav,0x16151f,true);
  h=Math.Max(80*s,h-bar-ImGui.GetStyle().ItemSpacing.Y);
- }else{Box("sidebar",(SlimNav?142:204)*s,h,Sidebar,0x16151f,true);Same();}
+ }else{Box("sidebar",(SlimNav?74:214)*s,h,Sidebar,0x16151f,true);Same();}
  Box("view"+page,0,h,()=>{Content();ShadeTour();},0x101016,true);BookingPopup();
  Box("player",0,0,Player,0x1c1b27,sequence?.Trial!=null);TourCard();
  }

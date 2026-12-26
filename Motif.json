@@ -2,12 +2,12 @@
   "Author": "Cilian",
   "Name": "Motif",
   "InternalName": "Motif",
-  "AssemblyVersion": "0.10.0.0",
+  "AssemblyVersion": "0.10.0.3",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "Punchline": "Every movement deserves a soundtrack.",
   "Description": "Choreograph dances, build timed sets and share music with an audience in Motif Live. Open /motif to get started. Windows only.",
-  "Changelog": "0.10.0.0 Alpha preview adds three workspaces and ten independent light and dark colour themes in Settings, including Inara Edition.",
+  "Changelog": "0.10.0.3 Alpha refreshes Home with a compact top bar or collapsible sidebar, waveform previews, illustrated covers and a streamlined music player.",
   "Tags": [
     "music",
     "dance"

@@ -194,11 +194,24 @@ public static unsafe void Journey(string root,string mode,string dll){
  if(mode=="appearance"){
  p.page=6;p.prefs.HideAnnouncements=true;p.prefs.ShowMovementLab=true;
  var guided=p.prefs.GuidedSets;
+ Frame(()=>{float y=ImGui.GetCursorScreenPos().Y;p.AboutHeader();Check(ImGui.GetCursorScreenPos().Y-y>=55*p.s,"About logo clearance");});
+ foreach(int testWidth in new[]{790,1190,1360,1600}){
+ width=testWidth;Frame(p.GalleryNav);
+ var controls=widgets.Where(x=>!x.Name.Contains("tour",StringComparison.OrdinalIgnoreCase)).ToArray();
+ Check(controls.Length>=11&&controls.Max(x=>x.Center.Y)-controls.Min(x=>x.Center.Y)<4*p.s,"single nav row");
+ Check(controls.All(x=>x.Center.X<width),"nav clipped");
+ }
+ width=1200;
  Check(p.Workspace==0&&ResolvePalette("unknown").Key=="classic"&&Tone(White)==White);
  p.prefs.Workspace="unknown";Check(p.Workspace==0);
+ Hit(p.Appearance,"Top");Check(p.TopNav);width=1600;Frame(p.GalleryNav);Frame(p.Panel);width=1360;Frame(p.GalleryNav);width=1600;
+ p.prefs.ShowMovementLab=false;Frame(p.GalleryNav);p.prefs.ShowMovementLab=true;width=1200;
+ Hit(p.Appearance,"Sidebar");Check(!p.TopNav);Hit(p.Appearance,"Auto");
  Hit(p.Appearance,"Studio");Hit(p.Appearance,"Inara Edition");
  Check(p.Workspace==1&&p.prefs.ThemeKey=="inara"&&p.SlimNav);
- Hit(p.Sidebar,"Expand");Check(!p.SlimNav);Hit(p.Sidebar,"Collapse");
+ Hit(p.Sidebar,"##Settings");Check(p.page==5);Hit(p.Sidebar,"##Home");Check(p.page==6);
+ Hit(p.Sidebar,"##Expand");Check(!p.SlimNav);Hit(p.Sidebar,"##Collapse");
+ Hit(p.Home,"##colourocean");Check(p.prefs.ThemeKey=="ocean");Hit(p.Home,"##colourinara");
  Hit(p.Appearance,"check:Light mode");Hit(p.Appearance,"check:Compact spacing");
  var saved=JsonSerializer.Deserialize<Preferences>(File.ReadAllText(p.prefsPath));
  Check(saved.Workspace=="Studio"&&saved.ThemeKey=="inara"&&saved.LightTheme&&saved.CompactSpacing&&saved.GuidedSets==guided);
@@ -215,6 +228,20 @@ public static unsafe void Journey(string root,string mode,string dll){
  combinations++;
  }
  Check(combinations==60);
+ p.shapes[a]=new Peaks([.2f,.5f,.9f],2f,1f);
+ Frame(()=>p.DashboardTimeline(r with{Audio=[r.Audio[0],new(new(Guid.NewGuid(),"C:/bad.wav"),500)]}));
+
+ p.prefs.Workspace="Studio";
+ p.catalog=p.catalog with{Bookings=[new(Guid.NewGuid(),r.Id,DateOnly.FromDateTime(DateTime.Now.AddDays(3)),870,"Matinee","Hall")]};
+ Hit(p.UpNext,"Matinee");Check(p.showBooking&&p.bookingId!=Guid.Empty);p.showBooking=false;
+ Hit(p.UpNext,"+ Add booking");Check(p.showBooking&&p.bookingId==Guid.Empty);p.showBooking=false;
+ Frame(()=>p.DashboardTimeline(r with{Moves=[new(42,"tiny",1,1)]}));
+ Hit(p.Home,"Timeline###recent");Check(p.page==10);p.page=6;
+ Hit(p.Home,"Run set");Check(p.runSetup);p.CancelRunSetup();p.page=6;
+ p.workName="draft";
+ Hit(p.Home,"Quick Motif Set");Hit(p.Home,"Keep editing");Check(p.workName=="draft");p.page=6;
+ p.OpenSet(null);Hit(p.Home,"Quick Motif Set");Check(p.quickOpen);p.quickOpen=false;p.page=6;
+ p.prefs.Workspace="Gallery";
  try{
  skin=ResolvePalette("inara");
  foreach(bool light in new[]{false,true}){
@@ -440,7 +467,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  if(mode=="coverageHome"){
  p.work=null;p.prefs.Quick=new(1,10,5,true,false,true,true,true,pl.Id);
  Hit(p.Home,"Your first set");Hit(p.Home,"Hide this guide");Check(p.prefs.HideFirstSet);
- Frame(p.Home);Check(!widgets.Any(w=>w.Name=="Your first set"||w.Name=="Quick Motif Set"));
+ Frame(p.Home);Check(!widgets.Any(w=>w.Name=="Your first set")&&widgets.Any(w=>w.Name=="Quick Motif Set"));
  Hit(p.TourSettings,"check:Hide Your first set");Check(!p.prefs.HideFirstSet);
  Hit(p.Sidebar,"+  Create");Hit(p.Sidebar,"##create3");Check(p.quickOpen&&p.quickPlaylist==pl.Id);
  p.prefs.Quick=p.prefs.Quick with{Playlist=Guid.Empty};p.BeginQuick();Check(p.quickPlaylist==Guid.Empty);
@@ -992,12 +1019,12 @@ public static unsafe void Journey(string root,string mode,string dll){
  if(mode=="playlistAdd"){Hit(p.Playlists,"+ Tracks");Check(p.adding&&p.addTarget==pl.Id);return;}
  Hit(p.Playlists,"Repeat:");Hit(p.Playlists,"Remove");Hit(p.Playlists,"Cancel");Hit(p.Playlists,"Remove");Hit(p.Playlists,"Confirm removal");Check(p.Selected.Items.Single()==pl.Items[1]);return;}
  if(mode is "playerQueue" or "playerLive" or "playerFree"){
- if(mode=="playerQueue"){p.OpenList(pl);Hit(p.Player,"Play");Check(p.queue!=null);
- Hit(p.Player,"Loop:");Hit(p.Player,"Shuffle");Frame(p.Player);Hit(p.Player,"Stop");Check(p.queue==null);return;}
- if(mode=="playerLive"){p.Advance(216);Frame(p.Player);Hit(p.Player,"Stop");Check(p.blocked==216);return;}
- p.free=true;p.page=4;p.recent=mix with{Id=0};Hit(p.Player,"Loop:");Hit(p.Player,"Shuffle");Check(p.freeShuffle);
- Hit(p.Player,"Play");Check(p.playing!=null);Hit(p.Player,"Pause");Check(p.paused);Hit(p.Player,"Resume");Check(!p.paused);
- Hit(p.Player,">##next");Hit(p.Player,"<##prev");Hit(p.Player,"Stop");Check(p.playing==null);return;}
+ if(mode=="playerQueue"){p.OpenList(pl);Hit(p.Player,"##Play");Check(p.queue!=null);
+ Hit(p.Player,"##Playback options");Hit(p.Player,"Loop:");Hit(p.Player,"Shuffle");Hit(p.Player,"Done");Hit(p.Player,"##Stop");Check(p.queue==null);return;}
+ if(mode=="playerLive"){p.Advance(216);Frame(p.Player);Hit(p.Player,"##Stop");Check(p.blocked==216);return;}
+ p.free=true;p.page=4;p.recent=mix with{Id=0};Hit(p.Player,"##Playback options");Hit(p.Player,"Loop:");Hit(p.Player,"Shuffle");Check(p.freeShuffle);Hit(p.Player,"Done");
+ Hit(p.Player,"##Play");Check(p.playing!=null);Hit(p.Player,"##Pause");Check(p.paused);Hit(p.Player,"##Resume");Check(!p.paused);
+ Hit(p.Player,"##next");Hit(p.Player,"##prev");Hit(p.Player,"##Stop");Check(p.playing==null);return;}
  if(mode is "musicSort" or "musicUse" or "musicRemove"){
  p.page=4;Action library=()=>p.Library(false);
  if(mode=="musicSort"){
@@ -1927,7 +1954,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  Hit(p.MiniSetBody,"Open studio");Check(!p.miniSet);return;}
  if(mode is "landingSets" or "landingCreate" or "landingLibrary" or "landingRecent" or "landingEdit" or "landingPlay"){
  p.page=6;p.mixes.Add(mix with{Disabled=true});width=330;Frame(p.Home);width=1200;
- var (label,page)=mode switch{"landingSets"=>("Motif Sets",10),"landingCreate"=>("+  Create performance",0),"landingLibrary"=>("Library",4),"landingRecent"=>("View all",3),"landingEdit"=>("Edit",7),_=>("Play",6)};
+ var (label,page)=mode switch{"landingSets"=>("Motif Sets",10),"landingCreate"=>("Quick Motif Set",10),"landingLibrary"=>("Library",4),"landingRecent"=>("View all",3),"landingEdit"=>("Edit",7),_=>("Play",6)};
  p.packs=MappedFixture(Directory.CreateDirectory(Path.Combine(root,"home")).FullName).packs;
  Hit(p.Home,label);Check(p.page==page&&(label!="Play"||p.playing!=null),label);return;}
  if(mode=="armCue"){
@@ -2142,6 +2169,9 @@ public static unsafe void Journey(string root,string mode,string dll){
  bool initial=p.repeat;Hit(switches,"Loop:");Check(initial!=p.repeat);p.PlayFile(a);
  Hit(switches,"Loop:");Check(p.repeat==initial&&p.score.Loop==initial);
  p.selectionListen=true;Hit(switches,"Loop:");Check(p.repeat==initial);p.selectionListen=false;p.preview=false;Frame(switches);
+ p.Stop();p.Listen(mix);p.free=true;
+ bool oldShuffle=p.shuffle,oldFree=p.freeShuffle;
+ Hit(switches,"Shuffle");Check(p.shuffle!=oldShuffle&&p.freeShuffle==oldFree);
  p.Stop();p.StartQueue(pl);int current=p.repeatMode;Hit(switches,"Loop:");Check(current!=p.repeatMode);p.paused=true;Frame(p.Player);return;}
  if(mode is "airUIInvalid" or "airUIAudience" or "airUILeave" or "airUIFailure" or "airUIDrain" or "airUITail" or "airUIHost" or "airUICast" or "airUIOffline" or "airUICopyHost" or "airUICopySet" or "airUIWindow" or "airUIReady" or "airUIHidden" or "airUIUnreadable"){
  using var stop=new CancellationTokenSource();
@@ -2179,7 +2209,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  Action bar=()=>p.AudienceBar(false);p.followDance=true;Hit(bar,"Stop following");Check(!p.followDance);
  Hit(bar,"Mini player");Check(!p.visible);p.packs=MappedFixture(root).packs;Hit(()=>p.AudienceBar(true),"Open Motif");Check(p.visible);
  room.SetFormat=true;Hit(bar,"Leave room");Frame(bar);Check(!p.Listening&&stop.IsCancellationRequested);return;}
- if(mode=="airUILeave"){Hit(p.LivePage,"Leave room");Check(!p.Listening&&stop.IsCancellationRequested);return;}
+ if(mode=="airUILeave"){Frame(p.Panel);Hit(p.LivePage,"Leave room");Check(!p.Listening&&stop.IsCancellationRequested);return;}
  if(mode=="airUIFailure"){p.compareActor=1;room.Failed=true;p.LiveTick();Check(p.airNote=="Test"&&p.air==null&&p.compareActor==0);return;}
  if(mode=="airUIDrain"){
  room.SetFormat=true;p.LiveTick();Check(p.speaker==null);room.Done=true;p.drainAt=long.MaxValue;p.LiveTick();Check(p.air!=null);
@@ -2311,7 +2341,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  if(mode is "pushHomeSmall" or "pushHomeCreate"){
  width=mode=="pushHomeSmall"?380:1200;p.tracks=[];p.packs=MappedFixture(root).packs;
  if(mode=="pushHomeSmall"){Hit(p.Home,"Motif Sets");Check(p.page==10);}
- else{Hit(p.Home,"+  Create");Check(p.page==0&&p.edit==null);}return;}
+ else{Frame(p.Home);Check(!widgets.Any(x=>x.Name.Contains("Create performance")));Hit(p.Sidebar,"+  Create");Hit(p.Sidebar,"##create1");Check(p.page==0&&p.edit==null);}return;}
  if(mode=="pushDrop"){
  p.OpenSet(r with{Audio=[]});p.heldFile=a;V pt=default;
  Action lane=()=>{pt=ImGui.GetCursorScreenPos()+new V(100,20);p.EmptyLane();};
@@ -2373,7 +2403,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  }finally{q.Stop();q.shapeJob?.GetAwaiter().GetResult();q.analysis?.GetAwaiter().GetResult();}}
  if(mode=="pushDelete"){Hit(p.SetPage,"Delete");Check(p.listDelete==r.Id&&p.catalog.Sets.Length==1);return;}
  if(mode=="pushPlayer"){
- p.Listen(mix);Hit(p.Player,"Unmute");Check(!p.muted);Hit(p.Player,"Mute");Check(p.muted);
+ p.tags[a]=new Tag("Song","Motif Originals","Album",5500,"");p.master=.1f;Hit(p.Player,"slider:##master");Check(p.master>.3f&&File.Exists(p.prefsPath));p.Listen(mix);Hit(p.Player,"##Unmute");Check(!p.muted);Hit(p.Player,"##Mute");Check(p.muted);
  p.paused=true;Frame(p.Player);p.Stop();p.live=216;p.Begin(mix,false);Frame(p.Player);Check(!p.preview);return;}
  if(mode=="pushWorlds"){
  typeof(Plugin).GetField("sheets",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).SetValue(p,ServiceDouble.Make(typeof(IDataManager),(m,args)=>throw new IOException("offline")));
@@ -2836,7 +2866,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.root="";Action menu=()=>{if(!ImGui.IsPopupOpen("new"))ImGui.OpenPopup("new");if(ImGui.BeginPopup("new")){p.CreateMenu();ImGui.EndPopup();}};
  Hit(menu,"##create1");Check(p.page==0&&p.message.Contains("folder"));return;}
  if(mode=="homeNoPacks"){
- p.page=6;p.root="";Hit(p.Home,"+  Create");Check(p.page==0&&p.message.Contains("folder"));return;}
+ p.page=6;p.root="";Hit(p.Sidebar,"+  Create");Hit(p.Sidebar,"##create1");Check(p.page==0&&p.message.Contains("folder"));return;}
  if(mode=="shelfHidden"){
  p.mixes=[mix with{Disabled=true},mix with{Id=0}];p.OpenSet(r);p.prefs.GuidedSets=false;p.chosen=0;
  Frame(()=>p.EditorBody(false));p.libraryNotice="Test";Frame(p.MovementPage);Check(p.work==r);return;}
