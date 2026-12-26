@@ -1,8 +1,8 @@
 # Motif user guide
 
-**0.10.0.3 · Alpha · By Cilian**
+**0.10.0.4 · Alpha · By Cilian**
 
-Under **Settings > Appearance**, mix Harmony (full sidebar), Studio (compact navigation and timeline preview) or Gallery (top navigation and set covers) with any of ten colour themes. Toggle Light mode or Compact spacing independently. Studio here changes the workspace, leaving Guided and Studio editing choices alone. For deep hunter green, select Inara Edition with Light mode off. Choose Auto, Top or Sidebar independently under Navigation. Top navigation fits on one row and uses icons with hover labels in narrow windows. The sliders icon beside volume opens loop and shuffle. Use the sidebar arrow to switch between labels and icons. Hover over an icon for its name. The colour dots on Home offer five shortcuts. Restore appearance defaults returns to Harmony and Motif Classic.
+Under **Settings > Appearance**, mix Harmony (full sidebar), Studio (compact navigation and timeline preview) or Gallery (top navigation and set covers) with any of ten colour themes. Toggle Light mode or Compact spacing independently. Studio here changes the workspace, leaving Guided and Studio editing choices alone. The Sebastriel theme keeps the warm colours of Golden Hour. For deep hunter green, select Inara Edition with Light mode off. Choose Auto, Top or Sidebar independently under Navigation. Top navigation fits on one row and uses icons with hover labels in narrow windows. The sliders icon beside volume opens loop and shuffle. Use the sidebar arrow to switch between labels and icons. Hover over an icon for its name. The colour dots on Home offer five shortcuts. Restore appearance defaults returns to Harmony and Motif Classic.
 
 Type `/motif` to open Studio and type it again to close. During set playback, closing Studio switches to the mini player. Type `/motif` again to restore Studio. Start with the thing you want to do tonight. If you’re trying the plugin for the first time, you can rehearse a short set using only the included music and two standard emotes.
 
@@ -20,13 +20,13 @@ Type `/motif` to open Studio and type it again to close. During set playback, cl
 
 ## First launch
 
-On Home, expand **Your first set** for a short walkthrough. **Continue editing** opens the current draft or the most recently saved set. Choose **+ Create → Quick Motif Set** to generate a routine. If a draft has unsaved changes, save it, discard it or keep editing. Use **Hide this guide** to hide the walkthrough. To restore it, clear **Hide Your first set on Home** in Settings.
+On Home, expand **Your first set** for a short walkthrough. **Continue editing** opens the current draft or the most recently saved set. Choose **+ Create → Quick Motif Set** to generate a routine. If a draft has unsaved changes, save it, discard it or keep editing. Use **Hide this guide** to hide the walkthrough. To restore it, clear **Hide Your first set on Home** in **Settings > Help & Updates**.
 
 ### Install or update Alpha
 
 1. Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.
 2. For a manual development build, extract the **plugin ZIP** into a dedicated folder. Keep the files together. Add the extracted `Motif.dll` to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.
-3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.10.0.3. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
+3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.10.0.4. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
 4. Before changing versions, [back up your library](#backup-and-recovery). If you use a manual build, keep the last working folder until you verify the new one.
 
 ### Choose what you need
@@ -48,7 +48,7 @@ Home shows your schedule and a changing welcome message. Choose **Motif Sets** t
 
 The six tracks use eight-second patterns at 120 BPM. Try Velvet Afterglow (48 seconds), Tidal Light (36), Cherry Static (32), Midnight Circuit (40), Lavender Sky (52) or Golden Hour (28). Add them again to restore hidden tracks or recreate deleted demos. Existing matching files are reused.
 
-Open **Settings → Browse...**. Choose the Penumbra mods folder that contains your individual mod folders. If you open a folder and see only one mod’s files, go up one level. Check the path, then click **Save and scan**. You can still paste a path directly. Canceling the browser leaves your previous selection in place.
+Open **Settings > Mods > Browse...**. Choose the Penumbra mods folder that contains your individual mod folders. If you open a folder and see only one mod’s files, go up one level. Check the path, then click **Save and scan**. You can still paste a path directly. Canceling the browser leaves your previous selection in place.
 
 The **Volume** slider in both players controls Motif audio on this computer. It shows a percentage. A performance has its own **Volume** control. **Fade in (s)** and **Fade out (s)** set how many seconds the audio takes to rise or fall.
 
@@ -192,7 +192,7 @@ To keep one favorite dance from a pack, hide the unwanted **Options** individual
 
 Hiding affects browsing in Motif, including the movement pickers in Sets. It leaves your Penumbra mods, saved mappings and existing Sets intact. **Standard emotes** do not have a Hide button.
 
-**To bring something back**, open **Settings** and click **Restore** beside the entry in **Hidden mod packs** for a whole pack or **Hidden categories and options** for a group or option. Wait for the scan to finish after restoring a pack. If a movement is still missing, check whether its parent pack or group is also hidden. **Show file variants** and **All animations** respect hidden items.
+**To bring something back**, open **Settings > Mods** and click **Restore** beside the entry in **Hidden mod packs** for a whole pack or **Hidden categories and options** for a group or option. Wait for the scan to finish after restoring a pack. If a movement is still missing, check whether its parent pack or group is also hidden. **Show file variants** and **All animations** respect hidden items.
 
 ## Motif Sets
 
@@ -236,7 +236,7 @@ Right-click a movement to copy, paste, duplicate or replace it. **Replace dance*
 
 ### Choose a layout
 
-Open **Settings → Motif Sets layout**. Your choice saves automatically for all sets. Return to **Motif Sets** to resume the same draft, playhead, selection and undo history.
+Open **Settings > Playback > Motif Sets layout**. Your choice saves automatically for all sets. Return to **Motif Sets** to resume the same draft, playhead, selection and undo history.
 
 - **Studio** is available in Settings. Add music in the Music tab and choose **Done**. Wide windows put movements on the left, the timeline in the middle and the selected block on the right. Narrower windows move panels below the timeline. At the smallest size, expand **Movement Library** or use **+ Movement**.
 - **Guided** is the default for new layouts. Saved Studio choices stay in place. New sets open at **1 Music**. Add a song and choose **Next**, or choose **Start without music**. In **2 Movements**, add dances and adjust timing. Choose **3 Review** to check cue times, pick a starting point and open **Run set**. Select any available step to return to it. Sets with music open at **2 Movements**.
@@ -478,7 +478,7 @@ Enable Wardrobe in Run Set and choose whether to restore your opening outfit whe
 
 ## Run a set
 
-In Settings, adjust **Studio opacity** from 30% to 100% to see your character through Studio during Soundcheck. Mini Player opacity is separate.
+In **Settings > Appearance**, adjust **Studio opacity** from 30% to 100% to see your character through Studio during Soundcheck. Mini Player opacity is separate.
 
 **Try game emote commands for locked movements** is off by default. During a performance or Soundcheck, if XIV declines a movement it reports as locked, this option tries the emote command from the game data once. Motif waits for the active emote ID to match. Commands can be visible to others. Support for other plugins depends on how they handle emotes.
 
@@ -526,9 +526,9 @@ Use rehearsal to test cue order without triggering emotes. **Perform in game** i
 
 ### Mini player for a running set
 
-In **Settings**, adjust **Mini Player background opacity** from 30% to 100%. Move the player where you want it, then enable **Lock Mini Player position**. Unlock it to move it again. The cue countdown turns violet at five seconds and amber at two.
+In **Settings > Playback**, adjust **Mini Player background opacity** from 30% to 100%. Move the player where you want it, then enable **Lock Mini Player position**. Unlock it to move it again. The cue countdown turns violet at five seconds and amber at two.
 
-For automatic switching, enable **Open Mini Player when the first live dance starts** in **Settings** or under **Playback** on the Review page. This preference starts off and is saved across sessions. During a live run, including emote replacements, the controller opens once the first dance is confirmed. Rehearsal and preview stay in Studio. If you return to Studio, later cues leave it open.
+For automatic switching, enable **Open Mini Player when the first live dance starts** in **Settings > Playback** or under **Playback** on the Review page. This preference starts off and is saved across sessions. During a live run, including emote replacements, the controller opens once the first dance is confirmed. Rehearsal and preview stay in Studio. If you return to Studio, later cues leave it open.
 
 During a set preview, rehearsal or performance, click **Mini Player** in the center of the bottom controls or type `/motif live`. Closing the main Studio window during set playback also switches to the mini player. Drag its title bar to move it.
 
@@ -747,7 +747,7 @@ If you see **Enable Lifestream**, enable the plugin in Dalamud. For venues witho
 
 ### Settings and recovery points
 
-Open **Settings** and expand **Backup & Restore**. Finish your set, stop playback and wait for imports and scans to finish. Save your edits first. If you see a temporary redirect warning, resolve it before restoring.
+Open **Settings > Support** and expand **Backup & Restore**. Finish your set, stop playback and wait for imports and scans to finish. Save your edits first. If you see a temporary redirect warning, resolve it before restoring.
 
 - **Back up now** saves the existing sets and bookings, playlists, movement mappings, performance assignments and preferences in a ZIP under **Backups** in the Motif configuration folder.
 - **Export ZIP...** lets you choose another folder. Enable **Include music in export** to include supported audio inside Motif's Music folder, including hidden copies. Keep external songs and Penumbra mods separately. Linked folders, cover caches and redirect recovery tickets are excluded.
@@ -787,7 +787,7 @@ If you see an unfinished save warning, preserve the entire profile and the .tmp 
 
 ### If a restore is pending
 
-Keep the recovery file. Enable **Settings → Advanced → Show Movement Lab** and check restoration status. Avoid preparing another set or replacing the configuration folder until the temporary redirects are resolved. If you need help, report the exact message and how the performance ended.
+Keep the recovery file. Enable **Settings > Mods > Advanced → Show Movement Lab** and check restoration status. Avoid preparing another set or replacing the configuration folder until the temporary redirects are resolved. If you need help, report the exact message and how the performance ended.
 
 For an ordinary backup restore after a bad update, keep a separate copy of the current folder first. With Motif unloaded and no recovery pending, restore the complete matching backup. Reopen Motif and check the same four items. If files are missing, avoid saving over the affected set while you investigate.
 
@@ -804,7 +804,7 @@ In the development build, a damaged playlist or set catalog locks changes to tha
 
 ### Share a diagnostic report
 
-1. After the problem, open **Settings → Diagnostics** before reloading Motif. If you're already on the page, choose **Refresh preview**.
+1. After the problem, open **Settings > Support > Diagnostics** before reloading Motif. If you're already on the page, choose **Refresh preview**.
 2. Review the snapshot. Each line identifies the run, elapsed time since opening Run Set, timeline position, severity and action. A request alone does not confirm that the game or another player received it.
 3. Choose **Copy diagnostic report** or **Save report**. The file is saved as `Motif-report-….txt` in Motif's plugin configuration folder, next to `browser.json`. Share just the report and what you expected to happen. For sensitive issues follow SECURITY.md.
 4. For timing issues, enable **Detailed cue logging for this session** before starting another run. Reproduce the issue, then refresh the preview.
@@ -821,7 +821,7 @@ The report contains up to 250 recent Motif events and version information. Motif
 | A transition is late | Check **Finish loop**, loop duration and the quick-change warning. |
 | No room to add a block | Move the playhead into empty space, shorten a neighbor or add music. |
 | A song is missing | Restore the local audio file before starting the set. |
-| Restoration is pending | Enable **Settings → Advanced → Show Movement Lab** and check **Movement Lab** for recovery status before starting another performance. |
+| Restoration is pending | Enable **Settings > Mods > Advanced → Show Movement Lab** and check **Movement Lab** for recovery status before starting another performance. |
 | Hum or another replacement is missing | Enable All animations, check the assignment, then use Mark as dance. Check hidden groups if it still does not appear. |
 | I can hear the set but cannot follow speed | Check timing sharing, your selected target and whether the viewer has an existing LivePose override. |
 | Audio works on the host only | Check the listener’s network access and relay address before trying a fresh room code. |
@@ -841,7 +841,7 @@ Include your version, editor layout, performance mode, expected behavior, actual
 
 ### Show Movement Lab
 
-Movement Lab is hidden by default, including after an upgrade. For experimental tests, sync diagnostics or recovery, open **Settings → Advanced** and check **Show Movement Lab**. The sidebar updates immediately. Clear the checkbox to hide it again. Motif saves this choice across restarts.
+Movement Lab is hidden by default, including after an upgrade. For experimental tests, sync diagnostics or recovery, open **Settings > Mods > Advanced** and check **Show Movement Lab**. The sidebar updates immediately. Clear the checkbox to hide it again. Motif saves this choice across restarts.
 
 You can use the Movement Library, trim dances, run emote replacements and share a set while Movement Lab is hidden.
 
@@ -858,7 +858,7 @@ No automatic set updates are sent through this experiment. The existing Motif Li
 
 ### Group sync test
 
-Enable **Settings → Advanced → Show Movement Lab** to reveal this developer option.
+Enable **Settings > Mods > Advanced → Show Movement Lab** to reveal this developer option.
 
 1. Open a saved set with several movements. Choose **Run set**, check **Group sync test (local rehearsal only)** and select **Rehearse**.
 2. Stay in the full player. The leader follows your audio. A and B simulate the same set with 60 ms and 320 ms delivery delays. Each row shows a projected position, difference from your playhead, speed and cue.
@@ -872,13 +872,13 @@ This is a local timing test on one PC. It needs no Simple Heels, network or part
 
 ### Spotlight tours
 
-On your first visit to Home, Spotlight highlights **Tour this page**. Choose **Take the Home tour** to begin or **Got it** to dismiss the welcome. Use **Settings → Replay welcome** to see the card again. Returning users can start from **Settings → Replay introduction**. Choose **Tour this page** in the sidebar to highlight controls in the current workspace. The Home tour covers the sidebar, the calendar and **+ Booking**. Save a set to unlock bookings. Open a set for a separate editor tour. In **Run Set**, choose **Tour this page** to compare performance types. After choosing a mode, use the same sidebar button for help with that stage of setup. Tours pause during soundcheck, countdown and playback.
+On your first visit to Home, Spotlight highlights **Tour this page**. Choose **Take the Home tour** to begin or **Got it** to dismiss the welcome. Use **Settings > Help & Updates > Replay welcome** to see the card again. Returning users can start from **Settings > Help & Updates > Replay introduction**. Choose **Tour this page** in the sidebar to highlight controls in the current workspace. The Home tour covers the sidebar, the calendar and **+ Booking**. Save a set to unlock bookings. Open a set for a separate editor tour. In **Run Set**, choose **Tour this page** to compare performance types. After choosing a mode, use the same sidebar button for help with that stage of setup. Tours pause during soundcheck, countdown and playback.
 
 Use **Back** and **Next** to move between steps. Clicking outside the card pauses a tour. Return to the same page and choose **Resume tour** to pick up where you left off. **Skip tour** clears the saved step. Tours only point to controls. They never press them or start a performance.
 
 ### Release announcements
 
-Open **Settings → Changelog** to read recent updates. Returning users see a one-time announcement on Home for selected major releases. Choose **View changelog** to see the details or **Got it** to dismiss it. To skip future announcements, check **Hide major update announcements** in the changelog.
+Open **Settings > Help & Updates > Changelog** to read recent updates. Returning users see a one-time announcement on Home after installing each new version. Choose **View changelog** to see the details or **Got it** to dismiss it. To skip future announcements, check **Hide update announcements** in the changelog.
 
 Open **About Motif** below Settings to check the installed version, read the credits, or expand **Third-party licenses**. The plugin ZIP includes **THIRD-PARTY-NOTICES.txt** and **NAudio-LICENSE.txt**.
 
@@ -948,7 +948,7 @@ Review the lines in Run Set. Enable **Send chat and emote cues for this performa
 - **0.6.8.3** adds the Guided movement browser and moves track controls below the timeline.
 - **0.6.8.2** adds six optional Motif Originals demo songs.
 - **0.6.8.1** enlarges Guided steps and groups playback and editing controls below the timeline.
-- **0.6.8.0** adds Studio and Guided under Settings → Motif Sets layout.
+- **0.6.8.0** adds Studio and Guided under Settings > Playback > Motif Sets layout.
 - **0.6.7.12** updated the Motif logo and clarified performance volume and fade units.
 - **0.6.7.11** added standard emotes to Performance creation and insertion after a selected block.
 - **0.6.7.10** added standard emotes, compact mod choices and automatic block fitting.

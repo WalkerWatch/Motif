@@ -23,7 +23,7 @@ using Dalamud.Plugin.Services;
 using Dalamud.Game.Command;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-[assembly:System.Reflection.AssemblyVersion("0.10.0.3")]
+[assembly:System.Reflection.AssemblyVersion("0.10.0.4")]
 namespace Motif;
 // Scan results describe a file and its targets. Multiple race variants may refer to one physical file.
 // Keep per-user edits in MovementLink so a rescan cannot erase a nickname or explicit ID.
@@ -77,7 +77,7 @@ public class Preferences {
  public int TourId{get;set;}=-1;
  public int TourStep{get;set;}
  public bool HideFirstSet{get;set;}
- public int SeenAnnouncement{get;set;}
+ public string SeenRelease{get;set;}="";
  public bool HideAnnouncements{get;set;}
  public Dictionary<string,SongEdit> SongEdits {get;set;}=new();
  public QuickOptions Quick {get;set;}
@@ -567,7 +567,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  }
  try{
  prefs=JsonSerializer.Deserialize<Preferences>(File.ReadAllText(prefsPath))??throw new JsonException();
- announceUpdate=prefs.SeenAnnouncement<MajorAnnouncement;
+ announceUpdate=prefs.SeenRelease!=PluginVersion;
  }catch(FileNotFoundException){}
  catch(Exception e) when(e is IOException or UnauthorizedAccessException or JsonException){
  prefsLocked=true;
@@ -583,7 +583,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  }
  if(File.Exists(settings+".tmp")){assignmentsLocked=true;profileNotice+=RecoveryNotice(settings);}
  if(File.Exists(prefsPath+".tmp")){prefsLocked=true;profileNotice+=RecoveryNotice(prefsPath);}
- if(!File.Exists(prefsPath)){prefs.SeenAnnouncement=MajorAnnouncement;prefs.TourId=-2;}
+ if(!File.Exists(prefsPath)){prefs.SeenRelease=PluginVersion;prefs.TourId=-2;}
  prefs.SongEdits??=new();prefs.Root??="";prefs.Hidden??=[];prefs.Favorites??=[];prefs.Exclusions??=[];prefs.Removed??=[];
  prefs.Hidden.RemoveAll(x=>x==null);prefs.Removed.RemoveAll(x=>x==null);prefs.Exclusions.RemoveWhere(x=>x?.Pack==null);prefs.Favorites.Remove(null);
  prefs.Volume=float.IsFinite(prefs.Volume)?Math.Clamp(prefs.Volume,0,1):.65f;
@@ -1824,9 +1824,11 @@ public sealed partial class Plugin:IDalamudPlugin {
  }
 
  // Advance only for a release that warrants an invitation, independent of patch versions.
- const int MajorAnnouncement=2;
+ static readonly string[] SettingsTabs=["Appearance","Playback","Mods","Help & Updates","Support"];
+ string settingsTab="Appearance";
  bool announceUpdate,showChangelog;
  static readonly (string Title,string Detail)[] Releases=[
+ ("0.10.0.4   /   Settings and release notes","Settings now has five tabs. Find tours and the changelog under Help & Updates, and backups and diagnostics under Support. Home shows these notes once per new version. Golden Hour is now called Sebastriel, with the same colours."),
  ("0.10.0.3   /   A new Home","Choose top or side navigation in Appearance. Preview set waveforms on Home. Use the sliders icon in the music player for loop and shuffle."),
  ("0.10.0   /   Make it yours","Mix Harmony, Studio or Gallery with ten colour themes in Settings. Try a light or dark workspace, including Inara Edition. Editing mode stays independent."),
  ("0.9.0.7   /   Wardrobe and soundtrack stops","Equipment restores include appearance context for Glamourer validation. Motif retries a declined soundtrack stop up to twice before cleanup."),
@@ -1888,8 +1890,8 @@ public sealed partial class Plugin:IDalamudPlugin {
  [9]=[new("speed","Try another tempo","Test the movement at different speeds, including Freeze. Others may see your in-game tests."),new("sync","Check with a partner","Use Sync check with a paired viewer before relying on shared movement changes."),new("slots","Avoid shared emote conflicts","Use Emote Replacements to put dances that share an animation on separate temporary emotes."),
  new("nav10","Bring it to the stage","Use Run Set to prepare your dances and soundcheck them before the performance.")],
  [5]=[new("diagnostics","Get help","Open Diagnostics to preview a private report. Copy or save it if you choose to share it."),new("news","Catch up","Open Changelog to review updates or silence announcements."),new("layout","Choose a workspace","Guided walks through music, movements and review. Studio keeps more editing tools together."),new("firstPref","Simplify Home","Hide the first-set guide once you know the basics. Clear this checkbox to show it again."),
- new("nav9","Practice in the Lab","Use Movement Lab to experiment with animation speed before adding changes to a set.")],
- [13]=[new("credits","Meet the team","Find version information and credits here."),new("licenses","Explore the project","Expand Third-party licenses to see what powers Motif."),new("nav5","See recent changes","Open Settings and choose Changelog to catch up on recent releases."),
+ new("labPref","Practice in the Lab","Enable Movement Lab to experiment with animation speed before adding changes to a set.")],
+ [13]=[new("credits","Meet the team","Find version information and credits here."),new("licenses","Explore the project","Expand Third-party licenses to see what powers Motif."),new("nav5","See recent changes","Open Settings > Help & Updates and choose Changelog to catch up on recent releases."),
  new("nav6","Return to the Studio","Head Home to check your next booking or continue your latest set.")]};
  const string TourId="Motif Spotlight";
  int tour=-1,step;
@@ -1997,7 +1999,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  void Changelog(){
  if(Btn(showChangelog?"Hide changelog":"Changelog"))showChangelog=!showChangelog;FocusItem("news");
  if(!showChangelog)return;
- bool hideNewsChoice=prefs.HideAnnouncements;if(ImGui.Checkbox("Hide major update announcements",ref hideNewsChoice)){
+ bool hideNewsChoice=prefs.HideAnnouncements;if(ImGui.Checkbox("Hide update announcements",ref hideNewsChoice)){
  prefs.HideAnnouncements=hideNewsChoice;SavePrefs();}
  foreach(var entry in Releases)ReleaseEntry(entry);
  Gap();ImGui.Separator();
@@ -2011,14 +2013,14 @@ public sealed partial class Plugin:IDalamudPlugin {
  ImGui.SetNextWindowSize(Pt(430,0));
  if(!ImGui.BeginPopup(key))return;
  try{
- if(prefs.SeenAnnouncement<MajorAnnouncement){
- prefs.SeenAnnouncement=MajorAnnouncement;
+ if(prefs.SeenRelease!=PluginVersion){
+ prefs.SeenRelease=PluginVersion;
  try{SavePrefs();}catch(Exception e){message=e.Message;}}
  Tint("WHAT'S NEW IN MOTIF",Violet);ReleaseEntry(Releases[0]);Gap();
  bool more=MainButton("View changelog");Same();bool done=Btn("Got it");
  if(more||done){
  ImGui.CloseCurrentPopup();
- if(more){Go(5);showChangelog=true;}
+ if(more){Go(5);settingsTab="Help & Updates";showChangelog=true;}
  }
  }finally{ImGui.EndPopup();}
  }
@@ -2061,17 +2063,43 @@ public sealed partial class Plugin:IDalamudPlugin {
  try{return ImGui.Button((active?"* ":"")+label,new V(width,32*s));}
  finally{ImGui.PopStyleColor(2);}
  }
- void Settings(){Title("Settings");ImGui.TextWrapped("Choose your workspace and colours here. Guided and Studio editing are separate settings.");Gap();Appearance();TourSettings();Changelog();Diagnostics();BackupSettings();LayoutSettings();
+ void Settings(){
+ Title("Settings");Gap(4);
+ settingsTab=focusKey switch{
+ "diagnostics"=>"Support","news" or "firstPref"=>"Help & Updates",
+ "layout"=>"Playback","labPref"=>"Mods",_=>settingsTab};
+ float left=W;
+ foreach(var label in SettingsTabs){
+ float width=ImGui.CalcTextSize("* "+label).X+24*s;
+ if(left<W&&width<=left) Same();else left=W;
+ if(Choice(label,settingsTab==label,width))settingsTab=label;
+ left-=width+ImGui.GetStyle().ItemSpacing.X;
+ }
+ ImGui.Separator();
+ Box("preferences"+settingsTab,0,0,()=>{
+ switch(settingsTab){
+ case "Appearance":Appearance();StudioOpacity();break;
+ case "Playback":LayoutSettings();MovementFallback();AutoMiniOption();MiniSettings();break;
+ case "Mods":ModSettings();LabPreference();FocusItem("labPref");break;
+ case "Help & Updates":Accent("Guided tours");TourSettings();Gap();ImGui.Separator();Changelog();break;
+ default:BackupSettings();Gap();Diagnostics();break;
+ }
+ },PanelBg,true);
+ }
+ void StudioOpacity(){
  Accent("Studio opacity");
  int opacity=Math.Clamp(prefs.StudioOpacity,30,100);
  ImGui.SetNextItemWidth(Math.Min(340*s,W));
  if(ImGui.SliderInt("##studioOpacity",ref opacity,30,100,"%d%%",ImGuiSliderFlags.AlwaysClamp))prefs.StudioOpacity=opacity;
  if(ImGui.IsItemDeactivatedAfterEdit())SavePrefs();
  Explain("Lower this to see your character during Soundcheck. Mini Player has a separate setting.");
+ }
+ void MovementFallback(){
  bool prefsCommand=prefs.MovementCommandFallback;
  if(ImGui.Checkbox("Try game emote commands for locked movements",ref prefsCommand)){prefs.MovementCommandFallback=prefsCommand;SavePrefs();}
  Explain("If XIV declines a locked movement, try its registered emote command once. Applies to performances and Soundcheck. Others may see the emote.");
- AutoMiniOption();MiniSettings();LabPreference();ImGui.Separator(); Accent("Animation sources");
+ }
+ void ModSettings(){Accent("Animation sources");
  Text("Penumbra mods folder");
  ImGui.TextWrapped("Choose the folder that contains all your installed mod folders. You can also paste the path below.");
  ImGui.BeginDisabled(scan!=null);
@@ -2093,7 +2121,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  static readonly Palette[] Palettes=[
  new("lavender","Lavender Dreams",0x6628ae,0xc7a3ff,0x006858,0x6be3c1,0xf6f1ff,0x171224),
  new("ocean","Ocean Glass",0x006579,0x5ce2f5,0x00614c,0x42f0c9,0xebf8fb,0x071b30),
- new("golden","Golden Hour",0xb13721,0xff9877,0x865100,0xffce83,0xfff4e9,0x241616),
+ new("golden","Sebastriel",0xb13721,0xff9877,0x865100,0xffce83,0xfff4e9,0x241616),
  new("cherry","Cherry Blossom",0xac205e,0xff9bc6,0x744396,0xdabbff,0xfff0f6,0x271421),
  new("inara","Inara Edition",0x155335,0x9ed9ad,0x68501b,0xf2d492,0xf4f7ed,0x092d20),
  new("matcha","Matcha",0x386336,0xb4df86,0x126563,0x78ddc0,0xf4f8ea,0x142019),

@@ -202,7 +202,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  Check(controls.All(x=>x.Center.X<width),"nav clipped");
  }
  width=1200;
- Check(p.Workspace==0&&ResolvePalette("unknown").Key=="classic"&&Tone(White)==White);
+ Check(ResolvePalette("golden").Label=="Sebastriel","preserve the existing theme key");Check(p.Workspace==0&&ResolvePalette("unknown").Key=="classic"&&Tone(White)==White);
  p.prefs.Workspace="unknown";Check(p.Workspace==0);
  Hit(p.Appearance,"Top");Check(p.TopNav);width=1600;Frame(p.GalleryNav);Frame(p.Panel);width=1360;Frame(p.GalleryNav);width=1600;
  p.prefs.ShowMovementLab=false;Frame(p.GalleryNav);p.prefs.ShowMovementLab=true;width=1200;
@@ -453,16 +453,16 @@ public static unsafe void Journey(string root,string mode,string dll){
  Check(p.tour==-1&&p.page==id,"navigation");}
  return;}
  if(mode=="releaseNews"){
- p.LoadProfile();Check(!p.announceUpdate&&p.prefs.SeenAnnouncement==MajorAnnouncement);
- File.WriteAllText(p.prefsPath,"{}");p.LoadProfile();Check(p.announceUpdate);
+ p.LoadProfile();Check(!p.announceUpdate&&p.prefs.SeenRelease==p.PluginVersion);
+ File.WriteAllText(p.prefsPath,"{\"SeenAnnouncement\":2}");p.LoadProfile();Check(p.announceUpdate,"upgrade from legacy 0.10.0.3");
  p.hearing=true;Frame(p.UpdatePopup);p.hearing=false;p.runSetup=true;Frame(p.UpdatePopup);p.runSetup=false;
  p.prefsLocked=true;Frame(p.UpdatePopup);p.prefsLocked=false;p.prefs.HideAnnouncements=true;Frame(p.UpdatePopup);
  Check(p.announceUpdate);p.prefs.HideAnnouncements=false;
- Hit(p.UpdatePopup,"View changelog");Check(p.page==5&&p.showChangelog);
- p.LoadProfile();Check(!p.announceUpdate&&p.prefs.SeenAnnouncement==MajorAnnouncement);
- Hit(p.Changelog,"check:Hide major");p.LoadProfile();Check(p.prefs.HideAnnouncements);
+ Hit(p.UpdatePopup,"View changelog");Check(p.page==5&&p.settingsTab=="Help & Updates"&&p.showChangelog);Frame(p.Settings);
+ p.LoadProfile();Check(!p.announceUpdate&&p.prefs.SeenRelease==p.PluginVersion);
+ Hit(p.Settings,"check:Hide update");p.LoadProfile();Check(p.prefs.HideAnnouncements);
  Hit(p.Changelog,"Hide changelog");Check(!p.showChangelog);Hit(p.Changelog,"Changelog");Check(p.showChangelog);
- p.prefs.HideAnnouncements=false;p.prefs.SeenAnnouncement=0;p.announceUpdate=true;p.prefsPath=root;
+ p.prefs.HideAnnouncements=false;p.prefs.SeenRelease="0.10.0.3";p.SavePrefs();p.LoadProfile();Check(p.announceUpdate,"patch update");p.prefsPath=root;
  Hit(p.UpdatePopup,"Got it");Check(!p.announceUpdate&&p.message!="");return;}
  if(mode=="coverageHome"){
  p.work=null;p.prefs.Quick=new(1,10,5,true,false,true,true,true,pl.Id);
@@ -473,8 +473,13 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.prefs.Quick=p.prefs.Quick with{Playlist=Guid.Empty};p.BeginQuick();Check(p.quickPlaylist==Guid.Empty);
  p.quickOpen=false;Hit(p.Home,"Continue editing");Check(p.work.Id==r.Id);p.BeginQuick();Hit(p.Home,"Continue editing");return;}
  if(mode=="coverageToggles"){
+ width=480;Frame(p.Settings);Check(!widgets.Any(x=>x.Name.Contains("Browse...")));
+ width=1200;Hit(p.Settings,"Support");Frame(p.Settings);Check(widgets.Any(x=>x.Name=="Diagnostics")&&p.settingsTab=="Support");
+ Hit(p.Settings,"Help & Updates");Hit(p.Settings,"Mods");Hit(p.Settings,"Appearance");
+ foreach(var target in Tours[5]){p.focusKey=target.Target;Frame(p.Settings);}
+ p.focusKey="";Hit(p.Settings,"Appearance");
  p.prefs.StudioOpacity=100;Hit(p.Settings,"slider:##studioOpacity");Check(p.prefs.StudioOpacity<100);
- Hit(p.Settings,"check:Try game");Hit(p.MiniSettings,"check:Compact performance");
+ Hit(p.Settings,"Playback");Hit(p.Settings,"check:Try game");Hit(p.MiniSettings,"check:Compact performance");
  p.OpenSet(r);p.prefs.GuidedSets=false;Hit(p.SetPage,"More");Hit(p.SetPage,"check:Hide empty chat");Hit(p.SetPage,"check:Hide empty Wardrobe");
  Check(p.prefs.HideEmptyCues&&p.prefs.HideEmptyWardrobe);Frame(()=>p.SetTimeline());return;}
 
@@ -1782,7 +1787,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  if(p.shapeJob!=null)Check(Task.WhenAny(p.shapeJob,Task.Delay(5000)).GetAwaiter().GetResult()==p.shapeJob,"waveform timeout");
  Check(p.Shape(a)==null&&p.shapes.ContainsKey(a)&&p.shapeJob==null,"corrupt waveform unavailable");return;}
  if(mode=="visibility"){
- p.prefs.Hidden.Clear();Hit(p.Settings,"Hidden mod packs");Frame(p.Settings);Check(p.prefs.Hidden.Count==0);
+ p.prefs.Hidden.Clear();Hit(p.Settings,"Mods");Hit(p.Settings,"Hidden mod packs");Frame(p.Settings);Check(p.prefs.Hidden.Count==0);
  p.page=9;p.prefs.ShowMovementLab=false;Frame(p.Content);Check(p.page==6);return;}
  if(mode=="pairMissing"){
  var q=MakeBee(Directory.CreateDirectory(Path.Combine(root,"pair")).FullName);
@@ -1852,7 +1857,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.search="Quick";Hit(p.Browse,"check:All animations");Frame(p.Browse);Check(p.all&&p.cached.Count==1);
  p.search="Quick";p.prefs.Exclusions.Add(new("Key","Evening"));p.cached=null;Frame(p.Browse);Check(p.cached.Count==0);return;}
  if(mode=="returns"){
- p.page=5;Frame(p.Content);Check(widgets.Any(x=>x.Name=="Save and scan"));
+ p.page=5;Frame(p.Content);Check(!widgets.Any(x=>x.Name=="Save and scan"));Hit(p.Content,"Mods");Frame(p.Content);Check(widgets.Any(x=>x.Name=="Save and scan"));
  p.standard=[null];p.danceIds=null;Check(!p.IsDanceId(888)&&p.danceIds==null);
  p.standard=[new(888,"Custom","Dance","/custom"),new(889,"Hum","","/other"),new(890,"Music","","/hum"),new(891,"Rain Dance","","/other"),new(892,"Other","","/dance")];
  foreach(int id in new[]{888,889,890,891,892})Check(p.IsDanceId(id),id.ToString());
@@ -2029,7 +2034,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.Stop();Frame(()=>p.PlaylistDetail(p.book.Lists.Last()));return;}
  if(mode=="restoreMod"){
  var q=MappedFixture(Directory.CreateDirectory(Path.Combine(root,"restore")).FullName);
- q.prefs.Hidden.Add("Venue");Hit(q.Settings,"Browse...");q.picker.Single(true,q.root);
+ q.prefs.Hidden.Add("Venue");Hit(q.Settings,"Mods");Hit(q.Settings,"Browse...");q.picker.Single(true,q.root);
  Hit(q.Settings,"Hidden mod packs");Hit(q.Settings,"small:Restore##Venue");Check(q.scan!=null&&!q.prefs.Hidden.Contains("Venue"));
  q.scan.GetAwaiter().GetResult();q.page=5;Frame(q.Panel);Check(q.scan==null&&q.packs.Count==1&&!q.packs[0].Hidden);
  Hit(q.Settings,"Save and scan");Check(q.scan!=null);q.scan.GetAwaiter().GetResult();return;}
@@ -2504,7 +2509,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  Check(p.mixes.Count==5&&p.mixes.Count(x=>x.Id==216&&!x.Disabled)==1);
  Check(Short(label)=="Label"&&Short(mix)=="Dance");return;}
  if(mode=="runSettings"){
- Hit(p.Settings,"Browse...");Check(p.picker.Single!=null);p.picker.Single(false,root);Check(p.scan==null);return;}
+ Hit(p.Settings,"Mods");Hit(p.Settings,"Browse...");Check(p.picker.Single!=null);p.picker.Single(false,root);Check(p.scan==null);return;}
  if(mode=="manualRange"||mode=="manualFit"){
  p.OpenSet(r);p.chosen=0;var block=r.Moves[0] with{LoopMs=2000,Timing=mode=="manualFit"?TimingMode.Fit:TimingMode.Fixed};
  Action trim=()=>p.TrimDance(block,2000);Hit(trim,"Trim dance");p.danceStart=200;p.danceEnd=900;
@@ -2704,7 +2709,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  p.prefs.ShowMovementLab=true;Hit(p.Sidebar,"Movement Lab");Check(p.page==9);
  p.prefs.ShowMovementLab=false;Frame(p.Content);Check(p.page==6);return;}
  if(mode=="profilesBusy"){
- p.packs=[new("bad","Demo",[],false,"Unreadable")];Frame(p.Settings);p.bridge=new Bridge();Check(p.BackupBusy);p.bridge=null;
+ p.packs=[new("bad","Demo",[],false,"Unreadable")];Hit(p.Settings,"Mods");Frame(p.Settings);p.bridge=new Bridge();Check(p.BackupBusy);p.bridge=null;
  p.testCollection=Guid.NewGuid();Check(p.BackupBusy);p.testCollection=Guid.Empty;
  p.poseBlock=r.Moves[0];Check(p.BackupBusy);p.poseBlock=null;
  using var q=WithServices(Path.Combine(root,"dispose"),new());q.backupJob=Task.FromException<string>(new IOException("backup interrupted"));return;}
