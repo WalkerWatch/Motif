@@ -7,12 +7,18 @@ $path=[Drawing.Drawing2D.GraphicsPath]::new()
 $path.AddArc(0,0,212,212,180,90);$path.AddArc(299,0,212,212,270,90);$path.AddArc(299,299,212,212,0,90);$path.AddArc(0,299,212,212,90,90);$path.CloseFigure()
 $bg=[Drawing.Drawing2D.LinearGradientBrush]::new([Drawing.Point]::new(0,0),[Drawing.Point]::new(520,520),(Ink '402967'),(Ink '141427'))
 $g.FillPath($bg,$path)
-$pen=[Drawing.Pen]::new((Ink 'C8A5FF'),54)
-$pen.StartCap='Round';$pen.EndCap='Round';$pen.LineJoin='Round'
-$g.DrawLines($pen,[Drawing.Point[]]@([Drawing.Point]::new(90,356),[Drawing.Point]::new(144,135),[Drawing.Point]::new(230,282),[Drawing.Point]::new(390,111),[Drawing.Point]::new(339,348)))
-$g.TranslateTransform(301,362);$g.RotateTransform(-25)
-$g.FillEllipse([Drawing.SolidBrush]::new((Ink '68F0DB')),-70,-47,140,94);$g.ResetTransform()
-$g.FillPolygon([Drawing.SolidBrush]::new((Ink '68F0DB')),[Drawing.Point[]]@([Drawing.Point]::new(258,61),[Drawing.Point]::new(271,98),[Drawing.Point]::new(307,111),[Drawing.Point]::new(271,124),[Drawing.Point]::new(258,161),[Drawing.Point]::new(245,124),[Drawing.Point]::new(209,111),[Drawing.Point]::new(245,98)))
-$b.Save("$pwd/icon.png",[Drawing.Imaging.ImageFormat]::Png)
-$g.Dispose();$b.Dispose()
-
+$purple=[Drawing.Drawing2D.LinearGradientBrush]::new([Drawing.Point]::new(56,352),[Drawing.Point]::new(408,100),(Ink 'A681FF'),(Ink 'EDD9FF'))
+$mint=[Drawing.SolidBrush]::new((Ink '68F0DB'))
+function Fill-LogoShape($brush,[int[]]$xy){
+ $points=for($i=0;$i -lt $xy.Length;$i+=2){[Drawing.Point]::new($xy[$i],$xy[$i+1])}
+ $g.FillPolygon($brush,[Drawing.Point[]]$points)
+}
+Fill-LogoShape $purple @(48,366,198,120,256,203,379,119,440,119,415,227,345,240,352,211,242,298,192,232,114,366)
+Fill-LogoShape $mint @(274,54,317,97,274,140,231,97)
+Fill-LogoShape $mint @(322,269,450,245,450,383,422,383,422,293,350,307,350,402,322,402)
+foreach($point in @(@(302,401),@(402,382))){
+ $g.TranslateTransform($point[0],$point[1]);$g.RotateTransform(-20)
+ $g.FillEllipse($mint,-49,-36,98,72);$g.ResetTransform()
+}
+$b.Save("$PSScriptRoot/icon.png",[Drawing.Imaging.ImageFormat]::Png)
+$purple.Dispose();$mint.Dispose();$bg.Dispose();$path.Dispose();$g.Dispose();$b.Dispose()
