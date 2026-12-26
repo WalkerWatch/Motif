@@ -23,7 +23,7 @@ using Dalamud.Plugin.Services;
 using Dalamud.Game.Command;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-[assembly:System.Reflection.AssemblyVersion("0.11.0.0")]
+[assembly:System.Reflection.AssemblyVersion("0.11.0.1")]
 namespace Motif;
 // Scan results describe a file and its targets. Multiple race variants may refer to one physical file.
 // Keep per-user edits in MovementLink so a rescan cannot erase a nickname or explicit ID.
@@ -65,9 +65,12 @@ public static class Management {
  File.Delete(file);
  }
 }
-public record QuickOptions(int Minutes,int Seconds,int Minimum,bool Music,bool Stars,bool Standard,bool Trim,bool Fade,Guid Playlist);
+public enum QuickStyle { Full, Songs, Variety }
+public record QuickOptions(int Minutes,int Seconds,int Minimum,bool Music,bool Stars,bool Standard,bool Trim,bool Fade,Guid Playlist,QuickStyle Style=QuickStyle.Full);
 public sealed record SongEdit(string Title="",string Artist="",string Album="",string Notes="");
 public class Preferences {
+ public bool RestoreOnStop {get;set;}=true;
+ public bool RestoreOnFinish {get;set;}=true;
  public string ThemeKey{get;set;}="classic";
  public string Workspace{get;set;}="Harmony";
  public bool LightTheme{get;set;}
@@ -86,6 +89,7 @@ public class Preferences {
  public int StudioOpacity {get;set;}=100;
  public bool MovementCommandFallback {get;set;}
  public bool CompactPerformance {get;set;}
+ public int PerformanceCountdown {get;set;}=6;
  public int SoundcheckSeconds {get;set;}=4; public bool ShowMovementLab {get;set;} public bool GuidedSets {get;set;}=true; public bool AutoMini {get;set;} public bool LockMini {get;set;} public int MiniOpacity {get;set;}=100;
  public float Volume {get;set;}=.65f;
  public HashSet<string> Favorites {get;set;}=new();
@@ -1829,6 +1833,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  string settingsTab="Appearance";
  bool announceUpdate,showChangelog;
  static readonly (string Title,string Detail)[] Releases=[
+ ("0.11.0.1   /   Quick Set, countdown and Wardrobe","Quick Set checks animation lengths before generating. Choose Full Dances, Match Songs or Variety. Choose a 3, 6, 10 or 15 second PlayerSync countdown in Run Set. Choose separately whether to restore your outfit on early stop and at the scheduled end. Restoration now requests a reset of extra advanced footwear dyes."),
  ("0.11.0   /   Portable routines and notes","Share .motif routines, review local matches and open a new copy. Keep set notes handy in the Mini Player and private studio notes in Motif Sets. Tour sharing from Motif Sets. Diagnostics flag possible soundtrack interruptions after a local redraw."),
  ("0.10.0.6   /   Shared playlists and timeline cues","Share playlists through PlayerSync with a Mini Player. Pick nearby cues by time, shuffle matching tracks in Free Play and see what plays next. Cue text is clearer in Sebastriel and Yuuki."),
  ("0.10.0.5   /   Timeline editing","Drag expressions between dances across songs. Expression labels stay readable at boundaries. Drag a Wardrobe marker to move its changes together. The Cherry Blossom theme is now Yuuki, with the same colours."),
@@ -1879,10 +1884,10 @@ public sealed partial class Plugin:IDalamudPlugin {
  [15]=[new("runRehearse","Try the timing","Rehearse follows your cues locally without performing dances. Check the start time before you begin."),new("runShare","Choose who sees the show","Select a sharing mode and review permissions. Check the dance readiness list before performing."),new("closeRun","Adjust your start","Close Run Set to move the playhead or edit cues. Reopen Run Set to review the new timing.")],
  [16]=[new("only","Dance only","Choose this for a live DJ or external audio. The set keeps its timing. Dance mods may still have their own music."),new("music","Dance + music","Add a song to the set to enable shared music. PlayerSync shares your prepared soundtrack with eligible listeners. Choose a mode after this tour for its next steps."),new("closeRun","Check the starting point","Close Run Set and move the playhead to change the start. Add a track in the editor if Dance + music is unavailable.")],
  [17]=[new("runStart","Check the start time","The playhead determines where your set begins. Return to the editor to change it."),new("check","Warm up the dances","Soundcheck plays dances in game so pairs can load them. Allow more time per dance for slower connections. Shared emotes may need replacement slots first."),new("continue","Review before performing","Continue to performance to check sync, bundled sounds and any cue permissions. Prepare the selected dances before starting.")],
- [18]=[new("runStart","Choose the starting point","Preparation builds one audio file from this position. To change it later, restore the soundtrack and prepare again."),new("effects","Check Sound Effects","Shared music uses XIV Sound Effects. The slider changes all effects on your PC and stays set after playback."),new("prepareMusic","Prepare before the show","Use a dedicated collection. Only share audio you have permission to distribute. Preparation may play sound and redraw you. Check listener transfers before starting.")],
- [19]=[new("transfers","Check your listeners","Ready locally means the files are on your PC. Ask a listener to check PlayerSync transfers before you start."),new("continue","Soundcheck and perform","Preload the dances before continuing. For shared emotes, prepare replacement slots first. Review permissions and let the six-second countdown finish."),new("effects","Check your volume","Make sure XIV Sound Effects is audible. Your volume setting does not change the volume for listeners.")],
+ [18]=[new("runStart","Choose the starting point","Select a 3, 6, 10 or 15 second countdown. Preparation builds one audio file from this position. To change it later, restore the soundtrack and prepare again."),new("effects","Check Sound Effects","Shared music uses XIV Sound Effects. The slider changes all effects on your PC and stays set after playback."),new("prepareMusic","Prepare before the show","Use a dedicated collection. Only share audio you have permission to distribute. Preparation may play sound and redraw you. Check listener transfers before starting.")],
+ [19]=[new("transfers","Check your listeners","Ready locally means the files are on your PC. Ask a listener to check PlayerSync transfers before you start."),new("continue","Soundcheck and perform","Preload the dances before continuing. For shared emotes, prepare replacement slots first. Review permissions and let your selected countdown finish."),new("effects","Check your volume","Make sure XIV Sound Effects is audible. Your volume setting does not change the volume for listeners.")],
  [20]=[new("backSetup","Need another soundcheck?","Go back to dance setup to check the animations. Soundcheck is visible in game."),new("sharing","Review what you share","Check pose sharing and enable only the chat and Wardrobe cues you want. Review bundled music and any pack conflicts before starting."),new("closeRun","Need to edit a cue?","Return to the timeline to check cue placement. Review your sharing choices again before you perform.")],
- [21]=[new("transfers","Ready on your PC","Listener downloads can take longer. Check with your audience before the countdown."),new("backSetup","Final checks","Go back for another soundcheck if needed. Review sharing and cues, then start the six-second countdown when everyone is ready."),new("effects","Check levels","Set a comfortable Sound Effects level. Remind your listeners to check their own volume.")],
+ [21]=[new("transfers","Ready on your PC","Listener downloads can take longer. Check with your audience before the countdown."),new("backSetup","Final checks","Go back for another soundcheck if needed. Review sharing and cues, then start the selected countdown when everyone is ready."),new("effects","Check levels","Set a comfortable Sound Effects level. Remind your listeners to check their own volume.")],
  [22]=[new("transfers","Soundtrack only","Confirm listener downloads first. Use /beam to play and /smirk to stop before restoring. To include dances, restore and enable the countdown before preparing again."),new("effects","Hear the soundtrack","Music plays through XIV Sound Effects. Your listeners control their own volume."),
  new("closeRun","Finish cleanly","Use /smirk before closing Run Set. Restoring temporary files alone cannot stop music already playing.")],
  [8]=[new("playlist","Make a playlist","Name the playlist and create it, then add songs from your Music Library."),new("listSearch","Find your queue","Search playlists here. Open a playlist for local Play or prepare a PlayerSync soundtrack for paired listeners. Switch dances freely."),new("listFav","Find favorites","Show only starred playlists when choosing your next queue."),
@@ -5202,6 +5207,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  }
 
  public sealed class WardrobeRun(ulong actor,bool restore,int start){
+ readonly bool restoreOnStop=restore;
+ public bool RestoreOnFinish{get;init;}=restore;
+ public bool Completed;
  int through=start-1;
  string original;
  bool changed,closed,failed;
@@ -5240,10 +5248,11 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  public bool Finish(ulong current,Func<string,bool> reset){
  if(closed)return true;
  closed=true;
- return !restore||!changed||(current==actor&&reset(original));
+ return !(Completed?RestoreOnFinish:restoreOnStop)||!changed||(current==actor&&reset(original));
  }
  }
- bool wardrobeConsent,restoreOutfit=true;
+ bool wardrobeConsent;
+ bool restoreOutfit=>prefs.RestoreOnStop;
  string wardrobeNotice="";
  OutfitCue outfitOriginal,outfitDraft;
  Dictionary<Guid,string> outfitDesigns=new();
@@ -5275,8 +5284,33 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  if(code!=0||snapshot==null||!snapshot.HasValues)return null;
  return snapshot.ToString(Newtonsoft.Json.Formatting.None,Array.Empty<Newtonsoft.Json.JsonConverter>());
  }
- bool ResetOutfit(string state)=>OutfitCall("Restore outfit",()=>pi.GetIpcSubscriber<object,int,uint,ulong,int>("Glamourer.ApplyState")
- .InvokeFunc(Newtonsoft.Json.Linq.JObject.Parse(state),0,0,OutfitFlags)) is 0 or 1;
+ // A new advanced dye has no counterpart in the opening snapshot. Revert only
+ // extra footwear rows, in the same equipment-only apply as the original dyes.
+ void RevertExtraFootDyes(Newtonsoft.Json.Linq.JObject snapshot){
+ if(snapshot["Equipment"]?["Feet"]==null)return;
+ try{
+ var result=pi.GetIpcSubscriber<int,uint,(int,Newtonsoft.Json.Linq.JObject)>("Glamourer.GetState").InvokeFunc(0,0);
+ if(result.Item1!=0||result.Item2?["Materials"] is not Newtonsoft.Json.Linq.JObject current)return;
+ var saved=snapshot["Materials"] as Newtonsoft.Json.Linq.JObject??new();
+ int count=0;
+ foreach(var row in current.Properties()){
+ if(!uint.TryParse(row.Name,System.Globalization.NumberStyles.HexNumber,null,out uint key)||(key>>16)!=0x104||saved.GetValue(row.Name,StringComparison.OrdinalIgnoreCase)!=null)continue;
+ var reset=(Newtonsoft.Json.Linq.JObject)row.Value.DeepClone();
+ reset["Enabled"]=true;reset["Revert"]=true;
+ saved[row.Name]=reset;count++;
+ }
+ if(count>0){
+ snapshot["Materials"]=saved;
+ Diagnostic("Wardrobe","Reverting extra Feet dye rows / "+count);
+ }
+ }catch{Diagnostic("Wardrobe","Footwear dye comparison unavailable. Restoring saved outfit.",true);}
+ }
+ bool ResetOutfit(string state){
+ var snapshot=Newtonsoft.Json.Linq.JObject.Parse(state);
+ RevertExtraFootDyes(snapshot);
+ return OutfitCall("Restore outfit",()=>pi.GetIpcSubscriber<object,int,uint,ulong,int>("Glamourer.ApplyState")
+ .InvokeFunc(snapshot,0,0,OutfitFlags)) is 0 or 1;
+ }
  // Temporary DesignBase v1 keeps equipment and material data without named design links.
  bool ApplyGear(Newtonsoft.Json.Linq.JObject data,Newtonsoft.Json.Linq.JObject snapshot,string label){
  // Glamourer validates Customize before filtering the equipment-only flags.
@@ -5318,6 +5352,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  }
  bool? RestoreMaterials(string state,byte slot){
  var snapshot=Newtonsoft.Json.Linq.JObject.Parse(state);
+ if(slot==8)RevertExtraFootDyes(snapshot);
  if(snapshot["Materials"] is not Newtonsoft.Json.Linq.JObject rows)return null;
  // Glamourer keys are hex draw-object, equipment index, material and row.
  int index=Array.FindIndex(Clothes,x=>x.Slot==slot);
@@ -5355,7 +5390,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  }
  void ArmOutfit(Sequence plan,int start){
  if(wardrobeConsent&&!plan.Rehearsal&&plan.Timeline.Wardrobe.Length>0)
- plan.Stage.Outfit=new WardrobeRun(objects.LocalPlayer?.GameObjectId??0,restoreOutfit,start);
+ plan.Stage.Outfit=new WardrobeRun(objects.LocalPlayer?.GameObjectId??0,restoreOutfit,start){RestoreOnFinish=prefs.RestoreOnFinish};
  wardrobeConsent=false;
  }
  void FinishOutfit(Sequence run){
@@ -5370,8 +5405,13 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  if(work.Wardrobe.Any(c=>c.Action is OutfitAction.Design or OutfitAction.Restore))
  ImGui.TextWrapped("With shared music, designs apply equipment and dyes without linked designs or mod changes. Other plugins may still redraw you and interrupt audio.");
  Tint("Live only. Paired players may see outfit changes. Starting mid-set applies earlier wardrobe cues.",Amber);
- ImGui.Checkbox("Restore starting outfit on stop or finish",ref restoreOutfit);
- Tint(restoreOutfit?"Restores all equipment, including manual changes.":"Your last look stays on unless a restore cue runs.",Amber);
+ bool stop=prefs.RestoreOnStop,finish=prefs.RestoreOnFinish;
+ bool changed=ImGui.Checkbox("Restore starting outfit when stopped early",ref stop);
+ changed|=ImGui.Checkbox("Restore starting outfit at scheduled end",ref finish);
+ if(changed){
+ prefs.RestoreOnStop=stop;prefs.RestoreOnFinish=finish;SavePrefs();
+ }
+ ImGui.TextWrapped("Unchecked keeps your last look. Restore cues on the timeline still run. These choices are saved for future sets.");
  }
  if(Btn("Review wardrobe ("+work.Wardrobe.Length+")"))ImGui.OpenPopup("wardrobeReview");
  if(ImGui.BeginPopup("wardrobeReview")){
@@ -5952,6 +5992,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  head=(int)Math.Min(work.Length,audioStart+Math.Max(0L,now-silentSince));
  if(head<work.Length)return;
  var run=sequence;
+ if(run?.Stage.Outfit is {} outfit)outfit.Completed=true;
 #if SOUNDTRACK_LAB
  NoteFinish(run);
 #endif
@@ -5980,6 +6021,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  var error=StopReason()??(paused?"Playback device stopped while paused.":null);
  if(error!=null){EndSetAudio();feedback="Audio stopped. "+error;return;}
  int next=audioStart+playing.Length;var running=sequence;
+ if(next>=work.Length&&running?.Stage.Outfit is {} outfit)outfit.Completed=true;
 #if SOUNDTRACK_LAB
  if(next>=work.Length)NoteFinish(running);
 #endif
@@ -7467,6 +7509,10 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }
  // Only file I/O runs off-thread. Library filters and game unlock checks stay on the UI thread.
  Task quickRead;
+ QuickStyle quickStyle;
+ int quickUnknown;
+ QuickStyle DanceStyle=>quickStyle==QuickStyle.Songs&&quickMusic?QuickStyle.Songs:
+ quickStandard||quickStyle==QuickStyle.Variety?QuickStyle.Variety:QuickStyle.Full;
  IEnumerable<LibraryItem> QuickCandidates()=>BrowserItems()
  .Where(x=>!quickStars||links.GetValueOrDefault(x.Key)?.Star==true).Where(DanceMatch);
  float QuickSeconds(LibraryItem item){
@@ -7488,19 +7534,27 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }});
  }
  Move[] QuickPool(){
+ quickUnknown=0;
  if(quickStandard&&quickMinSeconds>0)throw new IOException("Standard dances have no measured length. Choose Any length or switch to All dances.");
  if(quickStandard)return DanceHosts.Where(h=>Available(h.Id)).Select(h=>new Move(h.Id,h.Name,0,45000)).ToArray();
  if(scan!=null)throw new IOException("Movement scan in progress. Try again when it finishes.");
  // Pick only one variant per unlocked emote. Active mods decide what plays.
  var groups=QuickCandidates()
  // Filter before grouping so a short variant cannot hide a qualifying one.
- .Where(x=>quickMinSeconds==0||LoopMillis(QuickSeconds(x))>=quickMinSeconds*1000)
+ .Where(x=>{
+ int duration=LoopMillis(QuickSeconds(x));
+ if(duration==0){
+ quickUnknown++;
+ if(DanceStyle==QuickStyle.Full)return false;
+ }
+ return duration>=quickMinSeconds*1000;
+ })
  .GroupBy(EffectiveId).Where(g=>g.Key is >0 and <=65535&&Available((ushort)g.Key));
  var pool=new List<Move>();
  foreach(var g in groups){
  var item=g.OrderByDescending(x=>links.GetValueOrDefault(x.Key)?.Seconds>0).ThenBy(x=>Random.Shared.Next()).First();
- int loop=LoopMillis(quickMinSeconds>0?QuickSeconds(item):Measure(item.Source.File,links.GetValueOrDefault(item.Key)?.Seconds??0));
- int span=loop==0?45000:Math.Min(120000,loop*Math.Max(1,45000/loop));
+ int loop=LoopMillis(QuickSeconds(item));
+ int span=DanceStyle==QuickStyle.Full?loop:loop==0?45000:Math.Min(120000,loop*Math.Max(1,45000/loop));
  pool.Add(new Move(g.Key,DisplayMovement(item),0,span,false,loop){SourceKey=item.Key});
  }
  return pool.ToArray();
@@ -7515,6 +7569,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  Routine GenerateDances(Clip[] audio,int end){
  var pool=QuickPool();
  if(pool.Length==0&&quickMinSeconds>0)throw new IOException("No unlocked dances match the minimum. Check loop lengths in Movement Library or lower the minimum.");
+ if(pool.Length==0&&quickUnknown>0)throw new IOException("No measured dances available. Check animation lengths or try Variety.");
  if(pool.Length==0)throw new IOException("No matching unlocked dances. Try all dances, check your mappings or choose Standard dances.");
  Random.Shared.Shuffle(pool);
  var moves=new List<Move>();int at=0;
@@ -7522,7 +7577,8 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  var dance=pool[moves.Count%pool.Length];
  int span=Math.Min(dance.Length,end-at);
  // Avoid a last-second emote switch. A single dance can loop through the set.
- if(pool.Length==1||end-at-span<5000)span=end-at;
+ if(DanceStyle==QuickStyle.Songs)span=audio[moves.Count].Ms;
+ else if(pool.Length==1||DanceStyle==QuickStyle.Variety&&end-at-span<5000)span=end-at;
  moves.Add(dance with{At=at,Length=span,Timing=TimingMode.Fixed});at+=span;
  }
  var draft=Routine.New("Quick Set - "+Clock(end/1000f)) with{Audio=audio,DanceOnly=!quickMusic,Moves=moves.ToArray()};
@@ -7533,10 +7589,10 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(work!=null)return;
  if(prefs.Quick is {} q){
  quickMinutes=Math.Clamp(q.Minutes,0,180);quickSeconds=Math.Clamp(q.Seconds,0,59);quickMinSeconds=Math.Clamp(q.Minimum,0,3600);
- quickMusic=q.Music;quickStars=q.Stars;quickStandard=q.Standard;quickTrim=q.Trim;quickFade=q.Fade;
+ quickStyle=q.Style;quickMusic=q.Music;quickStars=q.Stars;quickStandard=q.Standard;quickTrim=q.Trim;quickFade=q.Fade;
  quickPlaylist=book.Lists.Any(x=>x.Id==q.Playlist)?q.Playlist:Guid.Empty;
  }
- quickOpen=true;quickDraft=null;quickNote="";eligibilityDue=0;
+ quickOpen=true;quickDraft=null;quickUnknown=0;quickNote="";eligibilityDue=0;
  }
  long eligibilityDue;
  int eligibleCount,eligibleUnknown;
@@ -7564,7 +7620,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(StudioAction("< Sets")){quickOpen=false;quickRead=null;return;}
  Gap();Title("Quick Motif Set",1.25f);
  ImGui.TextWrapped("Pick your time and soundtrack. Generate a draft, then make it your own.");
- var before=(quickMinSeconds,quickMinutes,quickSeconds,quickMusic,quickPlaylist,quickStars,quickStandard,quickTrim,quickFade);
+ var before=(quickMinSeconds,quickMinutes,quickSeconds,quickMusic,quickPlaylist,quickStars,quickStandard,quickTrim,quickFade,quickStyle);
  Gap();Tint("1   /   How long is your slot?",Mint);
  foreach(int n in new[]{15,20,30}){
  if(n!=15)JoinRow(106);
@@ -7592,22 +7648,36 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  JoinRow(176);if(StudioAction("Standard dances",176,quickStandard)){quickStandard=true;quickStars=false;}
  ImGui.TextWrapped("Uses unlocked emotes at normal speed. Active mods determine the dance you see. Songs and dances can repeat to fill your time.");
  QuickMinimum();
- if(!before.Equals((quickMinSeconds,quickMinutes,quickSeconds,quickMusic,quickPlaylist,quickStars,quickStandard,quickTrim,quickFade))){quickDraft=null;quickNote="";quickRead=null;eligibilityDue=0;}
+ Gap();Tint("4   /   Choreography",Mint);
+ if(!quickStandard){
+ if(StudioAction("Full Dances",145,DanceStyle==QuickStyle.Full))quickStyle=QuickStyle.Full;
+ JoinRow(150);
+ }
+ if(quickMusic){
+ if(StudioAction("Match Songs",150,DanceStyle==QuickStyle.Songs))quickStyle=QuickStyle.Songs;
+ JoinRow(120);
+ }
+ if(StudioAction("Variety",120,DanceStyle==QuickStyle.Variety))quickStyle=QuickStyle.Variety;
+ ImGui.TextWrapped(DanceStyle==QuickStyle.Full?"Play complete animations. Only the final dance may be cut short.":
+ DanceStyle==QuickStyle.Songs?"One dance per song. Dances loop or end with the song.":
+ "Use shorter blocks up to two minutes. Standard or unmeasured dances get 45 seconds.");
+ if(!before.Equals((quickMinSeconds,quickMinutes,quickSeconds,quickMusic,quickPlaylist,quickStars,quickStandard,quickTrim,quickFade,quickStyle))){quickDraft=null;quickNote="";quickUnknown=0;quickRead=null;eligibilityDue=0;}
  Gap();
  QuickSummary();
  bool generate=quickRead!=null;
  if(!generate&&StudioAction(quickDraft==null?"Generate set":"Regenerate",165,true)){
  generate=true;
- if(quickMinSeconds>0&&!quickStandard&&scan==null)ReadQuickLengths();
+ if(!quickStandard&&scan==null)ReadQuickLengths();
  }
  if(quickRead is {IsCompleted:false}){ImGui.TextWrapped("Checking animation lengths... Your set will generate automatically.");return;}
  if(generate){
  quickRead=null;
  try{quickDraft=GenerateQuick();quickNote="";eligibilityDue=0;
- prefs.Quick=new(quickMinutes,quickSeconds,quickMinSeconds,quickMusic,quickStars,quickStandard,quickTrim,quickFade,quickPlaylist);SavePrefs();}
+ prefs.Quick=new(quickMinutes,quickSeconds,quickMinSeconds,quickMusic,quickStars,quickStandard,quickTrim,quickFade,quickPlaylist,quickStyle);SavePrefs();}
  catch(IOException ex){quickNote=ex.Message;quickDraft=null;}
  }
  if(quickNote!="")ImGui.TextWrapped(quickNote);
+ if(quickUnknown>0)Tint($"{quickUnknown} unmeasured animation variants. Full Dances skips these.",Amber);
  if(quickDraft==null)return;
  JoinRow(165);if(StudioAction("Open in editor",165)){OpenSet(quickDraft);return;}
  if(quickMusic){JoinRow(180);if(Btn("Regenerate dances")){
@@ -9312,6 +9382,19 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
 
  void CenterControls(float width){
  var p=ImGui.GetCursorScreenPos();ImGui.SetCursorScreenPos(p+new V(Math.Max(0,(W-width)*.5f),0));
+ }
+ static readonly int[] StartDelays=[3,6,10,15];
+ int CountdownSeconds=>StartDelays.Contains(prefs.PerformanceCountdown)?prefs.PerformanceCountdown:6;
+ void CountdownOptions(){
+ Accent("Performance countdown");
+ float width=Math.Min(92*s,(W-3*ImGui.GetStyle().ItemSpacing.X)/4);
+ foreach(int seconds in StartDelays){
+ if(seconds!=3)Same();
+ if(ToolTab(seconds+" s##startDelay"+seconds,CountdownSeconds==seconds,width)){
+ prefs.PerformanceCountdown=seconds;SavePrefs();
+ }
+ }
+ ImGui.TextWrapped("Choose before preparing. Restore and prepare again to change the countdown.");
  }
  void AutoMiniOption(){
  bool value=prefs.AutoMini;

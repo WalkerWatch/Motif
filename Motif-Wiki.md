@@ -1,6 +1,6 @@
 # Motif user guide
 
-**0.11.0 · Alpha · By Cilian**
+**0.11.0.1 · Alpha · By Cilian**
 
 Under **Settings > Appearance**, mix Harmony (full sidebar), Studio (compact navigation and timeline preview) or Gallery (top navigation and set covers) with any of ten colour themes. Toggle Light mode or Compact spacing independently. Studio here changes the workspace, leaving Guided and Studio editing choices alone. The Sebastriel theme keeps the warm colours of Golden Hour. For deep hunter green, select Inara Edition with Light mode off. Choose Auto, Top or Sidebar independently under Navigation. Top navigation fits on one row and uses icons with hover labels in narrow windows. The sliders icon beside volume opens loop and shuffle. Use the sidebar arrow to switch between labels and icons. Hover over an icon for its name. The colour dots on Home offer five shortcuts. Restore appearance defaults returns to Harmony and Motif Classic.
 
@@ -26,7 +26,7 @@ On Home, expand **Your first set** for a short walkthrough. **Continue editing**
 
 1. Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.
 2. For a manual development build, extract the **plugin ZIP** into a dedicated folder. Keep the files together. Add the extracted `Motif.dll` to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.
-3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.11.0. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
+3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.11.0.1. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
 4. Before changing versions, [back up your library](#backup-and-recovery). If you use a manual build, keep the last working folder until you verify the new one.
 
 ### Choose what you need
@@ -222,13 +222,14 @@ Open **+ Create → Quick Motif Set** or choose **Quick Motif Set** on the Motif
 
 1. Choose **My music** for the Music Library or a playlist. Choose **Live DJ** to fill your slot with dancing only.
 2. Pick **All dances** for visible mapped dances, **Favorites** for starred ones or **Standard dances** for unlocked game dances. Your active mods still determine what plays. Quick sets use one variant per emote, so you can start without configuring replacements.
-3. Choose **Generate set**. Review the duration and selections. **Regenerate** tries a new arrangement. **Open in editor** creates a normal unsaved set. Adjust blocks, rehearse and save when ready.
+3. Choose **Full Dances** (default) for complete animation passes with only the last one shortened as needed. **Match Songs** assigns one block per song and loops or cuts the dance to fit. It requires music. **Variety** uses shorter blocks for more frequent changes. Standard dances have no measured duration, so they default to Variety.
+4. Choose **Generate set**. Review the duration and selections. **Regenerate** tries a new arrangement. **Open in editor** creates a normal unsaved set. Adjust blocks, rehearse and save when ready.
 
 For a 20-minute show with a DJ, select **20 min → Live DJ → Standard dances → Generate set**. For a show with your own music, keep trimming enabled to fill the slot. Disable trimming to use only whole tracks. If the songs finish early, the dances finish with them. The optional final fade lasts up to three seconds. Source files stay unchanged.
 
 **Minimum animation length** defaults to **Any length**. Choose 1, 2, 3 or 5 minutes, or type a custom minimum in seconds (for example, 90 for a minute and a half). A two-minute minimum requires a known pass of at least 120 seconds. Motif checks unread animation files in the background and generates the set automatically when the check finishes. Short loops and unknown lengths are skipped. Choose **Any length** for Standard dances. A qualifying animation can still be cut short to fit the set.
 
-Small libraries can repeat. Quick sets use fixed durations at normal speed, favor known loops and use 45 seconds as a starting point for unknown loops. The final dance fills the remaining time. Select a block to change its timing mode. If no songs appear, let indexing finish and check for missing files. If no dances qualify, check your mappings or try **Standard dances**.
+Even with **Any length**, Motif checks unread modded animations before generation. Full Dances skips unknown lengths. Variety gives unknown dances 45 seconds. Small libraries can repeat. A single dance can loop through the set. The final dance fills the remaining time. Select a block to change its timing mode. If no songs appear, let indexing finish and check for missing files. If no dances qualify, check your mappings or try **Standard dances**.
 
 ### Find a saved routine
 
@@ -492,7 +493,7 @@ Place the playhead and choose **+ Wardrobe**. You can also click the Wardrobe la
 
 **Remove glasses** clears facewear. **Restore glasses** returns the glasses worn when the set began. **Hide weapon** and **Show weapon** change visibility for props such as microphones. They leave the equipped weapon and job alone. **Restore weapon visibility** returns to the opening visibility setting. Glasses and weapon cues can share a timestamp with clothing changes. This does not change character customization.
 
-Enable Wardrobe in Run Set and choose whether to restore your opening outfit when you stop. Shared music applies the starting outfit before the six-second countdown. If an outfit is due, stay idle for an extra 1.5 seconds. During shared playback, Wear uses equipment and advanced equipment dyes from the selected design. Linked designs and associated mod changes are skipped. External redraws can still interrupt shared music. Restore individual slot uses both standard dyes and the advanced material rows captured by Glamourer for that slot.
+Enable Wardrobe in Run Set. Choose separately whether to restore your opening outfit when you stop early and when the set reaches its scheduled end. Both options start enabled. Motif remembers these choices across sets, while enabling Wardrobe remains per performance. Clear either option to keep your last look in that situation. Timeline restore cues still run. When restoring footwear, Motif asks Glamourer to revert extra advanced dye rows absent from the opening outfit. Shared music applies the starting outfit before the selected countdown. If an outfit is due, stay idle for an extra 1.5 seconds. During shared playback, Wear uses equipment and advanced equipment dyes from the selected design. Linked designs and associated mod changes are skipped. External redraws can still interrupt shared music. Restore individual slot uses both standard dyes and the advanced material rows captured by Glamourer for that slot.
 
 ## Run a set
 
@@ -505,17 +506,17 @@ Follow the numbered steps for your performance type. When different dances share
 Choose **Dance only** for a DJ or silent setup. **Dance + music** offers two ways to test a set.
 
 - **Practice with local music** plays songs on your PC. Drag the Studio bar to check a transition immediately.
-- **PlayerSync soundtrack** uses the audio encoder included with Motif. You need PlayerSync to share the music with paired listeners. Only share material you have permission to distribute. Prepare ahead of time and check transfers with your listener. Local readiness cannot confirm audience downloads. Leave /beam and /smirk free for starting and stopping. If XIV declines the stop cue, Motif retries up to twice for the same performer. Allow a moment for outfit restoration. If audio persists after cleanup, use /smirk. Wait for the six-second countdown.
+- **PlayerSync soundtrack** uses the audio encoder included with Motif. You need PlayerSync to share the music with paired listeners. Only share material you have permission to distribute. Prepare ahead of time and check transfers with your listener. Local readiness cannot confirm audience downloads. Leave /beam and /smirk free for starting and stopping. If XIV declines the stop cue, Motif retries up to twice for the same performer. Allow a moment for outfit restoration. If audio persists after cleanup, use /smirk. Wait for your selected countdown.
 - During shared playback, drag the Studio bar and choose **Stop and set start** to prepare from another position. **Keep playing** cancels that selection.
 
 If two packs compete for a supported dance loop, Motif tries the selected file on its original emote before redrawing. Stop restores temporary settings. If verification fails, look for **Set did not start** on Review.
 
 ### Before your first shared performance
 
-1. Use a dedicated Penumbra collection. In **Dance + music**, check the start time and keep the six-second countdown enabled. Only share songs and dances you have permission to distribute. A pair can receive the entire prepared soundtrack.
+1. Use a dedicated Penumbra collection. In **Dance + music**, check the start time and choose **3, 6, 10 or 15 seconds** under **Performance countdown** before preparing. Motif remembers your choice. The default is six seconds. A longer countdown gives you more time to get into position. The three-second option leaves less time for the preparation redraw. Restore the soundtrack and prepare again to change the delay. Only share songs and dances you have permission to distribute. A pair can receive the entire prepared soundtrack.
 2. Choose **Prepare soundtrack** before the show. Motif sends /beam and redraws you. You or a listener may hear music during preparation. Leave Run Set open and let your pairs finish downloading.
 3. Choose **Soundcheck dances** to try the remaining dances. With Emote Replacements, use **Prepare slots and soundcheck**. Ask a listener to confirm the dances, then select **Continue to performance** when available.
-4. Return to a standing idle. Choose **Perform with 6-second countdown** once. Let Motif trigger the soundtrack. Manually repeating /beam can start a second copy.
+4. Return to a standing idle. Choose **Perform** with your selected countdown once. Let Motif trigger the soundtrack. Manually repeating /beam can start a second copy.
 5. Use **Stop performance** to end early. If music continues, use /smirk before restoring the soundtrack. Wait for restoration before unloading Motif.
 
 ### PlayerSync soundtrack volume

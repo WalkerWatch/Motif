@@ -209,16 +209,16 @@ sealed class SoundPreparation(string root,Func<Guid> context,Func<Guid,string,Di
     }
 }
 
-// Frame 180 gives the preparation redraw a four-second margin. This changes
+// The cue must follow the two-second preparation redraw. This changes
 // the manual start time too. It does not guarantee that a remote redraw occurs.
 static class PreloadCue {
-    public static byte[] Build(byte[] beam){
+    public static byte[] Build(byte[] beam,ushort cueFrame){
         if(beam.Length!=260||BitConverter.ToInt32(beam,8)!=8||
             BitConverter.ToUInt16(beam,182)!=0||!beam.AsSpan(172,4).SequenceEqual("C063"u8)||
             !beam.AsSpan(239).SequenceEqual("sound/sfx/mtplay.scd\0"u8))
             throw new InvalidDataException("Unexpected beam timeline.");
         var output=(byte[])beam.Clone();
-        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(output.AsSpan(182),PerformanceClock.CueFrame);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(output.AsSpan(182),cueFrame);
         return output;
     }
 }

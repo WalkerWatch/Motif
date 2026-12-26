@@ -107,10 +107,15 @@ static class PreparationChecks {
             var original=File.ReadAllBytes("Assets/smirk.tmb");
             var beam=File.ReadAllBytes("Assets/beam.tmb");
             // A smirk-only preparation never requests the actual performance expression.
-            var cue=PreloadCue.Build(beam);
+            foreach(int seconds in new[]{3,6,10,15}){
+                var timer=new PerformanceClock();
+                timer.Configure(seconds);
+                Check(BitConverter.ToUInt16(PreloadCue.Build(beam,timer.CueFrame),182)==seconds*30,"configured start frame");
+            }
+            var cue=PreloadCue.Build(beam,new PerformanceClock().CueFrame);
             Check(BitConverter.ToUInt16(cue,182)==180&&BitConverter.ToUInt16(beam,182)==0,"six-second start only for preload mode");
             Check(cue.Length==beam.Length&&cue.Where((v,i)=>v!=beam[i]&&i!=182&&i!=183).Count()==0,"only cue time changed");
-            try{PreloadCue.Build(original);throw new Exception("smirk accepted");}catch(InvalidDataException){}
+            try{PreloadCue.Build(original,180);throw new Exception("smirk accepted");}catch(InvalidDataException){}
             int fired=0;
             const string bossy="chara/action/facial/pose/bossy.tmb",startPath="chara/action/facial/pose/satisfied.tmb";
             void CheckPaths(){

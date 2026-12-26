@@ -34,6 +34,7 @@ public sealed class BoundaryTests
     [InlineData("matrixTags")]
     [InlineData("matrixBoxes")]
     [InlineData("matrixBackupPaths")]
+    [InlineData("matrixRoomPublisherFirst")]
     [InlineData("matrixRoomNegotiate")]
     [InlineData("matrixRoomErrorCleanup")]
     [InlineData("matrixRoomDisconnect")]

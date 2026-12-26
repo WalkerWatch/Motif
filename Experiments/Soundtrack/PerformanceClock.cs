@@ -36,8 +36,13 @@ sealed class PerformanceClock {
         checkUntil=now+3000;
         return true;
     }
-    public const int DelayMs=6000;
-    public const ushort CueFrame=DelayMs*30/1000;
+    public int Seconds{get;private set;}=6;
+    public int DelayMs=>Seconds*1000;
+    public ushort CueFrame=>(ushort)(Seconds*30);
+    public void Configure(int seconds){
+        if(State!=Stage.Idle)throw new InvalidOperationException("Countdown already running.");
+        Seconds=seconds is 3 or 6 or 10 or 15?seconds:6;
+    }
     public enum Stage { Idle, Dressing, Counting, Performing, Restoring }
     public Stage State{get;private set;}
     public long Deadline{get;private set;}
@@ -118,9 +123,9 @@ sealed class SoundSlots<T> where T:class {
         if(!Bound)return pending==null&&phase==0&&!live;
         return Owns(pending)&&(live?phase==14:phase is 0 or 10 or 11 or 12);
     }
-    public bool CanStart(T? pending,int phase,bool ready,bool confirmed,long now,long limit,bool countdownStarted)=>
+    public bool CanStart(T? pending,int phase,bool ready,bool confirmed,long now,long limit,bool countdownStarted,int delayMs=6000)=>
         Owns(pending)&&phase==12&&ready&&confirmed&&now<limit&&
-        (countdownStarted||limit-now>PerformanceClock.DelayMs+500);
+        (countdownStarted||limit-now>delayMs+500);
 }
 
 

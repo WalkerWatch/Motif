@@ -35,6 +35,8 @@ public sealed class JourneyTests
     [InlineData("coverageLegacy")]
     [InlineData("coverageQuick")]
     [InlineData("wardrobePicker")]
+    [InlineData("countdownSettings")]
+    [InlineData("wardrobeLaces")]
     [InlineData("wardrobeEdit")]
     [InlineData("cueSend")]
     [InlineData("cueEdit")]

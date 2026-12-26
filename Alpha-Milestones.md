@@ -23,3 +23,8 @@ Review reports of data loss first. Track unmeasured behavior separately from aut
   In **Settings → Diagnostics**, let users preview, copy, save or clear a plain-text report with the Motif version, relevant API versions, layout and playback mode. Users decide whether and where to submit it. Never automatically upload reports or include raw Dalamud logs.
 
   Build reports from approved fields only. Exclude character names, chat text, design and song names, paths, room keys, credentials and raw exception messages. Test with synthetic sensitive values, repeated failures, simultaneous cues and a failed export. Verify that logging failures cannot interrupt playback or restoration and retain full measured line and branch coverage.
+
+## 0.12 planning
+
+- Group choreography with shared routines and distinct performer roles.
+- Stage Positioning alongside group choreography. Investigate optional per-performer offsets and restoring starting positions. Keep ordinary routines usable without a positioning plugin.

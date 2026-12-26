@@ -117,6 +117,7 @@ static class CountdownChecks {
         foreach(var phase in new[]{0,10,11,12})Check(slots.Valid(first,phase,false));
         Check(slots.Valid(first,14,true)&&!slots.Valid(first,14,false)&&!slots.Valid(null,0,false)&&!slots.Valid(other,12,false));
         Check(!slots.CanStart(first,12,true,true,1000,7500,false)&&slots.CanStart(first,12,true,true,1000,7501,false));
+        Check(!slots.CanStart(first,12,true,true,0,15500,false,15000)&&slots.CanStart(first,12,true,true,0,15501,false,15000));
         Check(slots.CanStart(first,12,true,true,7000,7501,true)&&!slots.CanStart(first,12,true,true,7501,7501,true));
         Check(!slots.CanStart(first,11,true,true,10,120000,false)&&!slots.CanStart(first,12,false,true,10,120000,false));
         Check(!slots.CanStart(first,12,true,false,10,120000,false)&&!slots.CanStart(other,12,true,true,10,120000,false));
@@ -173,7 +174,18 @@ static class CountdownChecks {
         bool Send(){beams++;return true;}
         bool Stop(){stops++;return true;}
         void Cancel()=>redraws++;
-        Check(PerformanceClock.CueFrame==180&&!c.Begin(0,()=>false)&&!c.Active);
+        foreach(int seconds in new[]{3,6,10,15,0}){
+            int duration=(seconds==0?6:seconds)*1000;
+            var timer=new PerformanceClock();
+            timer.Configure(seconds);
+            Check(timer.Begin(100,()=>true)&&timer.Remaining(100)==duration);
+            try{timer.Configure(3);throw new Exception("active change");}catch(InvalidOperationException){}
+            Check(!timer.StartDue(99+duration)&&timer.StartDue(100+duration));
+            var dressed=new PerformanceClock();
+            dressed.Configure(seconds);
+            Check(dressed.Dress(0)&&dressed.Dressed(1500,()=>true)&&dressed.Deadline==1500+duration);
+        }
+        Check(c.CueFrame==180&&!c.Begin(0,()=>false)&&!c.Active);
         Check(c.Begin(100,Send)&&!c.Begin(200,Send)&&beams==1);
         Check(c.Remaining(100)==6000&&c.Remaining(6099)==1&&!c.StartDue(6099));
         Check(c.StartDue(6100)&&!c.StartDue(6120)&&c.Deadline==6100);

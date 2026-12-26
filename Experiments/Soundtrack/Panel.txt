@@ -464,7 +464,7 @@ public sealed partial class Plugin {
     }
     void CheckSoundSlots(long now,bool counting,bool checking=false){
         bool consent=checking?danceCheck.Active&&labConsent:triggerBee;
-        if(!soundSlots.CanStart(pendingPair,labPhase,slotReady,consent,now,slotLimit,counting)||
+        if(!soundSlots.CanStart(pendingPair,labPhase,slotReady,consent,now,slotLimit,counting,soundClock.DelayMs)||
            testCollection!=soundCollection||!lab.Applied||pairFrom!=soundFrom||pairLive)
             throw new IOException("Check your character and prepare the replacements again.");
         CheckContext();
@@ -526,7 +526,7 @@ public sealed partial class Plugin {
         long left=slotLimit-Environment.TickCount64;
         if(details||left<30000)Tint($"Preparation expires in {Math.Max(0,left)/1000}s",Amber);
         if(labPhase!=12||!slotReady)return false;
-        if(left<=PerformanceClock.DelayMs+500){Tint("Restore and prepare again for a full countdown.",Amber);return false;}
+        if(left<=soundClock.DelayMs+500){Tint("Restore and prepare again for a full countdown.",Amber);return false;}
         if(OfferCheck(pendingPair.Routed,soundFrom,true))return false;
         ImGui.Checkbox("My character is visible. Use these emotes in game",ref triggerBee);
         if(triggerBee&&ImGui.CollapsingHeader("Test individual dances")){
@@ -577,7 +577,7 @@ public sealed partial class Plugin {
         bool idle=LaunchIdle(live)&&!soundClock.Checking(Environment.TickCount64);
         if(!idle)Tint(LaunchIdle(live)?"Waiting for the last emote request.":StandFirst,Amber);
         ImGui.BeginDisabled(!idle||compatChoice&&!compatConsent);
-        bool start=MainButton("Perform with 6-second countdown");
+        bool start=MainButton($"Perform with {soundClock.Seconds}-second countdown");
         ImGui.EndDisabled();
         if(start)BeginPerformance();
         if(soundError.Length>0)ImGui.TextWrapped(soundError.Replace("%","%%"));
@@ -630,14 +630,14 @@ public sealed partial class Plugin {
         if(soundClock.State==PerformanceClock.Stage.Restoring){Tint("Stopping and restoring soundtrack...",Mint);return true;}
         if(soundClock.State==PerformanceClock.Stage.Dressing){
             Title("Applying starting outfit...",1.4f);
-            ImGui.TextWrapped("Stay idle. The six-second countdown follows this outfit change.");
+            ImGui.TextWrapped($"Stay idle. The {soundClock.Seconds}-second countdown follows this outfit change.");
             if(MainButton("Cancel start"))CloseSoundtrack();
             return true;
         }
         if(soundClock.State==PerformanceClock.Stage.Counting){
             int ms=soundClock.Remaining(Environment.TickCount64);
             Title("Starting in "+Math.Max(1,(ms+999)/1000),1.8f);
-            ImGui.ProgressBar(1f-ms/6000f,new System.Numerics.Vector2(-1,12*s),"");
+            ImGui.ProgressBar(1f-ms/(float)soundClock.DelayMs,new System.Numerics.Vector2(-1,12*s),"");
             ImGui.TextWrapped("Stay idle. Music and movement timing start automatically.");
             if(MainButton("Cancel countdown"))CloseSoundtrack();
             return true;
@@ -713,10 +713,11 @@ public sealed partial class Plugin {
             if(reason!=null){soundConsent=false;ImGui.TextWrapped(reason.Replace("%","%%"));}
             else{
                 if(ImGui.CollapsingHeader("Advanced soundtrack options")){
-                if(!playlist)ImGui.Checkbox("Enable PlayerSync performance and six-second countdown",ref trySilentCue);
+                if(!playlist)ImGui.Checkbox("Enable PlayerSync performance and countdown",ref trySilentCue);
                 ImGui.Checkbox("Watch PlayerSync uploads for this soundtrack",ref observeUploads);
                 }
-                if(trySilentCue)ImGui.TextWrapped("Preparation sends /beam once and redraws you after two seconds. You or a listener may hear music, so prepare before the show. Check transfers before starting the six-second countdown.");
+                if(trySilentCue)CountdownOptions();
+                if(trySilentCue)ImGui.TextWrapped("Preparation sends /beam once and redraws you after two seconds. You or a listener may hear music, so prepare before the show. Check transfers before starting the countdown.");
                 else if(!playlist)ImGui.TextWrapped("Soundtrack only. Enable the countdown above to prepare dances and perform the set.");
                 if(observeUploads)ImGui.TextWrapped("Checks new Dalamud log entries locally for local character rebuilds and this audio file while prepared. No log is saved or sent.");
                 ImGui.Checkbox("This collection is dedicated to me and I agree to share this audio",ref soundConsent);
@@ -729,14 +730,16 @@ public sealed partial class Plugin {
                     var snapshot=new global::Set(sourceSet.Id,sourceSet.Audio.Select(c=>new global::Clip(
                         new global::Song(c.Song.RelativeFile),c.Ms,c.InMs,c.SourceMs,c.FadeIn,c.FadeOut)).ToArray(),soundFrom);
                     bool preload=delayedSound=trySilentCue;
+                    soundClock.Configure(CountdownSeconds);
+                    ushort cueFrame=soundClock.CueFrame;
                     trySilentCue=false;
                     string library=home;
                     soundDraft=sourceSet;
-                    Diagnostic("PlayerSync","Soundtrack preparation requested",false,soundFrom);
+                    Diagnostic("PlayerSync",preload?$"Preparing soundtrack with {soundClock.Seconds}s countdown":"Soundtrack preparation requested",false,soundFrom);
                     soundPrep.Start(ctx.Id,(folder,ct)=>{
                         SetBank.Render(snapshot,library,folder,SoundAssets.Header,ct);
                         ct.ThrowIfCancellationRequested();
-                        File.WriteAllBytes(Path.Combine(folder,"beam.tmb"),preload?PreloadCue.Build(SoundAssets.Beam):SoundAssets.Beam);
+                        File.WriteAllBytes(Path.Combine(folder,"beam.tmb"),preload?PreloadCue.Build(SoundAssets.Beam,cueFrame):SoundAssets.Beam);
                         File.WriteAllBytes(Path.Combine(folder,"smirk.tmb"),SoundAssets.Smirk);
 
                         File.WriteAllBytes(Path.Combine(folder,"match.scd"),SoundAssets.Stop);
