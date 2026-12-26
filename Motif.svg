@@ -1,1 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><title>Motif</title><defs><linearGradient id="bg" x2=".72" y2="1"><stop stop-color="#402967"/><stop offset="1" stop-color="#141427"/></linearGradient></defs><rect width="512" height="512" rx="106" fill="url(#bg)"/><path d="M90 356L144 135 230 282 390 111 339 348" stroke="#c8a5ff" stroke-width="54" stroke-linejoin="round" stroke-linecap="round" fill="none"/><g fill="#68f0db"><ellipse cx="301" cy="362" rx="70" ry="47" transform="rotate(-25 301 362)"/><path d="M258 61L271 98 307 111 271 124 258 161 245 124 209 111 245 98Z"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Motif</title>
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#402967"/><stop offset="1" stop-color="#141427"/></linearGradient>
+    <linearGradient id="mark" gradientUnits="userSpaceOnUse" x1="56" y1="352" x2="408" y2="100"><stop stop-color="#a681ff"/><stop offset="1" stop-color="#edd9ff"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="106" fill="url(#bg)"/>
+  <path fill="url(#mark)" d="M48 366L198 120 256 203 379 119 440 119 415 227 345 240 352 211 242 298 192 232 114 366Z"/>
+  <g fill="#68f0db">
+    <path d="M274 54L317 97 274 140 231 97Z M322 269L450 245 450 383 422 383 422 293 350 307 350 402 322 402Z"/>
+    <ellipse rx="49" ry="36" transform="translate(302 401) rotate(-20)"/>
+    <ellipse rx="49" ry="36" transform="translate(402 382) rotate(-20)"/>
+  </g>
+</svg>

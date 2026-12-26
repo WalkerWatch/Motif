@@ -1,11 +1,28 @@
-# Motif 0.8.7 Alpha
+# Motif 0.10.0.4 Alpha
+
+<img src="icon.png" alt="Motif" width="96">
 
 *Every movement deserves a soundtrack.*
 
-Build a dance around a song, choreograph a full set, or perform alongside a live DJ. Motif is a Dalamud plugin for Final Fantasy XIV.
+Motif is a Dalamud plugin for Final Fantasy XIV. Build a dance around one song, choreograph an entire show, or perform alongside a live DJ.
 
-- Add timed chat and emote cues in the Cues lane. Review and enable outgoing cues in Run Set for each performance.
-- [Start with an eight-second rehearsal](Motif-Wiki.md#first-rehearsal) or open Motif-Wiki.html offline.
+## Getting started
+
+1. In Dalamud Settings, open Experimental and add this custom plugin repository. Enable it and save.
+
+   https://raw.githubusercontent.com/WholeHorizon/Motif/alpha-feed/repo.json
+
+2. Install Motif from the plugin installer and type /motif in chat. Choose **Tour this page** for help anywhere in the studio.
+3. Scan your dances in **Movement Library**, then choose **+ Create → Quick Motif Set**. Pick a soundtrack or a live DJ and save your set.
+4. Open **Run Set** to rehearse privately or use **Soundcheck** to preload dances for your audience. Review outgoing chat and emote cues before enabling them for a performance.
+
+## Inside the studio
+
+- Arrange music and movement on the timeline. Add expressions and timed Wardrobe changes with Glamourer.
+- Mix any of three layouts with your preferred palette, including Inara Edition and Sebastriel (formerly Golden Hour).
+- In 0.10.0.4, Settings has five tabs. Find the changelog under **Help & Updates** and review a diagnostic report under **Support** before sharing it. Update notices now cover patch releases too.
+
+- [Start with an eight-second rehearsal](https://github.com/WholeHorizon/Motif/blob/test-0104/Motif-Wiki.md#first-rehearsal) or open Motif-Wiki.html offline.
 - [Build on Windows](BUILD.md) and [find your way around the code](CONTRIBUTING.md).
 - [Run the optional audio relay](relay/README.md).
 
@@ -15,6 +32,8 @@ Alpha is opt-in. Unload Motif before copying your files. Enable only one Motif f
 
 - [Alpha milestones](Alpha-Milestones.md) and [in-game acceptance](Motif-In-Game-Acceptance.md)
 - [Release process](RELEASING.md) and [private reporting](SECURITY.md)
+
+The source on main is Motif 0.8.7 Alpha. See [0.10.0.4 source and packages](https://github.com/WholeHorizon/Motif/tree/test-0104) for the current Alpha.
 
 ## Licensing
 
