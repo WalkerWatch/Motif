@@ -202,7 +202,7 @@ public static unsafe void Journey(string root,string mode,string dll){
  Check(controls.All(x=>x.Center.X<width),"nav clipped");
  }
  width=1200;
- Check(ResolvePalette("golden").Label=="Sebastriel","preserve the existing theme key");Check(p.Workspace==0&&ResolvePalette("unknown").Key=="classic"&&Tone(White)==White);
+ Check(ResolvePalette("cherry").Label=="Yuuki","preserve the cherry theme key");Check(ResolvePalette("golden").Label=="Sebastriel","preserve the existing theme key");Check(p.Workspace==0&&ResolvePalette("unknown").Key=="classic"&&Tone(White)==White);
  p.prefs.Workspace="unknown";Check(p.Workspace==0);
  Hit(p.Appearance,"Top");Check(p.TopNav);width=1600;Frame(p.GalleryNav);Frame(p.Panel);width=1360;Frame(p.GalleryNav);width=1600;
  p.prefs.ShowMovementLab=false;Frame(p.GalleryNav);p.prefs.ShowMovementLab=true;width=1200;
@@ -493,6 +493,13 @@ public static unsafe void Journey(string root,string mode,string dll){
  Action lane=()=>{point=ImGui.GetCursorScreenPos()+new V((p.W-2*p.s)*ms/10000f,196*p.s);p.SetTimeline();};
  void Bottom(){var pos=Locate(lane,"Remove Body");Frame(lane,pos);io.AddMouseWheelEvent(0,-10);Frame(lane,pos);Frame(lane,pos);Frame(lane,pos);}
  void Click(){Frame(lane);Frame(lane,point);Frame(lane,point,1);Frame(lane,point,0);Frame(lane);}
+ void ShiftGroup(int target){
+ ms=1000;Frame(lane);Frame(lane,point);Frame(lane,point,1);ms=target;Frame(lane,point);Frame(lane,point);Frame(lane,point,0);}
+ ShiftGroup(6100);Check(p.work.Wardrobe.Count(c=>Math.Abs(c.At-6100)<10)==2,"move wardrobe group");
+ p.Travel(false);p.snapSet=true;ShiftGroup(3000);Check(p.feedback.Contains("conflicts")&&p.past.Count==0,"conflicting group");
+ p.snapSet=false;ms=1000;Frame(lane);Frame(lane,point);Frame(lane,point,1);Frame(lane,point-new V(0,50));Frame(lane,point-new V(0,50),0);
+ Check(p.past.Count==0,"cancel outside wardrobe");
+ ms=1000;
  Click();Hit(lane,"Remove Body");var originalDraft=p.outfitDraft;
  p.outfitDraft=new(ms,OutfitAction.Restore);Frame(lane);p.outfitDraft=new(ms,OutfitAction.Remove,7);Frame(lane);p.outfitDraft=originalDraft;Hit(lane,"Cancel");
  Click();Hit(lane,"Add another item");Hit(lane,"Action");Hit(lane,"Remove Hands");Hit(lane,"Add cue");
@@ -1103,6 +1110,17 @@ public static unsafe void Journey(string root,string mode,string dll){
  Frame(line,AtFace(1550));io.AddMouseButtonEvent(1,true);Frame(line,AtFace(1550));io.AddMouseButtonEvent(1,false);Frame(line,AtFace(1550));
  Check(p.expressionOffset is >=535 and <=565,"right click "+p.expressionOffset);return;}
  Frame(line,AtFace(500));Frame(line,AtFace(1050));
+ void Slide(int start,int finish){
+ Frame(line,AtFace(start));Frame(line,AtFace(start),1);Frame(line,AtFace(finish));Frame(line,AtFace(finish),0);}
+ var edge=(m with{Length=1200}).WithExpression(999,42).WithExpression(1010,174) with{Length=1000};
+ p.OpenSet(r with{Moves=[edge,r.Moves[2]]});
+ Slide(1999,4500);Check(p.feedback.Contains("inside")&&p.past.Count==0,"reject gap");
+ Frame(line,AtFace(5600));
+ Slide(2010,7411);
+ Check(p.work.Moves[1].Expressions.Length==1,"cross song from block edge");
+ Check(p.work.Moves[1].Expressions.Single().OffsetMs is >=385 and <=415&&p.work.Moves[0].Expressions.Length==3,"preserve timing");
+ p.Travel(false);Check(p.work.Moves[0]==edge,"undo transfer");
+ p.OpenSet(r with{Moves=[m],Speeds=[new(3000,75)]});Frame(line);
  p.faceDrag=m;Frame(()=>p.SetTimeline(true),AtFace(1200));Check(p.faceDrag==null);
  p.faceDrag=m;p.chosen=-1;Frame(line);Check(p.faceDrag==null);
  p.faceDrag=r.Moves[1];p.chosen=0;Frame(line);Check(p.faceDrag==null);

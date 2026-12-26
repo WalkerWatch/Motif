@@ -1,6 +1,6 @@
 # Motif user guide
 
-**0.10.0.4 · Alpha · By Cilian**
+**0.10.0.5 · Alpha · By Cilian**
 
 Under **Settings > Appearance**, mix Harmony (full sidebar), Studio (compact navigation and timeline preview) or Gallery (top navigation and set covers) with any of ten colour themes. Toggle Light mode or Compact spacing independently. Studio here changes the workspace, leaving Guided and Studio editing choices alone. The Sebastriel theme keeps the warm colours of Golden Hour. For deep hunter green, select Inara Edition with Light mode off. Choose Auto, Top or Sidebar independently under Navigation. Top navigation fits on one row and uses icons with hover labels in narrow windows. The sliders icon beside volume opens loop and shuffle. Use the sidebar arrow to switch between labels and icons. Hover over an icon for its name. The colour dots on Home offer five shortcuts. Restore appearance defaults returns to Harmony and Motif Classic.
 
@@ -26,7 +26,7 @@ On Home, expand **Your first set** for a short walkthrough. **Continue editing**
 
 1. Unload Motif and copy your entire profile, including Music and Backups. Use the Alpha feed linked in the official release announcement once available. Disable the Pre-Alpha feed before adding Alpha in Dalamud’s custom plugin repositories. Install or update Motif, then check your sets before saving edits.
 2. For a manual development build, extract the **plugin ZIP** into a dedicated folder. Keep the files together. Add the extracted `Motif.dll` to Dalamud’s development plugin locations and enable the plugin. Avoid loading a second copy from the tester feed.
-3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.10.0.4. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
+3. Open `/motif`. Check **About Motif** for the installed version. This guide covers 0.10.0.5. If the command does nothing, confirm the plugin is enabled and compatible with your installed Dalamud API. This build targets API 15 on Windows.
 4. Before changing versions, [back up your library](#backup-and-recovery). If you use a manual build, keep the last working folder until you verify the new one.
 
 ### Choose what you need
@@ -290,7 +290,7 @@ Place the playhead inside a dance and choose **Timing → + Expression**. The fi
 
 Select a dance in Guided or Studio and open **Expressions**. Choose **At start** for the opening face. For a later change, use **At playhead** or enter the time from the start of that dance in milliseconds. Click a face to save the cue in your draft. Pick another face at the same time to replace it. **Remove** deletes a cue. Save the set when finished.
 
-For example, start a dance at **00:12** with **/smile** at **0 ms**. Add **/beam** at **8000 ms** to beam at **00:20**. The rose diamonds move with the dance. Splitting the dance puts each cue in the correct half. Shortening the block keeps later cues marked **outside block** and skips them until the block is extended again.
+For example, start a dance at **00:12** with **/smile** at **0 ms**. Add **/beam** at **8000 ms** to beam at **00:20**. Drag a rose diamond onto another dance, even in another song. A gap or occupied timestamp leaves the expression in place. Drag a Wardrobe marker within its lane to move all changes at that time together. Splitting the dance puts each cue in the correct half. Shortening the block keeps later cues marked **outside block** and skips them until the block is extended again.
 
 **Perform** requests each expression once, after the dance is confirmed. XIV controls how long the face lasts and some animations override it. **Rehearse** sends no emotes. Starting partway through a dance skips earlier expressions.
 

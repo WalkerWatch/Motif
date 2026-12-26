@@ -2,12 +2,12 @@
   "Author": "Cilian",
   "Name": "Motif",
   "InternalName": "Motif",
-  "AssemblyVersion": "0.10.0.4",
+  "AssemblyVersion": "0.10.0.5",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "Punchline": "Every movement deserves a soundtrack.",
   "Description": "Choreograph dances, build timed sets and share music with an audience in Motif Live. Open /motif to get started. Windows only.",
-  "Changelog": "0.10.0.4 Alpha groups Settings into tabs and shows release notes once per version. The Golden Hour theme is now Sebastriel.",
+  "Changelog": "0.10.0.5 Alpha Drag expressions between dances across songs. Expression labels stay readable at boundaries. Drag a Wardrobe marker to move its changes together. The Cherry Blossom theme is now Yuuki, with the same colours.",
   "Tags": [
     "music",
     "dance"

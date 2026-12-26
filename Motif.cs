@@ -23,7 +23,7 @@ using Dalamud.Plugin.Services;
 using Dalamud.Game.Command;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-[assembly:System.Reflection.AssemblyVersion("0.10.0.4")]
+[assembly:System.Reflection.AssemblyVersion("0.10.0.5")]
 namespace Motif;
 // Scan results describe a file and its targets. Multiple race variants may refer to one physical file.
 // Keep per-user edits in MovementLink so a rescan cannot erase a nickname or explicit ID.
@@ -1828,6 +1828,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  string settingsTab="Appearance";
  bool announceUpdate,showChangelog;
  static readonly (string Title,string Detail)[] Releases=[
+ ("0.10.0.5   /   Timeline editing","Drag expressions between dances across songs. Expression labels stay readable at boundaries. Drag a Wardrobe marker to move its changes together. The Cherry Blossom theme is now Yuuki, with the same colours."),
  ("0.10.0.4   /   Settings and release notes","Settings now has five tabs. Find tours and the changelog under Help & Updates, and backups and diagnostics under Support. Home shows these notes once per new version. Golden Hour is now called Sebastriel, with the same colours."),
  ("0.10.0.3   /   A new Home","Choose top or side navigation in Appearance. Preview set waveforms on Home. Use the sliders icon in the music player for loop and shuffle."),
  ("0.10.0   /   Make it yours","Mix Harmony, Studio or Gallery with ten colour themes in Settings. Try a light or dark workspace, including Inara Edition. Editing mode stays independent."),
@@ -2122,7 +2123,7 @@ public sealed partial class Plugin:IDalamudPlugin {
  new("lavender","Lavender Dreams",0x6628ae,0xc7a3ff,0x006858,0x6be3c1,0xf6f1ff,0x171224),
  new("ocean","Ocean Glass",0x006579,0x5ce2f5,0x00614c,0x42f0c9,0xebf8fb,0x071b30),
  new("golden","Sebastriel",0xb13721,0xff9877,0x865100,0xffce83,0xfff4e9,0x241616),
- new("cherry","Cherry Blossom",0xac205e,0xff9bc6,0x744396,0xdabbff,0xfff0f6,0x271421),
+ new("cherry","Yuuki",0xac205e,0xff9bc6,0x744396,0xdabbff,0xfff0f6,0x271421),
  new("inara","Inara Edition",0x155335,0x9ed9ad,0x68501b,0xf2d492,0xf4f7ed,0x092d20),
  new("matcha","Matcha",0x386336,0xb4df86,0x126563,0x78ddc0,0xf4f8ea,0x142019),
  new("midnight","Midnight",0x4335ae,0xa9a1ff,0x005c92,0x66d6ff,0xeff1ff,0x0d1129),
@@ -5615,7 +5616,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }
  int SetUses(string f)=>setError!=""?1:catalog.Sets.Append(work).Where(x=>x!=null).Distinct().Count(x=>x.Audio.Any(c=>Management.SameFile(Resolve(c.Song),f)));
  void EndSetAudio(){if(hearing){blocked=live;Stop();}}
- void OpenSet(Routine next){wardrobeConsent=false;packReturn="";if(runSetup)CancelRunSetup();studioReview=false;cueDrag=cueOriginal=null;cueConsent=false;faceDrag=null;quickOpen=false;quickDraft=null;warnDraft=null;listDelete=Guid.Empty;gapOffer=null;timingTools=false;StopCut();cutIndex=-1;speedEdit=keyDragging=false;guideStep=next!=null&&(next.Length>0||next.NoSong)?1:0;rack=next!=null&&guideStep==0;moveShelf=mapShelf=false;ReleaseItem();
+ void OpenSet(Routine next){wardrobeConsent=false;packReturn="";if(runSetup)CancelRunSetup();studioReview=false;cueDrag=cueOriginal=null;cueConsent=false;faceDrag=null;outfitDrag=-1;quickOpen=false;quickDraft=null;warnDraft=null;listDelete=Guid.Empty;gapOffer=null;timingTools=false;StopCut();cutIndex=-1;speedEdit=keyDragging=false;guideStep=next!=null&&(next.Length>0||next.NoSong)?1:0;rack=next!=null&&guideStep==0;moveShelf=mapShelf=false;ReleaseItem();
  EndSetAudio();work=next;baseline=catalog.Sets.FirstOrDefault(x=>x.Id==next?.Id);
  workName=next?.Name??"";head=windowStart=0;zoomSet=1;past.Clear();future.Clear();chosen=markIndex=-1;ghost=null;
  confirmExit=confirmRemove=false;feedback=markerName=trackFilter="";
@@ -5911,12 +5912,21 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }
  const uint Rose=0xff9fbf;
  Move faceDrag;
+ int outfitDrag=-1,outfitGrab;
  int faceStart,faceGrab,facePreview;
  void MoveFace(Move m,int from,int to){
- if(m.Expressions.Any(c=>c.OffsetMs==to)){feedback="An expression already starts here.";return;}
+ int time=m.At+to;
+ int index=Array.FindIndex(work.Moves,b=>time>=b.At&&time<b.At+b.Length);
+ if(index<0){feedback="Drop the expression inside a movement.";return;}
+ var target=work.Moves[index];int offset=time-target.At;
+ if(target.Expressions.Any(c=>c.OffsetMs==offset)){feedback="An expression already starts here.";return;}
  var cue=m.Expressions.Single(c=>c.OffsetMs==from);
  var rest=m with{Expressions=m.Expressions.Where(c=>c.OffsetMs!=from).ToArray()};
- ReplaceMove(rest.WithExpression(to,cue.EmoteId),expressionsOnly:true);
+ var moves=work.Moves.ToArray();
+ moves[Array.IndexOf(moves,m)]=rest;
+ moves[index]=moves[index].WithExpression(offset,cue.EmoteId);
+ ApplySet(work with{Moves=moves},index,expressionsOnly:true);
+ expressionOffset=offset;
  }
  bool cueConsent;
  StageCue cueDrag,cueOriginal;
@@ -6029,6 +6039,8 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  float OutfitWidth(int i)=>Math.Max(0,Math.Min(160*s,(i+1<changes.Length?X(changes[i+1].Key):p.X+width)-X(changes[i].Key)-3*s));
  string OutfitLabel(int i)=>changes[i].Count()==1?changes[i].First().Label:changes[i].Count()+" items";
 
+ if(reviewOnly)outfitDrag=-1;
+ bool handlingOutfit=outfitDrag>=0;
  if(onOutfit&&timelineHover&&!reviewOnly&&work.Length>0){
  int i=Array.FindLastIndex(changes,g=>X(g.Key)<=mouse.X+2*s);
  var group=i>=0&&mouse.X-X(changes[i].Key)<=MarkerReach(OutfitWidth(i))?changes[i]:null;
@@ -6036,8 +6048,24 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(hit){
  hit=false;EndSetAudio();head=group?.Key??Math.Clamp(Snap(now),0,work.Length-1);
  if(group==null)EditOutfit(null,head);
- else ImGui.OpenPopup("outfitGroup");
+ else{outfitDrag=head;outfitGrab=now-head;handlingOutfit=true;}
  }}
+ if(handlingOutfit){
+ if(ImGui.IsMouseDragging(ImGuiMouseButton.Left)){
+ head=Math.Clamp(Snap(now-outfitGrab),0,work.Length-1);
+ ImGui.SetTooltip("Wardrobe at "+Stamp(head));}
+ if(!ImGui.IsMouseDown(ImGuiMouseButton.Left)){
+ int from=outfitDrag;outfitDrag=-1;
+ if(onOutfit&&timelineHover){
+ if(head==from)ImGui.OpenPopup("outfitGroup");
+ else{
+ var next=work with{Wardrobe=work.Wardrobe.Select(c=>c.At==from?c with{At=head}:c).OrderBy(c=>c.At).ToArray()};
+ if(next.Fits())ApplySet(next);
+ else feedback="That Wardrobe change conflicts with an item here.";
+ }
+ }
+ }
+ }
  if(!reviewOnly&&ImGui.BeginPopup("outfitGroup")){
  OutfitCue edit=null;bool add=false;
  try{
@@ -6074,15 +6102,25 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }}
 
  if(y>=149)y-=extra;
+ // Expressions belong to movements, but their labels and pointer targets share the lane.
+ (int Index,int Time)[] Labels()=>work.Moves.SelectMany((block,index)=>block.Expressions.Where(c=>c.OffsetMs<block.Length).Select(c=>(Index:index,Time:block.At+c.OffsetMs))).OrderBy(c=>c.Time).ToArray();
+ var beforeDrag=work.Moves;
+ var labels=Labels();
+ float LabelRoom(int i,int time)=>Math.Min(155*s,(i+1<labels.Length?X(labels[i+1].Time):p.X+width)-X(time)-3*s);
  bool openFace=false;
  if(onFaces&&!reviewOnly&&timelineHover){
+ int nearest=Enumerable.Range(0,labels.Length).Where(k=>Math.Abs(X(labels[k].Time)-mouse.X)<=5*s).OrderBy(k=>Math.Abs(X(labels[k].Time)-mouse.X)).FirstOrDefault(-1);
+ if(nearest<0){
+ nearest=Array.FindLastIndex(labels,c=>c.Time<=now);
+ if(nearest>=0&&mouse.X-X(labels[nearest].Time)>LabelRoom(nearest,labels[nearest].Time))nearest=-1;
+ }
  int index=Array.FindIndex(work.Moves,b=>now>=b.At&&now<b.At+b.Length);
+ bool marker=nearest>=0&&!ImGui.IsMouseClicked(ImGuiMouseButton.Right);
+ if(marker)index=labels[nearest].Index;
  if(index>=0){
  var b=work.Moves[index];
- int offset=now-b.At;
- int nearest=Array.FindLastIndex(b.Expressions,c=>c.OffsetMs<=offset);
- if(nearest>=0&&offset-b.Expressions[nearest].OffsetMs<5000)offset=b.Expressions[nearest].OffsetMs;
- ImGui.SetTooltip("Click to edit or add. Drag a cue to move it. Right-click to add at the pointer.");
+ int offset=(marker?labels[nearest].Time:now)-b.At;
+ ImGui.SetTooltip(marker?Stamp(b.At+offset)+"  "+GameLabel(b.Expressions.Single(c=>c.OffsetMs==offset).EmoteId).Replace("%","%%")+"   /   Drag to move":"Click to add an expression.");
  if(hit||ImGui.IsMouseClicked(ImGuiMouseButton.Right)){
  EndSetAudio();chosen=index;markIndex=audioGrab=-1;speedEdit=timingTools=false;
  expressionOffset=hit?offset:now-b.At;head=b.At+expressionOffset;
@@ -6098,7 +6136,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(reviewOnly||chosen<0||work.Moves[chosen]!=b)faceDrag=null;
  else{
  if(ImGui.IsMouseDragging(ImGuiMouseButton.Left)){
- facePreview=Math.Clamp(now-b.At-faceGrab,0,b.Length-1);head=b.At+facePreview;
+ facePreview=Math.Clamp(now-faceGrab,0,work.Length-1)-b.At;head=b.At+facePreview;
  ImGui.SetTooltip("Expression at "+Stamp(head));}
  if(!ImGui.IsMouseDown(ImGuiMouseButton.Left)){
  faceDrag=null;
@@ -6121,7 +6159,7 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  if(markIndex>=0){timingTools=true;markerName=work.Marks[markIndex].Name;markerDelta=now-work.Marks[markIndex].At;}}
  head=chosen>=0?work.Moves[chosen].At:markIndex>=0?work.Marks[markIndex].At:Snap(now); if(audioGrab>=0&&TrimTarget()!=audioGrab)head=now;
  }
- if(!handlingStage&&!handlingFace&&!reviewOnly&&ImGui.IsItemActive()&&ImGui.IsMouseDragging(ImGuiMouseButton.Left)){
+ if(!handlingOutfit&&!handlingStage&&!handlingFace&&!reviewOnly&&ImGui.IsItemActive()&&ImGui.IsMouseDragging(ImGuiMouseButton.Left)){
  if(speedEdit&&speedIndex>=0){keyDragging=true;head=Math.Clamp(Snap(now-keyOffset),0,work.Length-1);}else if(audioGrab>=0)heldIndex=audioGrab;else if(markIndex>=0){markerGrab=markIndex;head=Math.Clamp(now-markerDelta,0,work.Length);}else if(chosen<0)head=Snap(now);
  else{
  int target=Snap(dragKind==0?now-grab:now);
@@ -6180,19 +6218,19 @@ return;} if(chosen<0){Tint("Select a movement to split or repeat it.");return;}
  }}
  if(work.Moves.Length==0)draw.AddText(p+Pt(8,112),U(Muted),"Movement   /   Add a dance at the playhead");
  if(faces>0)draw.AddRectFilled(p+Pt(0,149),p+new V(width,185*s),U(0x312331),5*s);
+ if(beforeDrag!=work.Moves)labels=Labels();
  var visibleMoves=ghost!=null&&reorderPreview!=null?reorderPreview:work.Moves;
  for(int i=0;i<work.Moves.Length;i++){
  var m=i==chosen&&ghost!=null?ghost:visibleMoves[i];int end=m.At+m.Length;
  if(end<=windowStart||m.At>=windowStart+span)continue;
  draw.AddRectFilled(P(m.At,100),P(end,145),U(i==chosen?0x825abcu:i%2==0?0x483670u:0x315569u),4*s);
- // Five seconds is a visual guide. The game determines the actual expression duration.
+ // The label can span movement boundaries.
  for(int f=0;f<m.Expressions.Length;f++){
  var face=m.Expressions[f];if(face.OffsetMs>=m.Length)continue;
  int t=m.At+face.OffsetMs;
- int stop=Math.Min(end,t+5000);
- if(f+1<m.Expressions.Length)stop=Math.Min(stop,m.At+m.Expressions[f+1].OffsetMs);
+ int label=Array.FindLastIndex(labels,c=>c.Time<=t);
  var a=new V(X(t),p.Y+167*s);
- float w=X(stop)-a.X;
+ float w=Math.Max(0,LabelRoom(label,t));
  draw.AddRectFilled(a-Pt(0,14),a+new V(w,14*s),U(0x693a55),5*s);
  draw.AddQuadFilled(a-Pt(0,6),a+Pt(5,0),a+Pt(0,6),a-Pt(5,0),U(Rose));
  if(w>34*s)draw.AddText(a+Pt(9,-10),U(Rose),Fit(GameLabel(face.EmoteId).Split(" #")[0],w-12*s));

@@ -1,4 +1,4 @@
-# Motif 0.10.0.4 Alpha
+# Motif 0.10.0.5 Alpha
 
 <img src="icon.png" alt="Motif" width="96">
 
@@ -19,8 +19,9 @@ Motif is a Dalamud plugin for Final Fantasy XIV. Build a dance around one song, 
 ## Inside the studio
 
 - Arrange music and movement on the timeline. Add expressions and timed Wardrobe changes with Glamourer.
-- Mix any of three layouts with your preferred palette, including Inara Edition and Sebastriel (formerly Golden Hour).
-- In 0.10.0.4, Settings has five tabs. Find the changelog under **Help & Updates** and review a diagnostic report under **Support** before sharing it. Update notices now cover patch releases too.
+- Mix any of three layouts with your preferred palette, including Inara Edition, Yuuki (formerly Cherry Blossom) and Sebastriel (formerly Golden Hour).
+- Drag expressions between dances across songs. Expression labels stay readable at boundaries. Drag a Wardrobe marker to move its changes together.
+- Settings has five tabs. Find the changelog under **Help & Updates** and review a diagnostic report under **Support** before sharing it. Update notices now cover patch releases too.
 
 - [Start with an eight-second rehearsal](Motif-Wiki.md#first-rehearsal) or open Motif-Wiki.html offline.
 - [Build on Windows](BUILD.md) and [find your way around the code](CONTRIBUTING.md).
